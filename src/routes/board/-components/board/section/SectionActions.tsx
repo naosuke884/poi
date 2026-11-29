@@ -1,24 +1,18 @@
 import type { TagIcon } from "@shared/constants";
-import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import { type Ref } from "react";
 
-import { CloseButton, IconButton } from "@/components/IconButton";
-import { CheckIcon, Svg, XIcon } from "@/components/TablerIcon";
+import { CloseButton } from "@/components/IconButton";
+import { Svg } from "@/components/TablerIcon";
 import { TagIconSvg } from "@/components/TagIcon";
 import { Tooltip } from "@/components/Tooltip";
-import { VisuallyHidden } from "@/components/VisuallyHidden";
 
 import { keepEditorFocus } from "../../../-lib/keep-editor-focus";
+import { ActionButton, CopyIcon } from "../ActionButton";
 
 import classes from "./SectionActions.module.css";
 
-// 結果の表示 (チェック / ×) を出しておく時間
-const FEEDBACK_MS = 1500;
-
 /**
- * セクションのカードの上の行に並べる「コピー」「スクショ」ボタン。
- * 押した結果は Tooltip とアイコン (チェック / ×) で短く知らせる (通知ライブラリは使わない)。
- * 読み上げ用には同じ文言を隠しテキストのライブリージョンに出す。
- * どちらも mousedown を止めて、編集中のエディタを blur させない (削除ボタンと同じ)
+ * セクションのカードの上の行に並べる「コピー」「スクショ」ボタン (結果の知らせ方は ActionButton)
  */
 export function SectionActions({
   subject,
@@ -35,6 +29,7 @@ export function SectionActions({
   return (
     <>
       <ActionButton
+        className={classes.touchTarget}
         tooltip="コピー"
         label={`${subject} をコピー`}
         run={async () => {
@@ -45,6 +40,7 @@ export function SectionActions({
         <CopyIcon />
       </ActionButton>
       <ActionButton
+        className={classes.touchTarget}
         tooltip="スクショ"
         label={`${subject} を画像にする`}
         run={async () => {
@@ -148,92 +144,11 @@ export function SectionTagLabel({ tag, icon }: { tag: string; icon: TagIcon | un
   );
 }
 
-type Feedback = { ok: boolean; message: string };
-
-function ActionButton({
-  tooltip,
-  label,
-  run,
-  children,
-}: {
-  /** ホバーで出す短い名前 */
-  tooltip: string;
-  /** 読み上げ用 (どのセクションかを含む) */
-  label: string;
-  /** 実行して結果メッセージを返す。throw したら「失敗しました」を出す */
-  run: () => Promise<string>;
-  children: ReactNode;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => clearTimeout(timerRef.current ?? undefined), []);
-
-  const show = (f: Feedback) => {
-    setFeedback(f);
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      setFeedback(null);
-    }, FEEDBACK_MS);
-  };
-
-  const onClick = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      show({ ok: true, message: await run() });
-    } catch {
-      // ブラウザのエラー文言 (英語) はそのまま出さない
-      show({ ok: false, message: "失敗しました" });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      <Tooltip label={feedback?.message ?? tooltip} opened={feedback ? true : undefined} withArrow>
-        <IconButton
-          variant="subtle"
-          color="gray"
-          size="xs"
-          // 普段はカードの上の行のラベル (dimmed) と同じ色に揃える。
-          // 結果表示中はチェック / × を teal / red で見せる。
-          // color は gray のまま、アイコンの色だけ変える (色付きにするとクリック直後のホバー背景が緑/赤に光る)
-          className={`${classes.touchTarget} ${
-            feedback ? (feedback.ok ? classes.succeeded : classes.failed) : classes.muted
-          }`}
-          aria-label={label}
-          loading={busy}
-          onMouseDown={keepEditorFocus}
-          onClick={() => void onClick()}
-        >
-          {feedback ? feedback.ok ? <CheckIcon size={14} /> : <XIcon size={14} /> : children}
-        </IconButton>
-      </Tooltip>
-      {/* Tooltip (role="tooltip") は読み上げられないので、結果はここで通知する */}
-      <VisuallyHidden role="status" aria-live="polite">
-        {feedback?.message}
-      </VisuallyHidden>
-    </>
-  );
-}
-
 function UntaggedIcon() {
   return (
     <Svg size={14}>
       <path d="M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
       <path d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3z" />
-    </Svg>
-  );
-}
-
-function CopyIcon() {
-  return (
-    <Svg size={14}>
-      <path d="M7 7m0 2.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z" />
-      <path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" />
     </Svg>
   );
 }

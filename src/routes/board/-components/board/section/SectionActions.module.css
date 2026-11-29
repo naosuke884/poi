@@ -21,9 +21,8 @@
   }
 }
 
-/* 上の行のボタンの色。削除の × も、コピー / スクショと同じ控えめな灰色にそろえる (赤だと線の上で目立ちすぎる)。
-   ポインタを乗せたときだけ赤にして、消すボタンだと分かるようにする。
-   コピー / スクショは、押した結果を緑 (成功) / 赤 (失敗) で見せる */
+/* 削除の × も、コピー / スクショ (ActionButton.module.css) と同じ控えめな灰色にそろえる (赤だと線の上で目立ちすぎる)。
+   ポインタを乗せたときだけ赤にして、消すボタンだと分かるようにする */
 .delete {
   --close-button-color: var(--poi-color-text-muted);
 }
@@ -31,15 +30,6 @@
   .delete:hover:not(:disabled) {
     --close-button-color: var(--poi-color-danger);
   }
-}
-.muted {
-  --icon-button-icon-color: var(--poi-color-text-muted);
-}
-.succeeded {
-  --icon-button-icon-color: var(--poi-color-success);
-}
-.failed {
-  --icon-button-icon-color: var(--poi-color-danger);
 }
 
 /* タグのボタン (アイコンだけ)。上の行の他のボタン (IconButton の xs / subtle / 控えめな色) と同じ見た目にする。

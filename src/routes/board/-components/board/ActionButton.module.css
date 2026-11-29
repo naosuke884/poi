@@ -1,0 +1,10 @@
+/* ボタンのアイコンの色。普段は控えめな灰色、押した結果は緑 (成功) / 赤 (失敗) で見せる */
+.muted {
+  --icon-button-icon-color: var(--poi-color-text-muted);
+}
+.succeeded {
+  --icon-button-icon-color: var(--poi-color-success);
+}
+.failed {
+  --icon-button-icon-color: var(--poi-color-danger);
+}
