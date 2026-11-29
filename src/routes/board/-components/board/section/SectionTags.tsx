@@ -16,6 +16,7 @@ import { VisuallyHidden } from "@/components/VisuallyHidden";
 
 import type { Tag } from "../../../-lib/data/tags";
 import { BoardTagsContext } from "../../../-lib/use-board-tags";
+import { useFitAboveKeyboard } from "../../../-lib/use-fit-above-keyboard";
 import type { SectionHandlers } from "./SectionRow";
 
 import classes from "./SectionTags.module.css";
@@ -76,6 +77,8 @@ export function SectionTags({
   // 「…」で開いた行の、名前の入力欄
   const renameRef = useRef<HTMLInputElement>(null);
   const listId = useId();
+  const popoverRef = useRef<HTMLDivElement>(null);
+  useFitAboveKeyboard(popoverRef);
 
   // 閉じたか (登録の返事を待つ間に、外を押して閉じられることがある)
   const closedRef = useRef(false);
@@ -225,6 +228,7 @@ export function SectionTags({
     // キーボード操作は中のボタンと入力欄が受ける。ここは Esc と、外へ出たことを拾うだけ
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
+      ref={popoverRef}
       role="group"
       aria-label={`${subject} のタグを選ぶ`}
       className={classes.popover}

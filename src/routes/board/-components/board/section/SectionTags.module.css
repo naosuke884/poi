@@ -1,5 +1,7 @@
 /* タグを選ぶポップオーバー。上の行の右端 (タグの札のある側) の下に浮かせる (位置の基準は SectionRow の上の行 .topRow)。
-   本文の上に重ねるので、面と影で浮いて見せる。狭い画面では本文の列の幅いっぱいまで */
+   本文の上に重ねるので、面と影で浮いて見せる。狭い画面では本文の列の幅いっぱいまで。
+   高さは、ソフトキーボードの裏へはみ出さないよう、見えている範囲の端まで (--visible-height と、下に場所が無いときに
+   上に開く data-placement は useFitAboveKeyboard が入れる。dvh はキーボードでは縮まない)。それでも入力欄と数行は見せる */
 .popover {
   position: absolute;
   z-index: 40;
@@ -8,12 +10,16 @@
   display: flex;
   flex-direction: column;
   width: min(20rem, 100%);
-  max-height: min(24rem, 60dvh);
+  max-height: max(10rem, min(24rem, 60dvh, var(--visible-height, 100dvh)));
   overflow: hidden;
   border: 1px solid var(--poi-color-border);
   border-radius: var(--poi-radius-md);
   background: var(--poi-color-surface);
   box-shadow: var(--poi-shadow-lg);
+}
+.popover[data-placement="top"] {
+  top: auto;
+  bottom: calc(100% + 4px + var(--lift, 0px));
 }
 
 /* 付いているタグと入力欄の枠。入力欄は残りの幅を使い、入りきらなければタグの下へ折り返す */
