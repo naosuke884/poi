@@ -306,7 +306,7 @@ export const tagRoutes = new Hono<AppEnv>()
     const before = await selectTags(db, userId);
     if (before.some((t) => t.name === name)) return c.json({ tags: before });
     if (before.length >= TAG_MAX_REGISTERED) return c.json({ error: "TooManyTags" }, 409);
-    const icon = await chooseTagIcon(name, c.env.TYPESAFE_API_KEY);
+    const icon = await chooseTagIcon(db, name, c.env.TYPESAFE_API_KEY);
     // 上限と名前の重なりの確認は insert と同じ文でもう一度行う (上の確認だけだと、同時に来た登録が両方通って上限を超える)。
     // insert ... select は、select する列をテーブル定義と同じ順に並べる (drizzle の制約)
     const [, tags] = await db.batch([
@@ -362,7 +362,7 @@ export const tagRoutes = new Hono<AppEnv>()
     if (!current) return c.json({ error: "TagNotFound" }, 404);
     if (current.name === name) return c.json({ tags: before });
     if (before.some((t) => t.name === name)) return c.json({ error: "TagExists" }, 409);
-    const icon = await chooseTagIcon(name, c.env.TYPESAFE_API_KEY);
+    const icon = await chooseTagIcon(db, name, c.env.TYPESAFE_API_KEY);
     // 上の確認からこの batch までに同じ名前のタグが作られていたら変えない (一意のインデックスの違反で失敗させない)
     const [, tags] = await db.batch([
       db

@@ -22,7 +22,8 @@ worker/
   auth/         Better Auth: createAuth, authMiddleware / requireAuth, sweep (cron: expired sessions / verifications), schema.ts (generated)
   board/        the board: routes (board + tags), board-sync (pure diffing), sweep (cron), schema.ts,
                 tag-icon (asks Jev at typesafe.ai to pick a tag's icon from its name; optional secret TYPESAFE_API_KEY,
-                falls back to "other" without it or on any failure; sends only the name, never logs it)
+                falls back to "other" without it or on any failure; sends only the name, never logs it; caches each
+                answer in the shared `tag_icon` table by trimmed lowercase name, but never a failure's fallback)
   link-preview/ POST /api/link-preview: fetch a linked page's title server-side (url-guard, bounded fetch, parse); stores nothing
   site/         page requests that are not static assets (/terms, unknown paths): index.html with 200 / 404, redirects
 shared/         code used by both src and worker (constants, limits, pure helpers such as in-app-browser)

@@ -470,6 +470,34 @@ describe.concurrent("タグ", () => {
       }
     });
 
+    it("一度選んだ名前のアイコンは、別のユーザーの登録や、消して登録し直したときにも問い合わせずに使う", async ({
+      board,
+      otherBoard,
+    }) => {
+      const asked = fakeJev({ react: "code" });
+      try {
+        board.tagEnv.TYPESAFE_API_KEY = "key";
+        otherBoard.tagEnv.TYPESAFE_API_KEY = "key";
+        const id = await board.tags.addId("React");
+        expect((await otherBoard.tags.add("react")).body.tags).toEqual([
+          { id: expect.any(String), name: "react", icon: "code" },
+        ]);
+        await board.tags.remove(id);
+        expect((await board.tags.add("React")).body.tags).toEqual([
+          { id: expect.any(String), name: "React", icon: "code" },
+        ]);
+        const other = await board.tags.addId("その他");
+        expect((await board.tags.rename(other, "REACT")).body.tags).toContainEqual({
+          id: other,
+          name: "REACT",
+          icon: "code",
+        });
+        expect(asked).toEqual(["react", "その他"]);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it("登録も名前の変更もできないときは、アイコンを問い合わせずに返す", async ({ board, db }) => {
       await seedTagsToLimit(db);
       const [t0] = await board.tags.list();

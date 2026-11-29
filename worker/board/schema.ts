@@ -71,6 +71,15 @@ export const tag = sqliteTable(
   (table) => [uniqueIndex("tag_userId_name_idx").on(table.userId, table.name)],
 );
 
+// Jev にタグのアイコンを選ばせた結果 (1 行 = 1 つの名前。worker/board/tag-icon.ts)。同じ名前で問い合わせ直さないために持つ。
+// ユーザーごとにしないのは、答えが名前だけで決まり、別のユーザーが同じ名前を付けたときにも使えるため。
+// そのため user に紐付けず、タグの登録を消しても行は残す (有効期限も無い)
+export const tagIcon = sqliteTable("tag_icon", {
+  // 正規化した名前 (tagIconKey: 前後の空白を除き、小文字にしたもの)
+  name: text("name").primaryKey(),
+  icon: text("icon").$type<TagIcon>().notNull(),
+});
+
 // 板ごとの版 (1 行 = 1 ユーザー)。PUT /api/board のたびに新しい値にし、古い版をもとにした保存を断る
 // (別の端末 / タブで保存された板を、それを知らない古い内容で上書きしないため。worker/board/routes.ts)。
 // 行が無いのは一度も保存していない板 (版は null として扱う)

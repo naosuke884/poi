@@ -1,58 +1,137 @@
 import { TAG_ICON_FALLBACK } from "@shared/constants";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect } from "vite-plus/test";
 
-import { chooseTagIcon } from "./tag-icon";
+import { test } from "../d1-test";
+import { createDb } from "../db";
+import { chooseTagIcon, tagIconKey } from "./tag-icon";
 
-/** Jev の代わり。送られた中身を控えて、決まった答えを返す */
-function fakeJev(answer: unknown, status = 200) {
-  const sent: { url: string; auth: string | null; body: unknown }[] = [];
-  const fetcher = (async (url: string, init: RequestInit) => {
-    sent.push({
-      url,
-      auth: new Headers(init.headers).get("authorization"),
-      body: JSON.parse(init.body as string),
+type Reply = { answer: unknown; status?: number } | "network" | "timeout";
+type SentBody = {
+  state: string;
+  questions: { icon: { instructions: { tag: string }; criteria: Record<string, string> } };
+};
+
+/**
+ * Jev の代わり (プロセスの外にあるので、ここだけ偽物にする)。送られた中身を控えて、タグの名前ごとに決めた返事
+ * (無ければ other を確かに選んだ答え) を返す。返事は途中で変えられる (時間切れの後に答えが返るようになった、など)
+ */
+function fakeJev(replies: Record<string, Reply> = {}) {
+  const sent: { auth: string | null; body: SentBody }[] = [];
+  const fetcher = (async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(init.body as string) as SentBody;
+    sent.push({ auth: new Headers(init.headers).get("authorization"), body });
+    const reply = replies[body.questions.icon.instructions.tag] ?? choice("other", 1);
+    if (reply === "network") throw new TypeError("network");
+    if (reply === "timeout") throw new DOMException("timed out", "TimeoutError");
+    return new Response(JSON.stringify({ answers: { icon: reply.answer } }), {
+      status: reply.status ?? 200,
     });
-    return new Response(JSON.stringify({ answers: { icon: answer } }), { status });
   }) as unknown as typeof fetch;
-  return { fetcher, sent };
+  /** 問い合わせたタグの名前 (問い合わせた順) */
+  const asked = () => sent.map((s) => s.body.questions.icon.instructions.tag);
+  return { fetcher, sent, asked, replies };
 }
 
-describe("chooseTagIcon", () => {
-  it("タグの名前だけを送り、選ばれたアイコンを返す", async () => {
-    const jev = fakeJev({ type: "choice", choice: "shopping", confidence: 0.98 });
-    expect(await chooseTagIcon("買い物", "key", jev.fetcher)).toBe("shopping");
+function choice(icon: string, confidence = 0.98) {
+  return { answer: { type: "choice", choice: icon, confidence } };
+}
+
+// キャッシュ (tag_icon) を読み書きするので、テストごとに空の D1 を使う
+const it = test.extend("choose", async ({ db }) => {
+  const orm = createDb(db);
+  return (name: string, jev: ReturnType<typeof fakeJev>, { noKey = false } = {}) =>
+    chooseTagIcon(orm, name, noKey ? undefined : "key", jev.fetcher);
+});
+
+describe("tagIconKey", () => {
+  test("前後の空白を除き、小文字にする", () => {
+    expect(tagIconKey("  React ")).toBe("react");
+    expect(tagIconKey("買い物")).toBe("買い物");
+  });
+});
+
+describe.concurrent("chooseTagIcon", () => {
+  it("タグの名前だけを送り、選ばれたアイコンを返す", async ({ choose }) => {
+    const jev = fakeJev({ 買い物: choice("shopping") });
+    expect(await choose("買い物", jev)).toBe("shopping");
     expect(jev.sent).toHaveLength(1);
     expect(jev.sent[0]!.auth).toBe("Bearer key");
-    const body = jev.sent[0]!.body as {
-      state: string;
-      questions: { icon: { instructions: { tag: string }; criteria: Record<string, string> } };
-    };
+    const { body } = jev.sent[0]!;
     expect(body.state).toBe("");
     expect(body.questions.icon.instructions.tag).toBe("買い物");
     expect(Object.keys(body.questions.icon.criteria)).toContain("shopping");
   });
 
-  it("キーが無ければ問い合わせずに、決まったアイコンにする", async () => {
-    const jev = fakeJev({ type: "choice", choice: "shopping", confidence: 1 });
-    expect(await chooseTagIcon("買い物", undefined, jev.fetcher)).toBe(TAG_ICON_FALLBACK);
+  it("キーが無ければ問い合わせずに、決まったアイコンにする", async ({ choose }) => {
+    const jev = fakeJev({ 買い物: choice("shopping") });
+    expect(await choose("買い物", jev, { noKey: true })).toBe(TAG_ICON_FALLBACK);
     expect(jev.sent).toHaveLength(0);
   });
 
-  it.each([
-    ["候補に無いアイコン", { type: "choice", choice: "rocket", confidence: 1 }, 200],
-    ["自信の無い選択", { type: "choice", choice: "work", confidence: 0.2 }, 200],
-    ["選択でない答え", { type: "score", score: 0.9 }, 200],
-    ["エラーの応答", { type: "choice", choice: "work", confidence: 1 }, 500],
-  ])("%sは使わない", async (_, answer, status) => {
-    expect(await chooseTagIcon("x", "key", fakeJev(answer, status).fetcher)).toBe(
-      TAG_ICON_FALLBACK,
-    );
+  it.for([
+    ["候補に無いアイコン", choice("rocket", 1)],
+    ["自信の無い選択", choice("work", 0.2)],
+    ["選択でない答え", { answer: { type: "score", score: 0.9 } }],
+    ["エラーの応答", { ...choice("work", 1), status: 500 }],
+  ] as const)("%sは使わない", async ([, reply], { choose }) => {
+    expect(await choose("x", fakeJev({ x: reply }))).toBe(TAG_ICON_FALLBACK);
   });
 
-  it("通信できなくても例外を投げない", async () => {
-    const failing = (async () => {
-      throw new TypeError("network");
-    }) as unknown as typeof fetch;
-    expect(await chooseTagIcon("x", "key", failing)).toBe(TAG_ICON_FALLBACK);
+  it("通信できなくても例外を投げない", async ({ choose }) => {
+    expect(await choose("x", fakeJev({ x: "network" }))).toBe(TAG_ICON_FALLBACK);
+  });
+
+  it("一度答えた名前は、問い合わせずに前の答えを使う", async ({ choose }) => {
+    const jev = fakeJev({ 買い物: choice("shopping") });
+    expect(await choose("買い物", jev)).toBe("shopping");
+    // 次に聞けば違う答えが返るとしても、前の答えのまま
+    jev.replies["買い物"] = choice("food");
+    expect(await choose("買い物", jev)).toBe("shopping");
+    expect(jev.asked()).toEqual(["買い物"]);
+  });
+
+  it("大文字と小文字や前後の空白だけが違う名前は、正規化した名前で 1 度だけ問い合わせる", async ({
+    choose,
+  }) => {
+    const jev = fakeJev({ react: choice("code") });
+    expect(await choose("React", jev)).toBe("code");
+    expect(await choose("REACT", jev)).toBe("code");
+    expect(await choose(" react ", jev)).toBe("code");
+    expect(jev.asked()).toEqual(["react"]);
+  });
+
+  it.for([
+    ["時間切れ", "timeout"],
+    ["通信の失敗", "network"],
+    ["エラーの応答", { ...choice("shopping"), status: 500 }],
+    ["候補に無いアイコン", choice("rocket")],
+  ] as const)(
+    "%sで決まったアイコンにした名前は、次に問い合わせ直す",
+    async ([, reply], { choose }) => {
+      const jev = fakeJev({ 買い物: reply });
+      expect(await choose("買い物", jev)).toBe(TAG_ICON_FALLBACK);
+      jev.replies["買い物"] = choice("shopping");
+      expect(await choose("買い物", jev)).toBe("shopping");
+      expect(jev.asked()).toEqual(["買い物", "買い物"]);
+    },
+  );
+
+  it("キーが無くて決まったアイコンにした名前は、キーがあれば問い合わせる", async ({ choose }) => {
+    const jev = fakeJev({ 買い物: choice("shopping") });
+    expect(await choose("買い物", jev, { noKey: true })).toBe(TAG_ICON_FALLBACK);
+    expect(await choose("買い物", jev)).toBe("shopping");
+  });
+
+  it("Jev がどれでもないと答えた名前と自信の無い選択は、決まったアイコンのまま問い合わせ直さない", async ({
+    choose,
+  }) => {
+    const jev = fakeJev({ あれ: choice("other", 1), これ: choice("work", 0.2) });
+    expect(await choose("あれ", jev)).toBe(TAG_ICON_FALLBACK);
+    expect(await choose("これ", jev)).toBe(TAG_ICON_FALLBACK);
+    jev.replies["あれ"] = choice("work");
+    jev.replies["これ"] = choice("work");
+    expect(await choose("あれ", jev)).toBe(TAG_ICON_FALLBACK);
+    expect(await choose("これ", jev)).toBe(TAG_ICON_FALLBACK);
+    expect(jev.asked()).toEqual(["あれ", "これ"]);
   });
 });

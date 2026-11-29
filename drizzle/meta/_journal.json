@@ -99,6 +99,13 @@
       "when": 1795405010566,
       "tag": "0013_drop_user_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1795955728661,
+      "tag": "0014_add_tag_icon",
+      "breakpoints": true
     }
   ]
 }
