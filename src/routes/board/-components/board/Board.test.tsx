@@ -1591,6 +1591,96 @@ describe("Board: タグでの絞り込み", () => {
   });
 });
 
+describe("Board: 絞り込んだセクションのまとめてコピー", () => {
+  // クリップボード (jsdom に無い)。最後に書き込まれたテキストを持つ
+  let copied: string | null;
+  beforeEach(() => {
+    copied = null;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          copied = text;
+        },
+      },
+    });
+  });
+  const filterBy = (text: string) =>
+    act(async () => {
+      const el = [
+        ...container.querySelectorAll<HTMLButtonElement>('[aria-label="タグで絞り込む"] button'),
+      ].find((b) => b.textContent === text);
+      if (!el) throw new Error(`絞り込みに「${text}」がありません`);
+      el.click();
+    });
+  const copyButton = () => {
+    const el = container.querySelector<HTMLButtonElement>(
+      'button[aria-label$="のメモをまとめてコピー"]',
+    );
+    if (!el) throw new Error("まとめてコピーのボタンがありません");
+    return el;
+  };
+  const copyAll = () => act(async () => copyButton().click());
+
+  it("選んだタグのセクションだけを、板の並びのまま空行をはさんでコピーする", async () => {
+    register("買い物", "家");
+    await mount([
+      { content: "- 牛乳", tagId: idOf("買い物") },
+      { content: "- 掃除", tagId: idOf("家") },
+      { content: "- 卵\n- パン\n\n", tagId: idOf("買い物") },
+    ]);
+    await filterBy("買い物");
+    expect(copyButton().getAttribute("aria-label")).toBe("「買い物」のメモをまとめてコピー");
+    await copyAll();
+    expect(copied).toBe("- 牛乳\n\n- 卵\n- パン");
+  });
+
+  it("「タグなし」ではタグの無いセクションを、「すべて」では板のセクションを全部コピーする", async () => {
+    register("買い物");
+    await mount([{ content: "- 牛乳", tagId: idOf("買い物") }, { content: "- メモ" }]);
+    await filterBy("タグなし");
+    await copyAll();
+    expect(copied).toBe("- メモ");
+    await filterBy("すべて");
+    expect(copyButton().getAttribute("aria-label")).toBe("すべてのメモをまとめてコピー");
+    await copyAll();
+    expect(copied).toBe("- 牛乳\n\n- メモ");
+  });
+
+  it("絞り込んでいる間に足して書いたセクションも、まとめてコピーに入る", async () => {
+    register("買い物");
+    await mount([{ content: "- 牛乳", tagId: idOf("買い物") }]);
+    await filterBy("買い物");
+    await addSection();
+    await type("- 卵");
+    await copyAll();
+    expect(copied).toBe("- 牛乳\n\n- 卵");
+  });
+
+  it("絞り込みに当てはまる書いたセクションが無ければ、押せない", async () => {
+    register("買い物", "家");
+    await mount([{ content: "- 牛乳", tagId: idOf("買い物") }]);
+    await filterBy("家");
+    expect(copyButton().disabled).toBe(true);
+    await filterBy("買い物");
+    expect(copyButton().disabled).toBe(false);
+  });
+
+  it("コピーしたことを読み上げで知らせる", async () => {
+    register("買い物");
+    await mount([{ content: "- 牛乳", tagId: idOf("買い物") }]);
+    await copyAll();
+    const status = copyButton().parentElement?.querySelector('[role="status"]');
+    expect(status?.textContent).toBe("コピーしました");
+  });
+
+  it("まとめてコピーのボタンは、絞り込みのボタンの並びに入れない", async () => {
+    register("買い物");
+    await mount([{ content: "- 牛乳" }]);
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物"]);
+  });
+});
+
 describe("Board: 書式のツールバー", () => {
   const toolbar = () => container.querySelector<HTMLElement>('[role="toolbar"]');
   const tool = (label: string) =>

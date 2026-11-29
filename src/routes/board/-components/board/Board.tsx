@@ -14,7 +14,12 @@ import { affixInset } from "@/lib/affix";
 import type { BoardSection, EditableSection } from "../../-lib/data/board";
 import type { Tag } from "../../-lib/data/tags";
 import { keepEditorFocus } from "../../-lib/keep-editor-focus";
-import { deliverImage, renderSectionImage } from "../../-lib/section-export";
+import {
+  copySectionText,
+  deliverImage,
+  joinSectionsText,
+  renderSectionImage,
+} from "../../-lib/section-export";
 import {
   appendSection,
   changeSection,
@@ -69,7 +74,8 @@ const PLACEHOLDER = [
  *   空のセクションは送らない (画面には残る)
  * - 入力停止から 1 秒後に丸ごと保存する (自動保存。useBoardAutosave)。保存状態はヘッダーのアイコン
  *   (SaveStatusIcon) に出す
- * - カードの上の行のボタンでセクションをコピー (Markdown テキスト) / スクショ (Markdown 表示を PNG に) できる
+ * - カードの上の行のボタンでセクションをコピー (Markdown テキスト) / スクショ (Markdown 表示を PNG に) できる。
+ *   絞り込みのバーの右端のボタンで、出ているセクションをまとめてコピーできる
  * revision は sections の時点の板の版 (保存時に送る。別の場所で保存されていたら取り込んでから保存し直す)。
  * userId は保存成功時にオフライン閲覧用キャッシュを更新するためのキー。
  * tags は登録済みのタグ (開いた時点のもの。その後の登録・名前の変更・削除は useBoardTags が持ち、板を取り直したときにも更新する)。
@@ -365,8 +371,15 @@ export function Board({
     renameTag: tags.rename,
     unregisterTag: tags.unregister,
   });
+  // 絞り込みのバーの「まとめてコピー」: いま出ているセクションを板の並びのまま 1 つのテキストにする。
+  // 描画の時点の visible でなく押した時点の内容を読む (打ってすぐ押したときに、最後の入力が抜けないように)
+  const copyShown = () =>
+    copySectionText(joinSectionsText(latestRef.current.filter(isVisible).map((s) => s.content)));
   // 絞り込みのバー (memo している) に渡す。描画のたびに作り直すと memo が外れる
-  const { changeFilter: stableFilterChange } = useStableHandlers({ changeFilter });
+  const { changeFilter: stableFilterChange, copyShown: stableCopyShown } = useStableHandlers({
+    changeFilter,
+    copyShown,
+  });
   const refs: SectionRefs = useMemo(
     () => ({ boxes: boxesRef, views: viewsRef, editors: elementsRef }),
     [boxesRef, viewsRef, elementsRef],
@@ -374,6 +387,7 @@ export function Board({
   // 絞り込みに当てはまる (画面に出す) セクション。読み上げの名前の番号 (「セクション 3」) もこの中での順番にする
   // (絞り込んでいるときに板全体の位置で数えると、2 つしか出ていないのに「セクション 9」になる)
   const visible = sections.filter(isVisible);
+  const canCopyShown = visible.some((s) => s.content.trim() !== "");
   return (
     <BoardTagsContext value={tags.tags}>
       <div className={classes.board} data-filter-bar={tags.tags.length > 0 ? true : undefined}>
@@ -390,6 +404,8 @@ export function Board({
             tags={tags.tags}
             filter={filter}
             onChange={stableFilterChange}
+            onCopy={stableCopyShown}
+            canCopy={canCopyShown}
           />
         )}
         {/* 空きのクリックはマウス / タッチ向けの近道 (キーボードでは各セクションに Tab で入れる) */}

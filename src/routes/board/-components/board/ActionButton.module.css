@@ -8,3 +8,10 @@
 .failed {
   --icon-button-icon-color: var(--poi-color-danger);
 }
+/* 押せないとき (絞り込みに書いたセクションが無いときの、まとめてコピー)。IconButton の既定の押せない見た目は
+   塗ったボタン向けの灰色の面で、面の無いこのボタンでは押せるときより目立ってしまうので、面を付けずにアイコンだけ薄くする。
+   要素名を付けて詳細度を上げるのは、IconButton の CSS との読み込み順に左右されないため */
+button.muted:disabled:not([data-loading]) {
+  --icon-button-bg: transparent;
+  --icon-button-icon-color: var(--poi-color-disabled-text);
+}

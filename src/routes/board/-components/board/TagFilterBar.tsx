@@ -5,6 +5,7 @@ import { TagIconSvg } from "@/components/TagIcon";
 
 import type { Tag } from "../../-lib/data/tags";
 import { sameFilter, type TagFilter } from "../../-lib/tag-filter";
+import { ActionButton, CopyIcon } from "./ActionButton";
 
 import classes from "./TagFilterBar.module.css";
 
@@ -14,6 +15,7 @@ import classes from "./TagFilterBar.module.css";
  * 「タグなし」は「すべて」の隣に置く (タグの後ろに置くと、タグが多いとき行の奥まで送らないと押せない)。
  * 「すべて」「タグなし」は左に留め、区切り線の右のタグだけを横にスクロールする。その先にまだボタンがある端をぼかす
  * (端で札が切れるだけでは、続きがあると気づきにくい)。
+ * 右端には、いま出ているセクションをまとめてコピーするボタンを留める (タグごとに読み返したメモを、そのまま別の場所へ持ち出せるように)。
  * タグが 1 つも無ければ Board はこれを出さない (タグを使わない人の板は今までどおり)。
  * ref は外側の要素 (Board は、フォーカスの行き先が無くなったときに選んでいるボタンへ移す)
  */
@@ -24,6 +26,8 @@ export const TagFilterBar = memo(TagFilterBarView, (prev, next) => {
     prev.tags === next.tags &&
     sameFilter(prev.filter, next.filter) &&
     prev.onChange === next.onChange &&
+    prev.onCopy === next.onCopy &&
+    prev.canCopy === next.canCopy &&
     prev.ref === next.ref
   );
 });
@@ -32,12 +36,18 @@ function TagFilterBarView({
   tags,
   filter,
   onChange,
+  onCopy,
+  canCopy,
   ref,
 }: {
   /** 選べるタグ (登録した順) */
   tags: Tag[];
   filter: TagFilter;
   onChange: (filter: TagFilter) => void;
+  /** いま出ているセクションをまとめてクリップボードへ */
+  onCopy: () => Promise<void>;
+  /** コピーできるもの (書いてある、出ているセクション) があるか */
+  canCopy: boolean;
   ref?: Ref<HTMLDivElement>;
 }) {
   // タグの札と同じ形のボタン。選んでいるものだけを札の灰色で塗る
@@ -53,27 +63,52 @@ function TagFilterBarView({
     </button>
   );
   const { ref: scrollerRef, overflow } = useScrollEdges(tags);
+  // 読み上げ用の対象の名前。何をまとめてコピーするのかを、選んでいる絞り込みで言う (板の空の表示と同じ言い方)
+  const target =
+    filter.kind === "all"
+      ? "すべて"
+      : filter.kind === "untagged"
+        ? "タグなし"
+        : `「${tags.find((t) => t.id === filter.tagId)?.name ?? ""}」`;
   return (
     <div ref={ref} className={classes.root}>
-      <div role="group" aria-label="タグで絞り込む" className={classes.bar}>
-        {/* 「すべて」「タグなし」は送らずに左に留める (タグの奥まで送っても、すぐ全体に戻れるように) */}
-        <div className={classes.fixed}>
-          {item("すべて", { kind: "all" })}
-          {item("タグなし", { kind: "untagged" })}
-        </div>
-        <div className={classes.divider} />
-        <div
-          className={classes.tags}
-          data-more-start={overflow.start ? "" : undefined}
-          data-more-end={overflow.end ? "" : undefined}
-        >
-          <div ref={scrollerRef} className={classes.scroller}>
-            {tags.map((tag) => (
-              <span key={tag.id} className={classes.slot}>
-                {item(tag.name, { kind: "tag", tagId: tag.id }, tag.icon)}
-              </span>
-            ))}
+      <div className={classes.bar}>
+        <div role="group" aria-label="タグで絞り込む" className={classes.group}>
+          {/* 「すべて」「タグなし」は送らずに左に留める (タグの奥まで送っても、すぐ全体に戻れるように) */}
+          <div className={classes.fixed}>
+            {item("すべて", { kind: "all" })}
+            {item("タグなし", { kind: "untagged" })}
           </div>
+          <div className={classes.divider} />
+          <div
+            className={classes.tags}
+            data-more-start={overflow.start ? "" : undefined}
+            data-more-end={overflow.end ? "" : undefined}
+          >
+            <div ref={scrollerRef} className={classes.scroller}>
+              {tags.map((tag) => (
+                <span key={tag.id} className={classes.slot}>
+                  {item(tag.name, { kind: "tag", tagId: tag.id }, tag.icon)}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+        {/* 絞り込みのボタンの仲間ではないので、group の外に置く (aria-pressed も付けない) */}
+        <div className={`${classes.divider} ${classes.dividerEnd}`} />
+        <div className={classes.copy}>
+          <ActionButton
+            size="md"
+            tooltip="まとめてコピー"
+            label={`${target}のメモをまとめてコピー`}
+            disabled={!canCopy}
+            run={async () => {
+              await onCopy();
+              return "コピーしました";
+            }}
+          >
+            <CopyIcon />
+          </ActionButton>
         </div>
       </div>
     </div>

@@ -32,6 +32,13 @@
   border-radius: var(--poi-radius-md);
   background: var(--poi-color-bg);
 }
+/* 絞り込みのボタン (「すべて」「タグなし」とタグ)。右端のまとめてコピーを除いた残りの幅を使う */
+.group {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
 /* 左に留める「すべて」「タグなし」。内側の 4px は、ボタンのフォーカスの枠 (2px + 離れ 2px) が帯の枠に重ならないぶん */
 .fixed {
   display: flex;
@@ -47,6 +54,17 @@
   height: 18px;
   margin-inline: 4px 0;
   border-inline-start: 1px solid var(--poi-color-border);
+}
+/* 右端に留める、まとめてコピーのボタン。帯は 1 行の高さに決めてあるので、ボタンは絞り込みのボタンと同じ 28px (md) にする。
+   内側の 4px は、フォーカスの枠が帯の枠に重ならないぶん (左に留めたボタンと同じ) */
+.copy {
+  display: flex;
+  flex: none;
+  padding: 4px;
+}
+/* コピーの前の区切り線。左の間はタグの並びの内側の 4px が、右の間はボタンの内側の 4px が作るので、線自身は離さない */
+.dividerEnd {
+  margin-inline: 0;
 }
 /* 送るタグの場所。端のぼかしはここに重ねる (留めたボタンの上にはかけない) */
 .tags {
@@ -85,10 +103,9 @@
   left: 0;
   background: linear-gradient(to right, var(--poi-color-bg), transparent);
 }
-/* 右端は帯の角に接するので、角の丸み (枠の内側ぶん) に合わせて削る (四角いままだと角の枠に白が被る) */
+/* 右には区切り線とまとめてコピーのボタンがあり、帯の角には接しないので、角を削らない */
 .tags::after {
   right: 0;
-  border-radius: 0 calc(var(--poi-radius-md) - 1px) calc(var(--poi-radius-md) - 1px) 0;
   background: linear-gradient(to left, var(--poi-color-bg), transparent);
 }
 .tags[data-more-start]::before,

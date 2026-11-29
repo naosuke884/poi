@@ -34,7 +34,7 @@ Reuse these exact wordings for the same concepts. Collected from src/ (grep the 
 - Action results: `コピーしました`, `画像をコピーしました`, `画像を保存しました`, `失敗しました`
 - Undo toast title: `セクションを削除しました`
 - Tags (`SectionTags`): popover group `セクション <n> のタグを選ぶ`; search input `タグを探すか、新しく作る` (after ↑↓ only — not on every keystroke — a hidden polite status announces the Enter target: `「<tag>」を付ける` / `「<name>」を作って付ける`) (placeholder `タグ…`; description `名前を打つと、いちばん近いタグが選ばれる。↑↓ で選び直して Enter で付ける。無い名前は最後の作る行で作って付ける`); no visible caption; current tag's × `タグ「<tag>」を外す`; row menu `タグ「<tag>」の名前を変える・削除する`; rename input `タグ「<tag>」の新しい名前` (description `Enter で名前を変える、Esc でやめる`); errors `タグを登録できませんでした。接続を確認して、もう一度お試しください。`, `タグは <n> 個までです。使わないタグの登録を消してください。`, `タグの登録を消せませんでした。接続を確認して、もう一度お試しください。`, `タグの名前を変えられませんでした。接続を確認して、もう一度お試しください。`, `「<name>」というタグはもうあります。別の名前にしてください。`, `「<name>」というタグは、別の場所で登録が消されています。`
-- Tag filter (`TagFilterBar`): group `タグで絞り込む`, buttons `すべて` / `<tag>` / `タグなし`; empty states `「<tag>」のメモはまだありません。`, `タグなしのメモはまだありません。`
+- Tag filter (`TagFilterBar`): group `タグで絞り込む`, buttons `すべて` / `<tag>` / `タグなし`; the copy button at its right end (outside the group): tooltip `まとめてコピー`, label `すべてのメモをまとめてコピー` / `「<tag>」のメモをまとめてコピー` / `タグなしのメモをまとめてコピー`, result `コピーしました`; empty states `「<tag>」のメモはまだありません。`, `タグなしのメモはまだありません。`
 - `更新があります` (PWA update notice title)
 - Offline: `オフラインです` (Alert title), `表示しているのは前回取得した内容です。編集はオンラインに戻ってから保存されます。`, `オフラインのため閲覧のみです (<日時> 時点の内容)。オンラインに戻ると自動的に最新の内容を読み込みます。`, menu label `オフライン (ログアウトはオンラインで)`
 - Top-row label for an unsaved section: `新しいセクション` (`LifeLabel`)
