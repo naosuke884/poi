@@ -16,7 +16,7 @@ export function LandingHero() {
         メモの一時置き場
       </h1>
       <p className={classes.lead}>
-        後で片付けるつもりのメモを、とりあえず置いておくアプリです。片付けたメモは自分で消せて、消し忘れたメモも{" "}
+        後で片付けるつもりのメモを、とりあえず置いておくアプリです。片付けたメモは簡単に消せて、消し忘れたメモも{" "}
         {MEMO_TTL_DAYS} 日で自動で消えます。
       </p>
       {inAppBrowser && <OpenInBrowserNotice />}
