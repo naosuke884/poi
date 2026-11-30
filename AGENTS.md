@@ -1,6 +1,6 @@
 # poi
 
-A memo pad whose sections delete themselves 30 days after they were written (a fixed period; there is no setting).
+A temporary place for memos: users delete sections once they've dealt with them, and any left over delete themselves 30 days after they were written (a fixed period; there is no setting).
 One Cloudflare Worker serves both the React SPA and the Hono API, backed by D1. See README.md for the stack.
 
 ## Layout
