@@ -23,6 +23,22 @@ One Cloudflare Worker serves both the React SPA and the Hono API, backed by D1. 
   (`@e2e-dev/acp`), so tests that use them carry the tag `agent` and CI runs `-- --exclude-tag agent`. See the `e2e` skill.
 - `npm run lint:jev` — jev-lint: asks a model whether names, comments and test names match the code (config `.jev-lint.yaml`). Sends the code to the typesafe.ai API and needs `TYPESAFE_API_KEY`; add `-- --dry-run` to see the cost without sending. Findings are candidates to judge, not verdicts; not part of CI.
 
+## Branches and merging
+
+main is protected: every change lands through a pull request, and nobody can push to main directly (admins included, emergencies included).
+
+1. Branch from the latest `origin/main` (`git switch -c <type>/<topic> origin/main`, then `git branch --unset-upstream` so a bare `git push` cannot target main). Keep the branch short-lived: one issue or one atomic change.
+2. Commit (see Conventions), run the four checks, `git push -u origin HEAD`, and open the PR with `gh pr create --fill`.
+3. Review your own diff before merging (e.g. the `code-review` skill at its default level) and push the fixes.
+4. When the review is done, run `gh pr merge --auto --rebase`. GitHub merges once the required checks pass. Don't turn on auto-merge when opening the PR: CI could pass before the review and merge it unreviewed.
+5. Wait for the merge (`gh pr checks --watch`, then `gh pr view --json state`), then check that CI and Deploy ran on main.
+
+- Rebase, not squash: each commit lands on main as written, so the Conventional Commits header and `Fixes HAY-N` survive.
+- Turn on auto-merge from the session's `gh` login, not from a workflow's `GITHUB_TOKEN`: a merge made with `GITHUB_TOKEN` does not trigger CI or Deploy on main.
+- Parallel agents each work on their own branch and PR; rebase onto `origin/main` and force-push the branch (`--force-with-lease`) when it falls behind.
+- PRs from Cursor are not auto-merged; review them and leave the merge to the user.
+- Don't use `/ship`: only the user can start it, and it never merges.
+
 ## Conventions
 
 - Code comments and UI copy are in Japanese; identifiers are in English.
