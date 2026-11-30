@@ -16,18 +16,25 @@
   gap: var(--poi-space-xs);
 }
 
-/* チェックボックスは OS の見た目のまま、色だけ藍に揃える。小さいと押しにくいので文字より少し大きく */
+/*
+ * チェックボックスは OS の見た目のまま、色だけ藍に揃える。
+ * 18px では小さくて見落としやすく、押しにくかったので 22px にする
+ */
 .checkbox {
   flex-shrink: 0;
-  width: 1.125rem;
-  height: 1.125rem;
-  /* 文の 1 行目 (14px × 行の高さ 1.45 ≈ 20px) の中央に合わせる */
-  margin: 0.0625rem 0 0;
+  width: 1.375rem;
+  height: 1.375rem;
+  /* 文の 1 行目 (16px × 行の高さ 1.45 ≈ 23.2px) の中央に合わせる */
+  margin: 0.0375rem 0 0;
   accent-color: var(--poi-color-primary);
   cursor: pointer;
 }
 
-/* 文の行も押せることをカーソルで示す */
+/*
+ * 文の行も押せることをカーソルで示す。
+ * 文字は上の説明 (14px) より一回り大きくする: 14px のままだと大きくしたチェックボックスだけが目立って釣り合わない
+ */
 .consent label {
+  font-size: var(--poi-font-size-md);
   cursor: pointer;
 }
