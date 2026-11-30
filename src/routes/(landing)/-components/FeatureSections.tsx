@@ -1,14 +1,15 @@
 import { useFigureSequence } from "../-lib/use-figure-sequence";
-import { DevicesFigure, ExpiryFigure, TagFilterFigure } from "./FeatureFigures";
+import { DeleteFigure, DevicesFigure, ExpiryFigure, TagFilterFigure } from "./FeatureFigures";
 
 import classes from "./Landing.module.css";
 
 // 特徴。見出しは「何ができるか」を短く言い切るだけにし、中身は図の動きで見せる (説明の文は置かない)。
 // 日数はヒーローのリードにあるので、ここでは繰り返さない。
 // 実装の言葉 (PWA 等) は避け、細かい決まり (Markdown、オフライン、タグの上限) は使い方とよくある質問のページに任せる (HAY-53)。
-// ヒーローの言い換えにならないよう、消え方の中身・絞り込み・どこからでも開けることの順に並べる。
-// 消え方を「ひとつずつ消える」のように主役にしない: 片付けたメモは自分で消すのが先で、自動で消えるのは消し忘れたときの保険 (HAY-233)
+// ヒーローの言い換えにならないよう、消し方・消え方の中身・絞り込み・どこからでも開けることの順に並べる。
+// 自分で消すのを先に置き、自動で消えるのはその後にする: 片付けたメモは自分で消すのが先で、自動で消えるのは消し忘れたときの保険 (HAY-233)
 const FEATURES = [
+  { id: "feature-delete", title: "ワンクリックで消せる", Figure: DeleteFigure },
   { id: "feature-expiry", title: "置きっぱなしのメモは古い順に消える", Figure: ExpiryFigure },
   { id: "feature-tags", title: "タグで絞り込める", Figure: TagFilterFigure },
   { id: "feature-devices", title: "どの端末でも開ける", Figure: DevicesFigure },
