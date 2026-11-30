@@ -63,6 +63,7 @@ On the board and app screens, prefer impeccable's quieter / polish / clarify pas
 
 ## Copy (Japanese UI text)
 
+- Write less: don't explain features in text; let the UI/UX convey them (the principle in AGENTS.md).
 - All UI text, `aria-label`s, tooltips and user-facing error messages are Japanese. Never show a browser / library error message (English) to users — catch and replace it (`失敗しました`, see `SectionActions`).
 - Spacing: put a half-width space between Japanese and Latin letters / numbers (`30 日`, `Google でログイン`, `セクション 3`, `2026 年 9 月 24 日`). Parenthetical notes use half-width parentheses with a leading space: `保存期間 (日数)`, `(Enter で編集)`. The ellipsis is `…` (`保存中…`, `ここに書く…`).
 - Tone: plain polite form (です / ます) for sentences, short noun phrases for controls. Buttons and menu items are verb-noun or noun: `セクションを追加`, `アカウントを追加`, `保存`, `キャンセル`, `再試行`, `リロード`, `元に戻す`, `削除する` (in the confirm), `ログアウト`. Tooltips are shortest form (`コピー`, `スクショ`, `削除`); the `aria-label` names the target (`セクション 3 を削除`).
