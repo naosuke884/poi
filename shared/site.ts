@@ -6,8 +6,11 @@ import { MEMO_TTL_DAYS } from "./constants";
 export const SITE_NAME = "poi";
 export const SITE_ORIGIN = "https://poinote.app";
 
-/** トップ (ランディング) のタイトル。「poi」だけでは何のサービスか伝わらないので一言添える */
-export const TOP_TITLE = `${SITE_NAME} - ${MEMO_TTL_DAYS} 日で消えるメモ帳`;
+/**
+ * トップ (ランディング) のタイトル。「poi」だけでは何のサービスか伝わらないので一言添える。
+ * 「N 日で消えるメモ帳」にしないのは、処理したメモは自分で消す使い方と合わないため (HAY-233)
+ */
+export const TOP_TITLE = `${SITE_NAME} - メモの一時置き場`;
 
 /**
  * 板のタイトル。使っている本人には説明は要らず、noindex で検索結果にも出ないので、トップのように一言添えず
@@ -16,7 +19,7 @@ export const TOP_TITLE = `${SITE_NAME} - ${MEMO_TTL_DAYS} 日で消えるメモ�
 export const BOARD_TITLE = SITE_NAME;
 
 /** トップの説明文 (meta description / og:description) */
-export const TOP_DESCRIPTION = `書いたメモが ${MEMO_TTL_DAYS} 日で自動で消えるメモ帳です。片付けを気にせず、思いついたまま書けます。Markdown とタグに対応し、スマホのホーム画面に追加しても使えます。`;
+export const TOP_DESCRIPTION = `後で片付けるつもりのメモを、とりあえず置いておく場所です。片付けたメモは自分で消せて、消し忘れたメモも ${MEMO_TTL_DAYS} 日で自動で消えます。Markdown とタグに対応し、スマホのホーム画面に追加しても使えます。`;
 
 /** 「利用規約 | poi」の形の文書のタイトル。ページ名が無ければトップのタイトル */
 export const pageTitle = (name?: string) => (name ? `${name} | ${SITE_NAME}` : TOP_TITLE);
@@ -28,15 +31,15 @@ export const pageTitle = (name?: string) => (name ? `${name} | ${SITE_NAME}` : T
 export const SUB_PAGES = {
   "/docs/guide": {
     name: "使い方とよくある質問",
-    description: `${SITE_NAME} (${MEMO_TTL_DAYS} 日で消えるメモ帳) の使い方とよくある質問です。メモの書き方、メモが消えるしくみ、タグでの絞り込みを説明し、消えたメモは戻せるか、無料か、スマホで使えるかなどに答えます。`,
+    description: `${SITE_NAME} (メモの一時置き場) の使い方とよくある質問です。メモの書き方、メモが消えるしくみ、タグでの絞り込みを説明し、消えたメモは戻せるか、無料か、スマホで使えるかなどに答えます。`,
   },
   "/terms": {
     name: "利用規約",
-    description: `${SITE_NAME} (${MEMO_TTL_DAYS} 日で消えるメモ帳) の利用規約です。`,
+    description: `${SITE_NAME} (メモの一時置き場) の利用規約です。`,
   },
   "/privacy": {
     name: "プライバシーポリシー",
-    description: `${SITE_NAME} (${MEMO_TTL_DAYS} 日で消えるメモ帳) が取得する情報と、その使い方・保存・削除についての説明です。`,
+    description: `${SITE_NAME} (メモの一時置き場) が取得する情報と、その使い方・保存・削除についての説明です。`,
   },
 } as const satisfies Record<string, { name: string; description: string }>;
 

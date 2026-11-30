@@ -13,10 +13,11 @@ export function LandingHero() {
     <div className={classes.hero}>
       {/* ページを移ったときのフォーカス先 (#121。枠を出さないのは heroTitle で) */}
       <h1 className={classes.heroTitle} tabIndex={-1}>
-        {MEMO_TTL_DAYS} 日で消えるメモ帳
+        メモの一時置き場
       </h1>
       <p className={classes.lead}>
-        一時的なメモを、後で消す手間をかけずに書いておくためのアプリです。
+        後で片付けるつもりのメモを、とりあえず置いておくアプリです。片付けたメモは自分で消せて、消し忘れたメモも{" "}
+        {MEMO_TTL_DAYS} 日で自動で消えます。
       </p>
       {inAppBrowser && <OpenInBrowserNotice />}
     </div>

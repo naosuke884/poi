@@ -2,7 +2,7 @@
   "name": "poi",
   "version": "0.1.0",
   "private": true,
-  "description": "A memo pad that forgets: notes that disappear 30 days after you write them. One Cloudflare Worker + D1.",
+  "description": "A temporary place for notes: delete them when done, and forgotten ones disappear 30 days after you write them. One Cloudflare Worker + D1.",
   "homepage": "https://github.com/naosuke884/poi#readme",
   "bugs": "https://github.com/naosuke884/poi/issues",
   "license": "MIT",

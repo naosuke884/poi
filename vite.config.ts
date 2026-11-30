@@ -109,7 +109,7 @@ export default defineConfig({
       manifest: {
         name: "poi",
         short_name: "poi",
-        description: "30 日で消えるメモ帳",
+        description: "メモの一時置き場",
         lang: "ja",
         display: "standalone",
         // 板から開く。この変更前にホーム画面に追加した人は / から開くが、ランディングが板へ転送する (issue #156)
