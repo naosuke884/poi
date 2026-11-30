@@ -8,6 +8,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # GITHUB_TOKEN で付けた auto-merge のマージは push で CI を起動しないので、
+  # dependabot-merged.yml がマージ後に main で起動する (HAY-236)
+  workflow_dispatch:
 
 # 同じ PR / ブランチで新しい push があったら、進行中の古い run はキャンセルする
 concurrency:
@@ -36,7 +39,8 @@ jobs:
       - run: npm ci
 
       # コミットメッセージの lint (commitlint.config.js)。PR はベースからの差分、push は前回の push からの差分を見る。
-      # ブランチを新しく作った push (before が 0 埋め) や force push (before が履歴に無い) では範囲が取れないので、先頭のコミットだけ見る
+      # ブランチを新しく作った push (before が 0 埋め) や force push (before が履歴に無い)、workflow_dispatch (before が空) では
+      # 範囲が取れないので、先頭のコミットだけ見る
       - name: commitlint
         env:
           EVENT: ${{ github.event_name }}
