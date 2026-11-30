@@ -20,7 +20,7 @@ Reuse these exact wordings for the same concepts. Collected from src/ (grep the 
 | `トップへ戻る` | `RouteErrorFallback`, `NotFound`, `DocPage` |
 | `リロード` | `PwaUpdateBanner` |
 | `削除する` / `キャンセル` | account-deletion confirm (`DeleteAccountConfirmModal`, dialog name `アカウント削除の確認`) |
-| `Google でログインして始める` | header, when signed out (`LoginButton`; starts Google OAuth directly) |
+| `Google でログインして始める` | header, when signed out (`LoginButton`; opens `LoginModal`, title `ログイン`: `poi を使うには、利用規約とプライバシーポリシーへの同意が必要です。` (both linked, new tab), checkbox `利用規約とプライバシーポリシーに同意する`, then `Google でログイン`, disabled until checked, which starts Google OAuth; the consent must sit next to the button that starts the login, and the 56px header has no room for it) |
 | `ログイン` | header in an in-app browser (X etc.), when signed out and not on `/`; links to the landing |
 | `URL をコピー` | landing hero in an in-app browser (X etc.), where the header shows no login button, after `アプリ内のブラウザでは Google でログインできません。Safari や Chrome などのブラウザで開いてください。`; result `URL をコピーしました。Safari や Chrome に貼り付けて開いてください` / `コピーできませんでした。画面のメニューから「ブラウザで開く」を選んでください` |
 | `アカウントを追加` / `ホーム画面に追加` / `利用規約` / `プライバシーポリシー` / `問い合わせ` / `ログアウト` / `アカウント削除` | `UserMenu` items, in this order |
