@@ -32,6 +32,7 @@ main is protected: every change lands through a pull request, and nobody can pus
 3. Review your own diff before merging (e.g. the `code-review` skill at its default level) and push the fixes.
 4. When the review is done, run `gh pr merge --auto --rebase`. GitHub merges once the required checks pass. Don't turn on auto-merge when opening the PR: CI could pass before the review and merge it unreviewed.
 5. Wait for the merge (`gh pr checks --watch`, then `gh pr view --json state`), then check that CI and Deploy ran on main.
+6. Update the local main so the dev server serves the merged change (the `syncing-main` skill).
 
 - Rebase, not squash: each commit lands on main as written, so the Conventional Commits header and `Fixes HAY-N` survive.
 - Turn on auto-merge from the session's `gh` login, not from a workflow's `GITHUB_TOKEN`: a merge made with `GITHUB_TOKEN` does not trigger CI or Deploy on main.
@@ -69,3 +70,4 @@ Detailed guides live in `.claude/skills/<name>/SKILL.md`. Read the relevant one 
 - `d1-schema-changes` — changing tables and writing migrations.
 - `writing-tests` — Vitest setup, which kind of test to write, how to run them.
 - `verifying-in-app` — launching the app and checking a change in a real browser.
+- `syncing-main` — updating the local main (and the dev server) after a PR merges.
