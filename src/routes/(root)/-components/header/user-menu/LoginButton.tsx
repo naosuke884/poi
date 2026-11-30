@@ -12,7 +12,7 @@ export function LoginButton() {
   const [opened, setOpened] = useState(false);
   return (
     <>
-      <Button size="compact" onClick={() => setOpened(true)}>
+      <Button size="compact" aria-haspopup="dialog" onClick={() => setOpened(true)}>
         Google でログインして始める
       </Button>
       <LoginModal opened={opened} onClose={() => setOpened(false)} />

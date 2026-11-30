@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 
+import { BottomLeftNotice } from "@/components/BottomLeftNotice";
 import { Button } from "@/components/Button";
 import { startGoogleLogin } from "@/lib/auth-client";
 
@@ -16,19 +17,10 @@ import contentClasses from "./modal-content.module.css";
  * 規約へのリンクはフッターにもあるが、押す場所の近くで示さないと規約に同意したとは言いにくい (民法 548 条の 2)
  */
 export function LoginModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
-  return (
-    <Modal opened={opened} onClose={onClose} title="ログイン">
-      <LoginModalBody />
-    </Modal>
-  );
-}
-
-/** Modal は閉じている間これを描かないので、開くたびに同意のチェックとエラーは空に戻る */
-function LoginModalBody() {
-  const checkboxId = useId();
-  const [agreed, setAgreed] = useState(false);
   // Google へのリダイレクトが始まるまでの間、二度押しで OAuth を 2 回始めないようにする
   const [busy, setBusy] = useState(false);
+  // 本体ではなくここに持つ: 開始中にダイアログを閉じられると本体ごと消え、開始に失敗したことを知らせる先が無くなる。
+  // 閉じていたら左下の通知で知らせる。開始中は閉じさせない案は採らない (Esc はブラウザが閉じてしまい、止められない)
   const [error, setError] = useState<string | null>(null);
   // Google の同意画面からブラウザバックで戻ると、bfcache がページを busy=true のまま
   // 復元してボタンが押せなくなるので、復元されたときは戻す
@@ -39,6 +31,10 @@ function LoginModalBody() {
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
+  // 開き直したときは前のエラーを出さない
+  useEffect(() => {
+    if (opened) setError(null);
+  }, [opened]);
   const login = async () => {
     setBusy(true);
     setError(null);
@@ -51,15 +47,47 @@ function LoginModalBody() {
     }
   };
   return (
+    <>
+      <Modal opened={opened} onClose={onClose} title="ログイン">
+        <LoginModalBody busy={busy} error={error} onLogin={() => void login()} />
+      </Modal>
+      {/* 開いている間はダイアログの中に出す (左下の通知はダイアログの背景に隠れる) */}
+      {!opened && error && (
+        <BottomLeftNotice
+          color="red"
+          role="alert"
+          closeLabel="エラーを閉じる"
+          onClose={() => setError(null)}
+        >
+          {error}
+        </BottomLeftNotice>
+      )}
+    </>
+  );
+}
+
+/** Modal は閉じている間これを描かないので、開くたびに同意のチェックは外れた状態に戻る */
+function LoginModalBody({
+  busy,
+  error,
+  onLogin,
+}: {
+  busy: boolean;
+  error: string | null;
+  onLogin: () => void;
+}) {
+  const checkboxId = useId();
+  const [agreed, setAgreed] = useState(false);
+  return (
     <div className={contentClasses.stack}>
       <p className={contentClasses.text}>
         poi を使うには、
         {/* 同じタブで開くとモーダルが閉じて、読んだ後にまた開き直すことになるので、別のタブで開く */}
-        <a href="/terms" target="_blank" rel="noopener" className={classes.link}>
+        <a href="/terms" target="_blank" rel="noopener noreferrer" className={classes.link}>
           利用規約
         </a>
         と
-        <a href="/privacy" target="_blank" rel="noopener" className={classes.link}>
+        <a href="/privacy" target="_blank" rel="noopener noreferrer" className={classes.link}>
           プライバシーポリシー
         </a>
         への同意が必要です。
@@ -85,7 +113,7 @@ function LoginModalBody() {
         </p>
       )}
       <div className={contentClasses.actions}>
-        <Button disabled={!agreed} loading={busy} onClick={() => void login()}>
+        <Button disabled={!agreed} loading={busy} onClick={onLogin}>
           Google でログイン
         </Button>
       </div>

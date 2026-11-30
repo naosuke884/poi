@@ -97,6 +97,7 @@ export function useAccountActions() {
     );
 
   // もう 1 つの Google アカウントでログインする (今のセッションは cookie に残り、切り替えで戻れる)
+  // ヘッダーのログインと違って規約への同意を取り直さない: 押すのはすでに同意してログインしている利用者本人なので
   const addAccount = () =>
     run(
       "switch",

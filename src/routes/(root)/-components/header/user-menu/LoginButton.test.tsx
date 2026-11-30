@@ -86,6 +86,22 @@ describe("LoginButton", () => {
     expect(googleButton().disabled).toBe(false);
   });
 
+  it("ログインを始めている間にダイアログを閉じても、始められなかったことを知らせる", async () => {
+    let reject!: (e: Error) => void;
+    startGoogleLogin.mockReturnValue(new Promise((_, r) => (reject = r)));
+    await openModal();
+    await agree();
+    await act(async () => googleButton().click());
+    await act(async () =>
+      dialog()!.querySelector<HTMLButtonElement>('[aria-label="閉じる"]')!.click(),
+    );
+    await act(async () => reject(new Error("offline")));
+    expect(dialog()).toBeNull();
+    expect(document.querySelector('[role="alert"]')!.textContent).toContain(
+      "ログインを開始できませんでした",
+    );
+  });
+
   it("閉じて開き直すと、同意のチェックは外れている", async () => {
     await openModal();
     await agree();

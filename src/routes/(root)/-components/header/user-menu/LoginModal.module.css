@@ -6,10 +6,13 @@
   text-decoration: underline;
 }
 
-/* チェックボックスとその文。文の行も押せる (label) ので、並べて間を空けるだけ */
+/*
+ * チェックボックスとその文。文の行も押せる (label) ので、並べて間を空けるだけ。
+ * 狭い画面で文が 2 行になっても、チェックボックスは 1 行目の横に置く (中央揃えだと行の間に浮く)
+ */
 .consent {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--poi-space-xs);
 }
 
@@ -18,7 +21,8 @@
   flex-shrink: 0;
   width: 1.125rem;
   height: 1.125rem;
-  margin: 0;
+  /* 文の 1 行目 (14px × 行の高さ 1.45 ≈ 20px) の中央に合わせる */
+  margin: 0.0625rem 0 0;
   accent-color: var(--poi-color-primary);
   cursor: pointer;
 }
