@@ -1,6 +1,7 @@
 import type { TagIcon } from "@shared/constants";
 import { type ReactNode, useEffect } from "react";
 
+import { Svg } from "@/components/TablerIcon";
 import { TagIconSvg } from "@/components/TagIcon";
 
 import type { FigureTurn } from "../-lib/use-figure-sequence";
@@ -83,6 +84,35 @@ type Width = "w70" | "w55" | "w40";
 /** 本文の 1 行の線 */
 function Line({ width }: { width: Width }) {
   return <span className={`${classes.line} ${classes[width]}`} />;
+}
+
+/** 板のカードの右上の × (削除ボタン)。押されるのは pressed のときだけ */
+function DeleteMark({ pressed = false }: { pressed?: boolean }) {
+  return (
+    <span className={`${classes.deleteButton} ${pressed ? classes.pressed : ""}`}>
+      <Svg size={14}>
+        <path d="M18 6l-12 12" />
+        <path d="M6 6l12 12" />
+      </Svg>
+    </span>
+  );
+}
+
+/** 削除: 上のセクションの × を押すと、そのセクションがすぐ消えて、下のセクションが詰まる */
+export function DeleteFigure({ turn }: { turn: FigureTurn }) {
+  return (
+    <FigureFrame turn={turn} className={`${classes.stack} ${classes.deleteScene}`}>
+      <MiniCard className={classes.deleted} actions={<DeleteMark pressed />}>
+        <Line width="w55" />
+      </MiniCard>
+      <MiniCard className={classes.moveUpAfterDelete} actions={<DeleteMark />}>
+        <Line width="w70" />
+      </MiniCard>
+      <MiniCard className={classes.moveUpAfterDelete} actions={<DeleteMark />}>
+        <Line width="w40" />
+      </MiniCard>
+    </FigureFrame>
+  );
 }
 
 /** 消える: いちばん古いセクションだけが溶けるように消える */

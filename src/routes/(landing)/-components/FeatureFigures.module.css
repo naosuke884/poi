@@ -29,6 +29,9 @@
 }
 
 /* 図ごとの長さ。0.3〜0.4 秒で動き出す */
+.deleteScene {
+  --duration: 1.8s;
+}
 .expiryScene {
   --duration: 2s;
 }
@@ -103,6 +106,25 @@
 }
 .w40 {
   width: 40%;
+}
+
+/* ---- 削除 ---- */
+
+/* 板のカードの右上の × (削除ボタン) を縮めたもの */
+.deleteButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-right: -0.25rem;
+  border-radius: var(--poi-radius-sm);
+  color: var(--poi-color-text-muted);
+}
+
+/* 止まった絵では、消した後 (上のカードが無く、下の 2 枚が詰まった姿) を見せる */
+.deleted {
+  display: none;
 }
 
 /* ---- 消える ---- */
@@ -342,6 +364,9 @@
 /* ---- 動き ---- */
 
 @media (prefers-reduced-motion: no-preference) {
+  .deleted,
+  .pressed,
+  .moveUpAfterDelete,
   .expiring,
   .pillAll,
   .pillWork,
@@ -354,6 +379,19 @@
     animation-duration: var(--duration);
     animation-fill-mode: both;
     animation-play-state: var(--play);
+  }
+
+  /* 削除: × が押されたように濃くなり、カードがすぐ消えてから、下のカードが詰まる。
+     「消える」の溶ける動きと見分けられるよう、こちらは速く消す */
+  .deleted {
+    display: block;
+    animation-name: delete-card;
+  }
+  .pressed {
+    animation-name: press-delete;
+  }
+  .moveUpAfterDelete {
+    animation-name: move-up-after-delete;
   }
 
   /* 消える: 溶けるように (ぼけながら薄れて、少し沈む) */
@@ -406,6 +444,52 @@
   }
   .typed > .word:nth-child(4) {
     animation-delay: 1.6s;
+  }
+}
+
+@keyframes press-delete {
+  0%,
+  18% {
+    background: transparent;
+    color: var(--poi-color-text-muted);
+    transform: none;
+  }
+  26%,
+  40% {
+    background: var(--poi-color-border);
+    color: var(--poi-color-text);
+    transform: scale(0.9);
+  }
+  46%,
+  100% {
+    background: transparent;
+    color: var(--poi-color-text-muted);
+    transform: none;
+  }
+}
+
+@keyframes delete-card {
+  0%,
+  42% {
+    opacity: 1;
+    transform: none;
+  }
+  54%,
+  100% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes move-up-after-delete {
+  0%,
+  54% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  95%,
+  100% {
+    transform: translateY(calc(-1 * (var(--card-h) + var(--gap))));
   }
 }
 
