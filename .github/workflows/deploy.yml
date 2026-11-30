@@ -1,6 +1,7 @@
-# main への push で CI (ci.yml: lint / typecheck / test / build と a11y) が成功したら、そのコミットを本番 (Cloudflare Workers) に
+# main で CI (ci.yml: lint / typecheck / test / build と a11y) が成功したら、そのコミットを本番 (Cloudflare Workers) に
 # デプロイする。CI が落ちた / キャンセルされたコミットはデプロイしない。
-# 手動 (workflow_dispatch) の経路は置かない: CI を経ずに本番へ出せる抜け道になるため。
+# main の CI は push のほか、workflow_dispatch でも走る (Dependabot の PR を auto-merge したとき、dependabot-merged.yml が起動する)。
+# Deploy 自体には手動 (workflow_dispatch) の経路は置かない: CI を経ずに本番へ出せる抜け道になるため。
 # デプロイが失敗したときは、Actions でその run を Re-run すれば同じコミットを出し直せる。
 #
 # 既定では何もしない (job 全体を `vars.ENABLE_DEPLOY == 'true'` でガードしている)。
@@ -31,15 +32,29 @@ permissions:
 jobs:
   deploy:
     name: wrangler deploy
-    # main への push で成功したときだけ (PR の run は除く)
+    # main の push か workflow_dispatch で成功したときだけ (PR の run は除く。ブランチは on.workflow_run.branches で main に絞っている)
     if: >-
       ${{ vars.ENABLE_DEPLOY == 'true' &&
         github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' }}
+        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
     steps:
+      # on.workflow_run.branches は ref の名前しか見ないので、workflow_dispatch で main という名前のタグを指せば
+      # PR を経ていないコミットでも通ってしまう。出すコミットが main ブランチの履歴にあることを確かめる
+      - name: Check the commit is on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          status=$(gh api "repos/$GH_REPO/compare/refs/heads/main...$HEAD_SHA" --jq .status)
+          case "$status" in
+            identical | behind) ;;
+            *) echo "::error::$HEAD_SHA is not on main ($status)"; exit 1 ;;
+          esac
+
       # workflow_run の既定のチェックアウトは main の最新なので、CI が通ったコミットそのものを明示する
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,0 +1,74 @@
+# Dependabot の PR が auto-merge でマージされたら、main で CI を起動する (通れば deploy.yml が本番に出す)。
+# dependabot-auto-merge.yml が GITHUB_TOKEN で auto-merge を付けるので、マージの push は GITHUB_TOKEN のイベントになり、
+# main の CI (push) も Deploy も起動しない。GITHUB_TOKEN でも workflow_dispatch は新しい run を作れるので、それで CI を起動する。
+# GitHub App や PAT で auto-merge を付ければ push で CI が走るが、それはユーザーが鍵を作って secret に登録する手間が要るので採らない (HAY-236)。
+#
+# 契機は PR で走った CI の完了。必須のチェックは CI の job だけなので、CI が通れば auto-merge がすぐにマージする。そのマージを待ってから起動する。
+name: Dependabot merged
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  dispatch-ci:
+    name: run CI on main after merge
+    # 同じリポジトリの Dependabot のブランチの PR で、CI が通ったときだけ。
+    # actor ではなくブランチ名で見るのは、Dependabot の PR に人がコミットを足すこともあり、そのときの actor は人になるため
+    if: >-
+      ${{ github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        startsWith(github.event.workflow_run.head_branch, 'dependabot/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pr=$(gh pr list --head "$HEAD_BRANCH" --state all --author 'app/dependabot' --json number,headRefOid \
+            --jq "map(select(.headRefOid == \"$HEAD_SHA\")) | .[0].number // empty")
+          if [ -z "$pr" ]; then
+            echo "Dependabot が作った PR で、CI を通った $HEAD_SHA が先頭のものが無い"
+            exit 0
+          fi
+          # auto-merge はマージの途中で外れることがあるので、付いていない状態が 1 分続くまでは待つ
+          without_auto_merge=0
+          # 15 分待ってもマージされなければ、失敗にして気づけるようにする (コンフリクトなどで auto-merge が止まった場合)
+          for _ in $(seq 90); do
+            # API の一時的なエラーで job を落とさず、次の問い合わせでやり直す
+            state=$(gh pr view "$pr" --json state,autoMergeRequest --jq '"\(.state) \(.autoMergeRequest != null)"') || state=
+            if [ "$state" = "OPEN false" ]; then
+              without_auto_merge=$((without_auto_merge + 1))
+            else
+              without_auto_merge=0
+            fi
+            case "$state" in
+              MERGED*)
+                gh workflow run ci.yml --ref main
+                echo "PR #$pr がマージされたので main で CI を起動した"
+                exit 0
+                ;;
+              CLOSED*)
+                echo "PR #$pr はマージされずに閉じられた"
+                exit 0
+                ;;
+            esac
+            # major の更新など、auto-merge が付いていない PR は人がマージする (そのときは push で CI が走る)
+            if [ "$without_auto_merge" -ge 6 ]; then
+              echo "PR #$pr には auto-merge が付いていない"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::PR #$pr が 15 分たってもマージされなかった。マージされたら gh workflow run ci.yml --ref main で CI を起動する"
+          exit 1
