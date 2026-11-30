@@ -79,6 +79,18 @@ test.describe("未ログイン", () => {
       await expectNoViolations(page, testInfo, name);
     });
   }
+
+  test("ログインの同意ダイアログ", async ({ page }, testInfo) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Google でログインして始める" }).click();
+    const dialog = page.getByRole("dialog", { name: "ログイン" });
+    // 開くときのフェードの途中だと色が背景と混ざり、コントラストが低く出るので、終わるまで待つ
+    await expect(dialog).toHaveCSS("opacity", "1");
+    await expectNoViolations(page, testInfo, "ログインの同意ダイアログ");
+    await dialog.getByLabel("利用規約とプライバシーポリシーに同意する").check();
+    await expect(dialog.getByRole("button", { name: "Google でログイン" })).toBeEnabled();
+    await expectNoViolations(page, testInfo, "ログインの同意ダイアログ (同意済み)");
+  });
 });
 
 test.describe("ログイン済み (板)", () => {

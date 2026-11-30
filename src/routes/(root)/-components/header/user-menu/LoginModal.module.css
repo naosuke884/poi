@@ -1,0 +1,29 @@
+/* ログインの同意モーダル (LoginModal.tsx) */
+
+/* 文中のリンク。色だけでは見分けにくい (ダークモード) ので下線を付ける */
+.link {
+  color: var(--poi-color-link);
+  text-decoration: underline;
+}
+
+/* チェックボックスとその文。文の行も押せる (label) ので、並べて間を空けるだけ */
+.consent {
+  display: flex;
+  align-items: center;
+  gap: var(--poi-space-xs);
+}
+
+/* チェックボックスは OS の見た目のまま、色だけ藍に揃える。小さいと押しにくいので文字より少し大きく */
+.checkbox {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--poi-color-primary);
+  cursor: pointer;
+}
+
+/* 文の行も押せることをカーソルで示す */
+.consent label {
+  cursor: pointer;
+}

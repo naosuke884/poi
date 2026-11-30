@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { installDialogPolyfill } from "../../dialog-test";
+
 const startGoogleLogin = vi.fn<() => Promise<void>>(async () => {});
 vi.mock("@/lib/auth-client", () => ({ startGoogleLogin: () => startGoogleLogin() }));
 
@@ -12,6 +14,7 @@ let root: Root;
 let container: HTMLDivElement;
 
 beforeAll(() => {
+  installDialogPolyfill();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 beforeEach(() => {
@@ -26,22 +29,72 @@ afterEach(() => {
   startGoogleLogin.mockReset();
 });
 
-const button = () => container.querySelector("button")!;
+const buttonNamed = (name: string) =>
+  [...container.querySelectorAll("button")].find((b) => b.textContent === name)!;
+const headerButton = () => buttonNamed("Google でログインして始める");
+const googleButton = () => buttonNamed("Google でログイン");
+const consent = () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+const dialog = () => container.querySelector("dialog");
+
+async function openModal() {
+  await act(async () => headerButton().click());
+}
+async function agree() {
+  await act(async () => consent().click());
+}
 
 describe("LoginButton", () => {
-  it("押すと Google のログインを始める", async () => {
+  it("押すと、すぐにはログインを始めず、規約への同意を求めるダイアログを開く", async () => {
+    await openModal();
+    expect(dialog()?.open).toBe(true);
+    expect(dialog()!.textContent).toContain("利用規約とプライバシーポリシーに同意する");
+    expect(startGoogleLogin).not.toHaveBeenCalled();
+  });
+
+  it("ダイアログには利用規約とプライバシーポリシーへのリンクがある", async () => {
+    await openModal();
+    const hrefs = [...dialog()!.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["/terms", "/privacy"]);
+  });
+
+  it("同意にチェックを入れるまで、Google でログインのボタンは押せない", async () => {
+    await openModal();
+    expect(consent().checked).toBe(false);
+    expect(googleButton().disabled).toBe(true);
+    await agree();
+    expect(googleButton().disabled).toBe(false);
+    await agree();
+    expect(googleButton().disabled).toBe(true);
+  });
+
+  it("同意してから押すと Google のログインを始める", async () => {
     startGoogleLogin.mockResolvedValue();
-    expect(button().textContent).toBe("Google でログインして始める");
-    await act(async () => button().click());
+    await openModal();
+    await agree();
+    await act(async () => googleButton().click());
     expect(startGoogleLogin).toHaveBeenCalledTimes(1);
   });
 
   it("ログインを始められなかったら、エラーを知らせてもう一度押せるようにする", async () => {
     startGoogleLogin.mockRejectedValue(new Error("offline"));
-    await act(async () => button().click());
+    await openModal();
+    await agree();
+    await act(async () => googleButton().click());
     expect(document.querySelector('[role="alert"]')!.textContent).toContain(
       "ログインを開始できませんでした。接続を確認してもう一度お試しください",
     );
-    expect(button().disabled).toBe(false);
+    expect(googleButton().disabled).toBe(false);
+  });
+
+  it("閉じて開き直すと、同意のチェックは外れている", async () => {
+    await openModal();
+    await agree();
+    await act(async () =>
+      dialog()!.querySelector<HTMLButtonElement>('[aria-label="閉じる"]')!.click(),
+    );
+    expect(dialog()).toBeNull();
+    await openModal();
+    expect(consent().checked).toBe(false);
+    expect(googleButton().disabled).toBe(true);
   });
 });
