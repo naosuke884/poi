@@ -58,8 +58,8 @@ When adding or splitting routes or pages, also read [references/routes.md](refer
 A few app-wide building blocks stay in `src/components` / `src/lib` even while only one route uses them, because they are infrastructure or primitives rather than a page's pieces, and other skills and many tests refer to them by path. `check-placement.mjs` knows this list (`SHARED_BY_DESIGN`); keep the two in sync:
 
 - `src/lib/api.ts` — the typed Hono RPC client for the whole `/api` (its type comes from `worker/index.ts`). Tests replace it with `vi.mock("@/lib/api")` in many files (`writing-tests`), and `worker-structure` documents adding endpoints through it.
-- `src/components/Tooltip.tsx` — the UI primitive every icon button pairs with (`poi-ui-conventions`), next to `Button` / `IconButton`.
-- `src/lib/use-media-query.ts` — the generic prerender-safe media-query hook (`poi-ui-conventions`).
+- `src/components/Tooltip.tsx` — the UI primitive every icon button pairs with, next to `Button` / `IconButton`.
+- `src/lib/use-media-query.ts` — the generic prerender-safe media-query hook.
 
 Do not add to this list to get past the check; a page's own component or logic still moves when its users change.
 
