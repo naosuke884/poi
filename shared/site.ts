@@ -19,7 +19,7 @@ export const TOP_TITLE = `${SITE_NAME} - メモの一時置き場`;
 export const BOARD_TITLE = SITE_NAME;
 
 /** トップの説明文 (meta description / og:description) */
-export const TOP_DESCRIPTION = `後で片付けるつもりのメモを、とりあえず置いておく場所です。片付けたメモは自分で消せて、消し忘れたメモも ${MEMO_TTL_DAYS} 日で自動で消えます。Markdown とタグに対応し、スマホのホーム画面に追加しても使えます。`;
+export const TOP_DESCRIPTION = `後で片付けるつもりのメモを、とりあえず置いておく場所です。片付けたメモは簡単に消せて、消し忘れたメモも ${MEMO_TTL_DAYS} 日で自動で消えます。Markdown とタグに対応し、スマホのホーム画面に追加しても使えます。`;
 
 /** 「利用規約 | poi」の形の文書のタイトル。ページ名が無ければトップのタイトル */
 export const pageTitle = (name?: string) => (name ? `${name} | ${SITE_NAME}` : TOP_TITLE);
