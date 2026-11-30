@@ -39,7 +39,6 @@ main is protected: every change lands through a pull request (no direct pushes, 
 Read the relevant `.claude/skills/<name>/SKILL.md` before working in its area:
 
 - `route-colocation` — where files go under `src/`.
-- `poi-ui-conventions` — look, shared UI pieces, Japanese copy, accessibility, mobile.
 - `worker-structure` — `worker/` and `shared/`, API endpoints, auth, cron, bindings.
 - `d1-schema-changes` — tables and migrations.
 - `writing-tests` — which test to write and how to run it.
