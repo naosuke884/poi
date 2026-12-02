@@ -1,6 +1,33 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { urlHref } from "./section-markdown";
+import { sectionMarkdownParser, urlHref } from "./section-markdown";
+
+/** source を編集中の parser で読んだときに出てくるノード名 */
+const nodeNames = (source: string) => {
+  const names = new Set<string>();
+  sectionMarkdownParser.parse(source).iterate({ enter: (node) => void names.add(node.name) });
+  return names;
+};
+
+describe("編集中の Markdown の解析は表示と同じ記法を読む", () => {
+  it("``` の中の見出し・箇条書き・URL はコードの一部で、装飾の対象にしない", () => {
+    const names = nodeNames("```\n# a\n- b\nhttps://example.com\n```");
+    expect(names).toContain("FencedCode");
+    expect(names).not.toContain("ATXHeading1");
+    expect(names).not.toContain("BulletList");
+    expect(names).not.toContain("URL");
+  });
+
+  it("`インラインコード` の中の URL は装飾の対象にしない", () => {
+    const names = nodeNames("a `https://example.com` b");
+    expect(names).toContain("InlineCode");
+    expect(names).not.toContain("URL");
+  });
+
+  it("表を表として読む", () => {
+    expect(nodeNames("| a | b |\n| - | - |\n| 1 | 2 |")).toContain("Table");
+  });
+});
 
 describe("urlHref", () => {
   it("http(s): / mailto: はそのまま", () => {

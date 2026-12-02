@@ -14,6 +14,9 @@ import {
   type LeafBlockParser,
   type Line,
   parser as markdownParser,
+  Strikethrough,
+  Table,
+  TaskList,
 } from "@lezer/markdown";
 
 import { HEADING_RE } from "../markdown/markdown-syntax";
@@ -103,8 +106,9 @@ class DeepIndentBreak implements LeafBlockParser {
 
 /**
  * 有効な記法を MarkdownView (micromark の disable = src/routes/board/-lib/markdown/markdown-disable.ts) と揃えた parser。
- * `remove` で外すのは「ブロックを飲み込む構文」と「インライン装飾」。ここで外さないと、例えば ``` の後の
- * `# 見出し` が表示では見出しなのに編集中はコードとして見える (逆も) といった食い違いが起きる。
+ * `remove` で外すのは表示で無効にした構文 (ブロックを飲み込むものを外し忘れると、例えば ``` の中の `# 見出し` が
+ * 表示ではコードなのに編集中は見出しに見える、といった食い違いが起きる)。逆に表示で有効な構文は外さず、
+ * GFM の Table / Strikethrough / TaskList も足して、コードや表の中の記号・URL を装飾しないようにしている。
  * 名前は @lezer/markdown の DefaultBlockParsers / DefaultInline のキー (存在しない名前は黙って無視されるので注意)。
  * `IndentedCode` を外すだけでは段落の後の深いインデントの行が段落に吸われるので、DeepIndentBreak (上記) で補う。
  * `HTMLTag` は残す: `<url>` の Autolink ノードはこのインラインパーサーが作る。
@@ -122,26 +126,17 @@ class DeepIndentBreak implements LeafBlockParser {
 export const sectionMarkdownParser = markdownParser.configure([
   {
     remove: [
-      // ブロック
       "IndentedCode", // 行頭スペース 4 つのコードブロック
-      "FencedCode", // ``` コードブロック
-      "Blockquote", // > 引用
-      "HorizontalRule", // --- の水平線
       "HTMLBlock", // <div> などブロックの HTML
-      "LinkReference", // [name]: url の参照リンク定義
       "SetextHeading", // 次の行の === / --- で見出し
-      // インライン
-      "Escape", // \* などのバックスラッシュエスケープ
-      "Entity", // &amp; などの文字参照
-      "InlineCode", // `インラインコード`
-      "Emphasis", // **太字** / *斜体*
-      "Link", // [text](url)
-      "Image", // ![alt](url)
-      "LinkEnd", // ] (Link / Image の閉じ)
+      "Image", // ![alt](url) (外すと `!` の後ろは [text](url) のリンクになる。表示と同じ)
     ],
     props: [languageDataProp.add({ Document: languageData })],
   },
   { parseBlock: [{ name: "DeepIndentBreak", leaf: () => new DeepIndentBreak() }] },
+  Table,
+  Strikethrough,
+  TaskList,
   Autolink,
 ]);
 

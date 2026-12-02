@@ -84,7 +84,7 @@ function selectionIntersects(el: Element): boolean {
 
 /**
  * セクションの Markdown レンダリング表示 (編集していないセクション用)。
- * - GFM (裸の URL の自動リンク) 対応。BOARD_MARKDOWN_DISABLED の記法は無効 (文字のまま表示)。
+ * - GFM (表・コード・裸の URL の自動リンクなど) 対応。BOARD_MARKDOWN_DISABLED の記法は無効 (文字のまま表示)。
  *   改行 1 つはそのまま改行として扱う (remark-breaks。メモなので)
  * - HTML は構文ごと無効 (文字のまま表示) なので sanitize は不要
  * - ブロックの間の余白はエディタと同じく元テキストの空行のぶんだけ (rehypeBlankLines。切り替えで高さが変わらないように)

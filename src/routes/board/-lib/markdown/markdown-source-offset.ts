@@ -12,8 +12,10 @@ import { LIST_MARKER_SOURCE } from "./markdown-syntax";
  * 1. rehypeSourcePositions で各要素に元テキストの範囲 (data-pos="start-end") を付けておく
  * 2. クリックしたテキストノードとその中のオフセット (caretPositionFromPoint) から、その要素の範囲の中で
  *    テキストノードの文字列を順に探して位置を確定する (sourceOffsetAt)
- * 表示上のテキストは元テキストにそのまま含まれている (有効な記法が少なく、文字を変える記法は無効) のでこれで足りる。
- * 例外は表示を縮めたリンク (markdown-link-labels.ts) で、その中はリンク全体を 1 つとして扱う
+ * 表示上のテキストはたいてい元テキストにそのまま含まれているのでこれで足りる。
+ * 表示を縮めたリンク (markdown-link-labels.ts) は、その中をリンク全体を 1 つとして扱う。
+ * エスケープ (`\*`) や文字参照 (`&amp;`) は表示の文字が元テキストに無いので対応が取れず、null になる
+ * (呼び出し側が末尾などにフォールバックする。表示の文字から元の書き方を逆算するほどの価値は無い)
  */
 
 /** 各要素に元テキストの範囲を data-pos="start-end" (文字列の index) として付ける rehype プラグイン */
@@ -79,6 +81,9 @@ const HEADING_MARKER_RE = /^[ \t]*#{1,6}[ \t]*/;
 
 /** 要素 el の元テキスト region の先頭にある記号の長さ (記号を持たない要素は 0) */
 function markerLength(el: HTMLElement, region: string): number {
+  // ``` のコードブロック (pre と中の code は同じ範囲): 1 行目の ``` と言語名を飛ばす
+  if (el.tagName === "PRE" || (el.tagName === "CODE" && el.parentElement?.tagName === "PRE"))
+    return region.indexOf("\n") + 1;
   const re =
     el.tagName === "LI"
       ? LIST_ITEM_MARKER_RE
