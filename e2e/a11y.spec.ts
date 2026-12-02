@@ -125,7 +125,7 @@ test.describe("ログイン済み (板)", () => {
   test("セクションのある板", async ({ page }, testInfo) => {
     await resetBoard(page, [
       "# 買い物\n- 牛乳\n- [ ] 卵\n- [x] パン",
-      "## メモ\n**太字** と `code` と [リンク](https://example.com)\n\n> 引用",
+      "## メモ\n**太字** と `code` と [リンク](https://example.com) と https://example.com\n\n> 引用",
       "```\nconst x = 1;\n```",
     ]);
     // リンクのプレビューは、テストの中から外のサイトを取りに行かないよう、決まった返事にする
