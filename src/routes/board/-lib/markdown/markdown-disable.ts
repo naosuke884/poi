@@ -16,39 +16,28 @@ export const remarkDisable: Plugin<[readonly string[]]> = function (names) {
 };
 
 /**
- * 板で無効にする Markdown 記法。
- * メモ用途なので、使えるのは「# 見出し」「- 箇条書き / 1. 番号付き」と URL の自動リンク
- * (裸の URL: remark-gfm、<url>: autolink) だけ。それ以外の記法は書いた文字がそのまま表示される。
- * (裸の URL の自動リンクは構文ではなくパース後の処理なので、消すなら remark-gfm ごと外す。
- *  autolink を消すと <url> の末尾 > まで裸 URL として拾われるので残している)。
+ * 板で無効にする Markdown 記法。GFM (表・コード・太字・引用・リンク・チェックボックスなど) は使えるが、
+ * 以下だけは無効にして、書いた文字がそのまま表示されるようにしている。
  * 編集中セクションの装飾 (src/routes/board/-lib/editor/section-markdown.ts の parser の remove) と対応させること:
  * 片方だけ変えると、編集中と表示で見た目が食い違う。
- * 使い方ページ (src/routes/(docs)/docs/guide.tsx) の「Markdown で書く」も、使える記法だけを挙げているので合わせて直す
+ * 使い方ページ (src/routes/(docs)/docs/guide.tsx) の「Markdown で書く」も合わせて直す
  */
 export const BOARD_MARKDOWN_DISABLED: readonly string[] = [
-  // 見出しの別記法・区切り
-  "setextUnderline", // 次の行の === / --- で見出し
-  "thematicBreak", // --- の水平線 (セクションを区切り線で分けていた頃、その線と紛らわしいので無効にした。カードにした後も、有効に戻すかはまだ決めていない)
-  // インライン装飾
-  "attention", // **太字** / *斜体* (2*3 や snake_case で誤発動する)
-  "codeText", // `インラインコード`
-  "strikethrough", // ~~打ち消し~~ (GFM)
-  // ブロック
-  "codeIndented", // 行頭スペース 4 つのコードブロック (箇条書きをインデントしただけで発動する)
-  "codeFenced", // ``` コードブロック
-  "blockQuote", // > 引用 (行頭の > で意図せず発動する)
-  "table", // | 表 | (GFM)
-  "tasklistCheck", // - [ ] の TODO チェックボックス (GFM。表示専用でトグルできず、壊れて見える)
-  // リンク・画像
-  "labelStartLink", // [text](url) (裸の URL の自動リンクで足りる)
-  "labelStartImage", // ![alt](url) (外部画像を勝手に読みに行く)
-  "definition", // [name]: url の参照リンク定義 (書いた行が消える)
-  "gfmFootnoteDefinition", // [^1]: 脚注 (GFM)
+  // HTML は有効にしない: 描画するには sanitize が要り、無効にすれば XSS の余地が構文ごと無くなる
+  // (react-markdown は既定で HTML を捨てるが、書いた文字が消えるより文字のまま残す方が分かりやすい)
+  "htmlFlow", // <div> などブロックの HTML
+  "htmlText", // <span> などインラインの HTML
+  // 画像は有効にしない: 外部の画像を勝手に読みに行き (読んだ人の IP が相手に渡る)、
+  // スクショ (section-export.ts) も別オリジンの画像では描けない
+  "labelStartImage", // ![alt](url)
+  // 行頭スペース 4 つのコードブロックは有効にしない: 箇条書きをインデントしただけで発動する
+  // (コードは ``` で書ける。見出し・箇条書きの判定 markdown-syntax.ts もこれが無効な前提)
+  "codeIndented",
+  // 次の行の === / --- で見出しにする記法は有効にしない: 文の下に --- の区切り線を引いたつもりが見出しになる
+  // (見出しは # で書ける。見出しの折り返し幅の調整 markdown-heading-marks.ts も # の見出しだけを前提にしている)
+  "setextUnderline",
+  // 脚注は有効にしない: 脚注の id がセクションをまたいで重なり、脚注へのリンクも別タブで開いてしまう (BoardLink)
+  "gfmFootnoteDefinition",
   "gfmFootnoteCall",
   "gfmPotentialFootnoteCall",
-  // HTML・エスケープ
-  "htmlFlow", // <div> などブロックの HTML (無視されて消えるより、文字として残す)
-  "htmlText", // <span> などインラインの HTML (同上)
-  "characterReference", // &amp; &copy; などの文字参照 (& を含む文で化ける)
-  "characterEscape", // \* などのバックスラッシュエスケープ (\ が消える)
 ];

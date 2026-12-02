@@ -83,6 +83,49 @@
   margin-top: 0;
   margin-bottom: 0;
 }
+.root :where(pre, table, blockquote, hr) {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* 引用: prose の引用 (利用規約などの本文向け) は大きな字の囲みなので、メモでは本文と同じ字にして左の線で示す */
+.root :where(blockquote) {
+  padding: 0 0 0 var(--poi-space-sm);
+  border-left: 3px solid var(--poi-color-border);
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--poi-color-text-muted);
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* 表: 板の幅を超えるときは表の中で横にスクロールする。
+   板の幅に押し込むと、日本語はどこでも折り返せるので列が 1〜3 文字ずつの縦長に潰れて読めない
+   (.root の overflow-wrap: anywhere も効く)。セルの中は空白の位置でだけ折り返す (keep-all) */
+.root :where(table) {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.root :where(th, td) {
+  border: 1px solid var(--poi-color-border);
+  font-size: inherit;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+.root :where(thead th) {
+  background-color: var(--poi-color-pre-bg);
+}
+
+/* チェックボックスの項目は記号の代わりにチェックボックスを見せる */
+.root :where(li:has(> input[type="checkbox"])) {
+  list-style: none;
+}
+.root :where(li > input[type="checkbox"]) {
+  margin: 0 0.4em 0 -1.4em;
+  vertical-align: middle;
+}
 
 /* 前に空行がある要素 (rehypeBlankLines が data-blank-lines と --blank-lines を付ける) は、空行の数だけ
    本文の行の高さを上に空ける (エディタは空行を 1 行ずつそのまま見せる)。

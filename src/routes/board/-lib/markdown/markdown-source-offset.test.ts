@@ -95,6 +95,18 @@ describe("sourceOffsetAt", () => {
     expect(offsetOf(root, " 後ろ", 2, source)).toBe(source.indexOf("ろ"));
   });
 
+  it("コードブロックの中の文字は、1 行目の ``` と言語名を飛ばした位置に戻す", () => {
+    const source = "```js\njs\n```";
+    expect(offsetOf(render(source), "js\n", 1, source)).toBe(source.indexOf("\n") + 2);
+  });
+
+  it("表のセルの中の文字も元テキストの位置に戻せる", () => {
+    const source = "| a | b |\n| - | - |\n| b | a |";
+    expect(offsetOf(render(source), "a", 0, source)).toBe(2);
+    const cells = [...render(source).querySelectorAll("td")].map((td) => td.firstChild as Text);
+    expect(sourceOffsetAt(cells[1]!, 0, source)).toBe(source.lastIndexOf("a"));
+  });
+
   it("縮めたリンクの中に当たったら、リンクの先頭", () => {
     const source = "前 https://example.com/a 後";
     const root = render(source);

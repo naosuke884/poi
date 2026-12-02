@@ -54,10 +54,63 @@ describe("LIST_ITEM_RE", () => {
   });
 });
 
-describe("無効にした記法", () => {
-  it("表は <table> にならず文字のまま表示する (表用の描画コードは持たない。issue #134)", () => {
-    const html = render("| a | b |\n| - | - |\n| 1 | 2 |");
-    expect(html).not.toContain("<table");
-    expect(html).toContain("| a | b |");
+/** MarkdownView と同じ設定で複数行を描画した HTML (改行は比べやすいように除く) */
+const renderBlock = (source: string) => render(source).replaceAll("\n", "");
+
+describe("使える記法", () => {
+  it("表は <table> として描画する", () => {
+    expect(renderBlock("| a | b |\n| - | - |\n| 1 | 2 |")).toBe(
+      "<table><thead><tr><th>a</th><th>b</th></tr></thead>" +
+        "<tbody><tr><td>1</td><td>2</td></tr></tbody></table>",
+    );
+  });
+
+  it("`インラインコード` は <code> にして、中の記号は装飾しない", () => {
+    expect(renderBlock("a `**b** https://x.example` c")).toBe(
+      "<p>a <code>**b** https://x.example</code> c</p>",
+    );
+  });
+
+  it("``` のコードブロックは言語名付きの <pre><code> にして、中の見出しや箇条書きの記号はそのまま見せる", () => {
+    expect(renderBlock("```ts\n# a\n- b\n```")).toBe(
+      '<pre><code class="language-ts"># a- b</code></pre>',
+    );
+  });
+
+  it("太字・斜体・打ち消し線・引用・水平線・リンク・チェックボックスを描画する", () => {
+    const html = renderBlock(
+      "**b** *i* ~~s~~ [t](https://example.com)\n\n> q\n\n---\n\n- [x] done",
+    );
+    expect(html).toContain("<strong>b</strong>");
+    expect(html).toContain("<em>i</em>");
+    expect(html).toContain("<del>s</del>");
+    expect(html).toContain('<a href="https://example.com">t</a>');
+    expect(html).toContain("<blockquote><p>q</p></blockquote>");
+    expect(html).toContain("<hr/>");
+    expect(html).toContain('<input type="checkbox" disabled="" checked=""/>');
+  });
+});
+
+describe("無効にした記法 (書いた文字のまま表示する)", () => {
+  it("HTML はタグにせず文字のまま見せる", () => {
+    const html = renderBlock('<script>alert(1)</script>\n\na <img src=x onerror="alert(1)"> b');
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+  });
+
+  it("画像は読み込まず、! とリンクにする", () => {
+    expect(renderBlock("![猫](https://example.com/cat.png)")).toBe(
+      '<p>!<a href="https://example.com/cat.png">猫</a></p>',
+    );
+  });
+
+  it("javascript: のリンクは href を空にする", () => {
+    expect(renderBlock("[x](javascript:alert(1))")).toBe('<p><a href="">x</a></p>');
+  });
+
+  it("行頭スペース 4 つはコードブロックにしない", () => {
+    expect(renderBlock("    code")).toBe("<p>code</p>");
   });
 });

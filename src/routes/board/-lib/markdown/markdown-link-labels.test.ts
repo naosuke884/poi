@@ -78,4 +78,17 @@ describe("rehypeLinkLabels (URL のリンクをドメインと縮めたパスで
   it("メールアドレスのリンクは縮めない", () => {
     expect(render("a@example.com")).toBe('<p><a href="mailto:a@example.com">a@example.com</a></p>');
   });
+
+  it("[text](url) のリンクは書いた文字のまま見せる (文字が URL でも縮めない)", () => {
+    expect(render("[資料](https://example.com/a/b)")).toBe(
+      '<p><a href="https://example.com/a/b">資料</a></p>',
+    );
+    expect(render("[https://example.com/a](https://example.com/b)")).toBe(
+      '<p><a href="https://example.com/b">https://example.com/a</a></p>',
+    );
+  });
+
+  it("<url> のリンクは縮める", () => {
+    expect(label("<https://example.com/a/b>")).toEqual(["example.com", "/a/b"]);
+  });
 });

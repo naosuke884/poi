@@ -10,22 +10,35 @@ import type { Plugin } from "unified";
  * - `https://` と `www.` を外す。パス・クエリ・# の後ろの %XX は読める文字に戻す
  * - パスが長ければ途中を … にして、先頭 2 つと最後の 1 つを残す (記事のスラッグや番号は末尾にあることが多い)
  * - 追跡用のクエリ (utm_* など) は表示しない
- * - 対象は http / https の URL だけが文字になっているリンク (板では [text](url) 記法を無効にしているので、
- *   リンクはすべて裸の URL か `<url>`)。mailto: のメールアドレスはそのまま
+ * - 対象は裸の URL と `<url>` の http / https のリンク。[text](url) は書いた text をそのまま見せる
+ *   (表示の文字が URL でも、書いた人がそう見せたい文字なので縮めない)。mailto: のメールアドレスはそのまま
  *
  * 縮めたリンクには data-link-label を付ける。表示の文字が元テキストと一致しなくなるので、
  * markdown-source-offset.ts はこの要素の中を元テキストと突き合わせず、リンク全体を 1 つとして扱う
  */
-export const rehypeLinkLabels: Plugin<[], Root> = () => (tree) => {
+export const rehypeLinkLabels: Plugin<[], Root> = () => (tree, file) => {
+  const source = String(file.value ?? "");
   const visit = (node: Root | Element) => {
     for (const child of node.children) {
       if (child.type !== "element") continue;
-      if (child.tagName === "a") shortenLink(child);
-      else visit(child);
+      if (child.tagName === "a") {
+        if (isBareUrl(source, child)) shortenLink(child);
+      } else visit(child);
     }
   };
   visit(tree);
 };
+
+/** 元テキストでリンク全体が表示の文字そのもの (裸の URL) か `<` + 表示の文字 + `>` か */
+function isBareUrl(source: string, a: Element): boolean {
+  const [text, ...others] = a.children;
+  const start = a.position?.start.offset;
+  const end = a.position?.end.offset;
+  if (text?.type !== "text" || others.length > 0 || start === undefined || end === undefined)
+    return false;
+  const written = source.slice(start, end);
+  return written === text.value || written === `<${text.value}>`;
+}
 
 function shortenLink(a: Element) {
   const [text, ...others] = a.children;
