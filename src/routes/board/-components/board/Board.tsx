@@ -31,6 +31,7 @@ import { useSectionFocus } from "../../-lib/sections/use-section-focus";
 import { useUndoableDelete } from "../../-lib/sections/use-undoable-delete";
 import {
   ALL_SECTIONS,
+  byMemoCount,
   fitToFilter,
   nearestInFilter,
   neighborInFilter,
@@ -387,6 +388,14 @@ export function Board({
   // 絞り込みに当てはまる (画面に出す) セクション。読み上げの名前の番号 (「セクション 3」) もこの中での順番にする
   // (絞り込んでいるときに板全体の位置で数えると、2 つしか出ていないのに「セクション 9」になる)
   const visible = sections.filter(isVisible);
+  // 絞り込みのバーのタグ (メモの多い順)。並びが前と同じなら前の配列を渡す: 板は 1 文字打つごとに描き直すが、
+  // バー (memo) は配列が同じなら描き直さない
+  const sortedTags = byMemoCount(tags.tags, sections);
+  const filterTagsRef = useRef(sortedTags);
+  const prevTags = filterTagsRef.current;
+  if (sortedTags.length !== prevTags.length || sortedTags.some((t, i) => t !== prevTags[i])) {
+    filterTagsRef.current = sortedTags;
+  }
   const canCopyShown = visible.some((s) => s.content.trim() !== "");
   return (
     <BoardTagsContext value={tags.tags}>
@@ -401,7 +410,7 @@ export function Board({
         {tags.tags.length > 0 && (
           <TagFilterBar
             ref={filterBarRef}
-            tags={tags.tags}
+            tags={filterTagsRef.current}
             filter={filter}
             onChange={stableFilterChange}
             onCopy={stableCopyShown}

@@ -1318,10 +1318,25 @@ describe("Board: タグでの絞り込み", () => {
         ?.textContent?.trim();
     });
 
-  it("「すべて」「タグなし」を先頭に並べ、その後ろに登録した順のタグを並べる", async () => {
+  it("「すべて」「タグなし」を先頭に並べ、その後ろにタグを並べる (メモの数が同じなら登録した順)", async () => {
     register("買い物", "家");
     await mount([{ content: "- a" }]);
     expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物", "家"]);
+  });
+
+  it("タグはメモの多いものから並べ (同じ数なら登録した順)、タグを付け替えると並べ直す", async () => {
+    register("買い物", "家", "仕事");
+    await mount([
+      { content: "- 会議", tagId: idOf("仕事") },
+      { content: "- 掃除", tagId: idOf("家") },
+      { content: "- 資料", tagId: idOf("仕事") },
+      { content: "- メモ" },
+    ]);
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "仕事", "家", "買い物"]);
+    // 「家」も 2 つになり、同じ数なので登録した順 (「家」が先) に並ぶ
+    await tagUi.open(4);
+    await act(async () => tagUi.buttonText("家").click());
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "家", "仕事", "買い物"]);
   });
 
   it("タグが 1 つも無ければ、絞り込みは出さない", async () => {
@@ -1571,7 +1586,7 @@ describe("Board: タグでの絞り込み", () => {
       listed();
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(filterLabels()).toEqual(["すべて", "タグなし", "作業", "旅行"]);
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "旅行", "作業"]);
     expect(filterButton("作業").getAttribute("aria-pressed")).toBe("true");
   });
 

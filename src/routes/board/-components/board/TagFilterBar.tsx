@@ -1,5 +1,5 @@
 import type { TagIcon } from "@shared/constants";
-import { memo, type Ref, useEffect, useRef, useState } from "react";
+import { memo, type Ref, type RefObject, useEffect, useRef, useState } from "react";
 
 import { TagIconSvg } from "@/components/TagIcon";
 
@@ -40,7 +40,7 @@ function TagFilterBarView({
   canCopy,
   ref,
 }: {
-  /** 選べるタグ (登録した順) */
+  /** 選べるタグ (並べる順) */
   tags: Tag[];
   filter: TagFilter;
   onChange: (filter: TagFilter) => void;
@@ -63,6 +63,7 @@ function TagFilterBarView({
     </button>
   );
   const { ref: scrollerRef, overflow } = useScrollEdges(tags);
+  useKeepPressedInView(scrollerRef, tags);
   // 読み上げ用の対象の名前。何をまとめてコピーするのかを、選んでいる絞り込みで言う (板の空の表示と同じ言い方)
   const target =
     filter.kind === "all"
@@ -113,6 +114,27 @@ function TagFilterBarView({
       </div>
     </div>
   );
+}
+
+/**
+ * 並びが変わったとき (tags が作り直されたとき)、選んでいるタグのボタンが見えるように横に送る。
+ * 送らないと、メモを足して選んでいるタグが前へ動いたときに、スクロールの外へ隠れて何で絞り込んでいるか見えなくなる。
+ * scrollIntoView を使わないのは、縦 (ページ) まで動かしてしまうため
+ */
+function useKeepPressedInView(ref: RefObject<HTMLDivElement | null>, tags: unknown) {
+  useEffect(() => {
+    const el = ref.current;
+    const pressed = el?.querySelector('[aria-pressed="true"]');
+    if (!el || !pressed) return;
+    // 端のぼかし (scroll-padding で同じ幅を取ってある) の下に入らない所まで送る
+    const style = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    const start = box.left + (parseFloat(style.scrollPaddingLeft) || 0);
+    const end = box.right - (parseFloat(style.scrollPaddingRight) || 0);
+    const item = pressed.getBoundingClientRect();
+    if (item.left < start) el.scrollLeft -= start - item.left;
+    else if (item.right > end) el.scrollLeft += item.right - end;
+  }, [ref, tags]);
 }
 
 /**
