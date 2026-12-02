@@ -28,6 +28,9 @@ const REHYPE_PLUGINS: Options["rehypePlugins"] = [
 ];
 const COMPONENTS: Components = {
   a: ({ node: _node, ...props }) => <BoardLink {...props} />,
+  // input は GFM のチェックボックス (- [ ] / - [x]) にだけ出てくる (HTML は無効)。名前が無いと読み上げで
+  // 何のチェックか分からないので「完了」と名付け、チェックの有無で済んだかどうかを伝える
+  input: ({ node: _node, ...props }) => <input {...props} aria-label="完了" />,
 };
 
 /**
