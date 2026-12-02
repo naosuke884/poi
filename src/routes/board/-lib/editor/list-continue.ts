@@ -1,4 +1,5 @@
 import { insertNewline } from "@codemirror/commands";
+import { syntaxTree } from "@codemirror/language";
 import { EditorSelection } from "@codemirror/state";
 import type { Command, EditorView } from "@codemirror/view";
 
@@ -10,6 +11,18 @@ export function cursorOf(view: EditorView): number | null {
   const sel = view.state.selection.main;
   if (view.composing || !sel.empty || view.state.selection.ranges.length > 1) return null;
   return sel.head;
+}
+
+/** pos が ``` のコードブロックの中か (コードの `- ` は箇条書きではない) */
+function inFencedCode(view: EditorView, pos: number): boolean {
+  const tree = syntaxTree(view.state);
+  for (
+    let node: ReturnType<typeof tree.resolveInner> | null = tree.resolveInner(pos, -1);
+    node;
+    node = node.parent
+  )
+    if (node.name === "FencedCode") return true;
+  return false;
 }
 
 /**
@@ -26,6 +39,7 @@ export const insertNewlineContinueList: Command = (view) => {
   const head = cursorOf(view);
   if (head === null) return insertNewline(view);
   const line = state.doc.lineAt(head);
+  if (inFencedCode(view, head)) return insertNewline(view);
   const m = LIST_ITEM_RE.exec(line.text);
   if (!m) return insertNewline(view);
   const markerEnd = line.from + m[0].length;

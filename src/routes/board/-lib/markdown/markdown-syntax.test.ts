@@ -1,22 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
-import remarkBreaks from "remark-breaks";
-import remarkGfm from "remark-gfm";
 import { describe, expect, it } from "vite-plus/test";
 
-import { BOARD_MARKDOWN_DISABLED, remarkDisable } from "./markdown-disable";
+import { BOARD_REMARK_PLUGINS } from "./markdown-disable";
 import { HEADING_RE, LIST_ITEM_RE } from "./markdown-syntax";
 
 /** MarkdownView と同じ設定で 1 行を描画した HTML */
 const render = (line: string) =>
-  renderToStaticMarkup(
-    createElement(
-      ReactMarkdown,
-      { remarkPlugins: [remarkGfm, remarkBreaks, [remarkDisable, BOARD_MARKDOWN_DISABLED]] },
-      line,
-    ),
-  );
+  renderToStaticMarkup(createElement(ReactMarkdown, { remarkPlugins: BOARD_REMARK_PLUGINS }, line));
 
 describe("見出しの判定は表示 (micromark) と一致する", () => {
   const lines = [
@@ -108,6 +100,14 @@ describe("無効にした記法 (書いた文字のまま表示する)", () => {
 
   it("javascript: のリンクは href を空にする", () => {
     expect(renderBlock("[x](javascript:alert(1))")).toBe('<p><a href="">x</a></p>');
+  });
+
+  it("~ 1 つは打ち消し線にしない (「9~18時、13~14時」の間が消されないように)", () => {
+    expect(renderBlock("9~18時、13~14時")).toBe("<p>9~18時、13~14時</p>");
+  });
+
+  it("[name]: url の参照リンクの定義は消さずに文字のまま見せる", () => {
+    expect(renderBlock("[メモ]: https://example.com")).toContain("[メモ]: ");
   });
 
   it("行頭スペース 4 つはコードブロックにしない", () => {

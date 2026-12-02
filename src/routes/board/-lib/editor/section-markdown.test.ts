@@ -41,6 +41,12 @@ describe("urlHref", () => {
     expect(urlHref("a@example.com")).toBe("mailto:a@example.com");
   });
 
+  it("[text](<url>) の <> は外し、相対の URL は開かない", () => {
+    expect(urlHref("<https://example.com>")).toBe("https://example.com");
+    expect(urlHref("/a")).toBeNull();
+    expect(urlHref("a.html")).toBeNull();
+  });
+
   it("それ以外のスキームは開かない", () => {
     expect(urlHref("javascript:alert(1)")).toBeNull();
     expect(urlHref("JavaScript:alert(1)")).toBeNull();

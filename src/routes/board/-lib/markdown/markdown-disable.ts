@@ -1,4 +1,6 @@
-import type { Plugin } from "unified";
+import remarkBreaks from "remark-breaks";
+import remarkGfm from "remark-gfm";
+import type { PluggableList, Plugin } from "unified";
 
 /**
  * Markdown の構文を名前で無効化する remark プラグイン (ブラックリスト)。
@@ -36,8 +38,22 @@ export const BOARD_MARKDOWN_DISABLED: readonly string[] = [
   // 次の行の === / --- で見出しにする記法は有効にしない: 文の下に --- の区切り線を引いたつもりが見出しになる
   // (見出しは # で書ける。見出しの折り返し幅の調整 markdown-heading-marks.ts も # の見出しだけを前提にしている)
   "setextUnderline",
+  // 参照リンクの定義は有効にしない: [name]: url と書いた行が表示から消える ([text](url) で足りる)
+  "definition",
   // 脚注は有効にしない: 脚注の id がセクションをまたいで重なり、脚注へのリンクも別タブで開いてしまう (BoardLink)
   "gfmFootnoteDefinition",
   "gfmFootnoteCall",
   "gfmPotentialFootnoteCall",
+];
+
+/**
+ * 板の Markdown の remark プラグイン一式 (MarkdownView と、その描画を確かめるテストで同じものを使う)。
+ * - 改行 1 つはそのまま改行として扱う (remark-breaks。メモなので)
+ * - 打ち消し線は ~~ だけ: ~ 1 つでも打ち消すと、「9~18時、13~14時」のような範囲の書き方の間が消される
+ *   (編集中の装飾 @lezer/markdown の Strikethrough も ~~ だけ)
+ */
+export const BOARD_REMARK_PLUGINS: PluggableList = [
+  [remarkGfm, { singleTilde: false }],
+  remarkBreaks,
+  [remarkDisable, BOARD_MARKDOWN_DISABLED],
 ];

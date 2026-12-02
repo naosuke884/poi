@@ -122,6 +122,9 @@ class DeepIndentBreak implements LeafBlockParser {
  *   振り直してこの形を作らないので、手でインデントを書いたときだけ食い違う
  * - 裸 URL の境界は remark-gfm と「ほぼ同じ」: `HTTPS://` (大文字) や `_https://`、ドット無しのホスト、
  *   `<!-- -->` / `<a>` の中の URL は編集中はリンクにならず、末尾の `]` や `」` の含め方が 1 文字ずれることがある
+ * - 段落の直後の、行頭スペース 4 つ以上の ``` / `>` / `---` と、行頭スペース 4 つ以上の閉じの ``` は、micromark
+ *   (codeIndented が無効) ではブロックになるが lezer はならない。DeepIndentBreak で見出し・箇条書きと同じく
+ *   割ることもできるが、まず書かない形なので装飾の違いのままにしている
  */
 export const sectionMarkdownParser = markdownParser.configure([
   {
@@ -129,6 +132,7 @@ export const sectionMarkdownParser = markdownParser.configure([
       "IndentedCode", // 行頭スペース 4 つのコードブロック
       "HTMLBlock", // <div> などブロックの HTML
       "SetextHeading", // 次の行の === / --- で見出し
+      "LinkReference", // [name]: url の参照リンク定義
       "Image", // ![alt](url) (外すと `!` の後ろは [text](url) のリンクになる。表示と同じ)
     ],
     props: [languageDataProp.add({ Document: languageData })],
@@ -254,12 +258,15 @@ export const sectionMarkdownDecorations = ViewPlugin.fromClass(
  * URL ノードの文字列を開ける href にする。
  * GFM の Autolink は `www.example.com` やメールアドレスもスキーム無しで URL にするので補う
  * (micromark の gfm-autolink-literal と同じ: www. は http://、メールアドレスは mailto:)。
- * スキーム付きは http(s): / mailto: だけ開く (javascript: などは null。表示側の react-markdown も href を空にする)
+ * [text](<url>) の `<>` は外す。スキーム付きは http(s): / mailto: だけ開く (javascript: などは null。
+ * 表示側の react-markdown も href を空にする)。[text](/path) のような相対の URL も、開く先が無いので null
  */
-export function urlHref(text: string): string | null {
+export function urlHref(written: string): string | null {
+  const text = written.replace(/^<(.*)>$/, "$1");
   if (/^[a-z][-\w+.]*:/i.test(text)) return /^(https?|mailto):/i.test(text) ? text : null;
-  if (text.includes("@")) return `mailto:${text}`;
-  return `http://${text}`;
+  if (/^www\./i.test(text)) return `http://${text}`;
+  if (/^[^\s/@]+@[^\s/@]+$/.test(text)) return `mailto:${text}`;
+  return null;
 }
 
 /** pos を含む URL ノードの文字列 (無ければ null) */

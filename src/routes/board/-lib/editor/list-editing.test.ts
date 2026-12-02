@@ -11,6 +11,7 @@ import {
   hashStartsHeading,
   spaceAfterHashStartsHeading,
 } from "./list-markers";
+import { sectionMarkdown } from "./section-markdown";
 
 // Enter / Tab / Backspace / 見出しの書き出しなど、エディタの編集コマンドの結果をテキストで確かめる。
 // doc の `|` がカーソル位置 (取り除いてから置く)
@@ -93,6 +94,12 @@ describe("Enter (insertNewlineContinueList)", () => {
 
   it("リストの外は普通の改行", () => {
     expect(run(insertNewlineContinueList, "# 見出し|")).toBe("# 見出し\n|");
+  });
+
+  it("``` のコードブロックの中の `- ` は箇条書きとして続けない", () => {
+    expect(run(insertNewlineContinueList, "```yaml\n- name: a|\n```", sectionMarkdown())).toBe(
+      "```yaml\n- name: a\n|\n```",
+    );
   });
 });
 

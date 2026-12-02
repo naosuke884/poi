@@ -7,12 +7,10 @@ import {
   useRef,
 } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
-import remarkBreaks from "remark-breaks";
-import remarkGfm from "remark-gfm";
 
 import { useLinkTitle } from "../../../-lib/link-preview";
 import { rehypeBlankLines } from "../../../-lib/markdown/markdown-blank-lines";
-import { BOARD_MARKDOWN_DISABLED, remarkDisable } from "../../../-lib/markdown/markdown-disable";
+import { BOARD_REMARK_PLUGINS } from "../../../-lib/markdown/markdown-disable";
 import { rehypeHeadingMarks } from "../../../-lib/markdown/markdown-heading-marks";
 import { rehypeLinkLabels } from "../../../-lib/markdown/markdown-link-labels";
 import {
@@ -22,11 +20,6 @@ import {
 
 import classes from "./MarkdownView.module.css";
 
-const REMARK_PLUGINS: Options["remarkPlugins"] = [
-  remarkGfm,
-  remarkBreaks,
-  [remarkDisable, BOARD_MARKDOWN_DISABLED],
-];
 const REHYPE_PLUGINS: Options["rehypePlugins"] = [
   rehypeSourcePositions,
   rehypeBlankLines,
@@ -63,7 +56,7 @@ function BoardLink({ children, ...props }: ComponentProps<"a">) {
 const MarkdownBody = memo(function MarkdownBody({ content }: { content: string }) {
   return (
     <ReactMarkdown
-      remarkPlugins={REMARK_PLUGINS}
+      remarkPlugins={BOARD_REMARK_PLUGINS}
       rehypePlugins={REHYPE_PLUGINS}
       components={COMPONENTS}
     >
@@ -85,7 +78,7 @@ function selectionIntersects(el: Element): boolean {
 /**
  * セクションの Markdown レンダリング表示 (編集していないセクション用)。
  * - GFM (表・コード・裸の URL の自動リンクなど) 対応。BOARD_MARKDOWN_DISABLED の記法は無効 (文字のまま表示)。
- *   改行 1 つはそのまま改行として扱う (remark-breaks。メモなので)
+ *   改行 1 つはそのまま改行として扱う (remark-breaks。メモなので。BOARD_REMARK_PLUGINS)
  * - HTML は構文ごと無効 (文字のまま表示) なので sanitize は不要
  * - ブロックの間の余白はエディタと同じく元テキストの空行のぶんだけ (rehypeBlankLines。切り替えで高さが変わらないように)
  * - 見出しの 1 行目は、エディタで見える記号 (`## `) の幅だけ右を空けて折り返す (rehypeHeadingMarks。
