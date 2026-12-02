@@ -119,10 +119,12 @@
 }
 
 /* チェックボックスの項目は記号の代わりにチェックボックスを見せる */
-.root :where(li:has(> input[type="checkbox"])) {
+.root :where(li:global(.task-list-item)) {
   list-style: none;
 }
-.root :where(li > input[type="checkbox"]) {
+/* 空行で区切った項目では、チェックボックスは段落 (p) の中に入る */
+.root
+  :where(li:global(.task-list-item) > input, li:global(.task-list-item) > p:first-child > input) {
   margin: 0 0.4em 0 -1.4em;
   vertical-align: middle;
 }

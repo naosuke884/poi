@@ -1,12 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
-import remarkBreaks from "remark-breaks";
-import remarkGfm from "remark-gfm";
 import { describe, expect, it } from "vite-plus/test";
 
 import { rehypeBlankLines } from "./markdown-blank-lines";
-import { BOARD_MARKDOWN_DISABLED, remarkDisable } from "./markdown-disable";
+import { BOARD_REMARK_PLUGINS } from "./markdown-disable";
 
 /** MarkdownView と同じ設定で描画した HTML (改行は比べやすいように除く) */
 const render = (source: string) =>
@@ -14,7 +12,7 @@ const render = (source: string) =>
     createElement(
       ReactMarkdown,
       {
-        remarkPlugins: [remarkGfm, remarkBreaks, [remarkDisable, BOARD_MARKDOWN_DISABLED]],
+        remarkPlugins: BOARD_REMARK_PLUGINS,
         rehypePlugins: [rehypeBlankLines],
       },
       source,
