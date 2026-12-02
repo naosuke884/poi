@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { EditableSection } from "./data/board";
 import {
+  byMemoCount,
   fitToFilter,
   matchesFilter,
   nearestInFilter,
@@ -108,5 +109,35 @@ describe("untagBlankSections", () => {
   it("外すものが無ければ同じ配列を返す", () => {
     const sections = [section("a", ""), section("b", "b", "shop")];
     expect(untagBlankSections(sections)).toBe(sections);
+  });
+});
+
+describe("byMemoCount", () => {
+  const tags = [
+    { id: "shop", name: "買い物" },
+    { id: "home", name: "家" },
+    { id: "work", name: "仕事" },
+  ];
+  const names = (sorted: { name: string }[]) => sorted.map((t) => t.name);
+
+  it("付いているメモの多いタグから並べ、同じ数なら元の順のまま", () => {
+    const sections = [
+      section("a", "- 掃除", "home"),
+      section("b", "- 会議", "work"),
+      section("c", "- 洗濯", "home"),
+      section("d", "- 資料", "work"),
+      section("e", "- メモ"),
+    ];
+    expect(names(byMemoCount(tags, sections))).toEqual(["家", "仕事", "買い物"]);
+  });
+
+  it("書いていないセクションと、登録に無いタグの付いたセクションは数えない", () => {
+    const sections = [
+      section("a", "- 牛乳", "shop"),
+      section("b", "", "home"),
+      section("c", "  \n", "home"),
+      section("d", "- 消された", "gone"),
+    ];
+    expect(names(byMemoCount(tags, sections))).toEqual(["買い物", "家", "仕事"]);
   });
 });

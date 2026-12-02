@@ -82,6 +82,8 @@
   padding: 4px;
   overflow-x: auto;
   scrollbar-width: none;
+  /* 端のぼかし (下の .tags::before / ::after) と同じ幅。選んでいるタグへ送るとき、ぼかしの下に止めない */
+  scroll-padding-inline: 2rem;
 }
 .scroller::-webkit-scrollbar {
   display: none;

@@ -58,6 +58,25 @@ export function nearestInFilter<T>(
   return sections.slice(index).find(fits) ?? sections.slice(0, index).findLast(fits);
 }
 
+/**
+ * 絞り込みのバーに並べるタグの順: 付いているメモ (書いてあるセクション) の多いものから。同じ数なら tags の順のまま。
+ * 書いていないセクション (書く場所) は数えない: 絞り込み中に「セクションを追加」すると絞り込みのタグが付く (fitToFilter) ので、
+ * 数えると、「セクションを追加」を押しただけで (まだ何も書いていないのに) 並びが変わる
+ */
+export function byMemoCount<T extends { id: string }>(
+  tags: T[],
+  sections: { content: string; tagId: string | null }[],
+): T[] {
+  const registered = new Set(tags.map((t) => t.id));
+  const counts = new Map<string, number>();
+  for (const s of sections) {
+    const tagId = effectiveTagId(s.tagId, registered);
+    if (tagId !== null && !isBlank(s)) counts.set(tagId, (counts.get(tagId) ?? 0) + 1);
+  }
+  const count = (t: T) => counts.get(t.id) ?? 0;
+  return tags.toSorted((a, b) => count(b) - count(a));
+}
+
 export function sameFilter(a: TagFilter, b: TagFilter): boolean {
   return a.kind === b.kind && (a.kind !== "tag" || a.tagId === (b as { tagId: string }).tagId);
 }
