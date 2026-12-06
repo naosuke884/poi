@@ -35,6 +35,9 @@ const PAD_X = 20;
 // 表に合わせて広げる画像の幅 (余白を除く) の上限 (px)。チャットは画像を列の幅に縮めて見せ、文字は画像の幅に
 // 反比例して小さくなる。PC のカードで撮った画像 (886px) の 3/4 の大きさ (本文 16px が 12px 相当) までに留める
 const MAX_CAPTURE_WIDTH = 1200;
+// canvas の面積の上限 (iOS Safari は 4096 x 4096 px を超える canvas を描けず、空白の画像になる)。
+// 広い表を入れた長いセクションを 3 倍で描くと超えるので、超えるときは倍率を下げる
+const MAX_CANVAS_PIXELS = 4096 * 4096;
 
 export async function renderSectionImage(el: HTMLElement): Promise<Blob> {
   // スクショを撮るときだけ読み込む (初期バンドルに入れない)
@@ -47,15 +50,22 @@ export async function renderSectionImage(el: HTMLElement): Promise<Blob> {
   try {
     // 末尾の空行の空き (表示の高さを編集中に合わせるためだけのもの) は画像に入れない (下に何も無い帯ができる)
     const trailing = copy.querySelector<HTMLElement>(TRAILING_BLANK_LINES);
+    const box = copy.getBoundingClientRect();
+    const width = Math.ceil(box.width) + PAD_X * 2;
+    const height =
+      Math.ceil(box.height - (trailing?.getBoundingClientRect().height ?? 0)) + PAD_Y * 2;
     return await domToBlob(copy, {
       type: "image/png",
-      scale: Math.max(2, window.devicePixelRatio || 1),
+      scale: Math.min(
+        Math.max(2, window.devicePixelRatio || 1),
+        Math.sqrt(MAX_CANVAS_PIXELS / (width * height)),
+      ),
       backgroundColor: background,
       style: { padding: `${PAD_Y}px ${PAD_X}px`, boxSizing: "border-box" },
       filter: (node) => node !== trailing,
       // 余白の分だけ広げる (指定しないと元の要素の大きさで切られて余白の分だけ右下が欠ける)
-      width: copy.offsetWidth + PAD_X * 2,
-      height: copy.offsetHeight - (trailing?.offsetHeight ?? 0) + PAD_Y * 2,
+      width,
+      height,
     });
   } finally {
     copy.remove();
@@ -68,13 +78,15 @@ export async function renderSectionImage(el: HTMLElement): Promise<Blob> {
  * 撮った後に写しの中で並べ直さないのは、modern-screenshot が各要素の幅と高さを px で写し取るため
  */
 function layOutForCapture(el: HTMLElement): HTMLElement {
-  const base = el.offsetWidth;
+  // offsetWidth は整数に丸めるので、端数を切り捨てた幅だと画面では収まる行が画像で折り返すことがある
+  const base = el.getBoundingClientRect().width;
   const max = Math.max(base, MAX_CAPTURE_WIDTH);
   const copy = el.cloneNode(true) as HTMLElement;
   copy.dataset.capture = "";
   copy.inert = true;
   Object.assign(copy.style, {
-    position: "absolute",
+    // absolute だと、コードを折り返して表示より高くなった写しの分だけ、撮る間ページが縦に伸びる
+    position: "fixed",
     top: "0",
     left: "-100000px",
     width: `${max}px`,
