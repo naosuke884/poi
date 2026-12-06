@@ -3,13 +3,13 @@
 // パスの書き方で判定する (import 先の解決はしない):
 // - ../ だけをさかのぼった先の -components / -lib (祖先のルートのもの) は OK。
 //   さかのぼった後に別のディレクトリ (board/ や (root)/ など) へ入ってから届くものは NG
-// - ./ から子のディレクトリへ入って届くものは NG (__root.tsx から ./(root)/ は OK)
+// - ./ から子のディレクトリへ入って届くものは NG。ルートを組み立てる src/router.tsx は、この規則の外 (vite.config.ts)
 import { definePlugin, defineRule } from "vite-plus/lint/plugins";
 
 const PARENT_ROUTE_SOURCE = /^(?:\.\.\/)+.*\/-(?:components|lib)(?:\/.*)?$/;
 const ANCESTOR_ROUTE_SOURCE = /^(?:\.\.\/)+-(?:components|lib)(?:\/.*)?$/;
 const CHILD_ROUTE_SOURCE = /^\.\/.*\/-(?:components|lib)(?:\/.*)?$/;
-const OWN_ROUTE_SOURCE = /^\.\/(?:\(root\)\/)?-(?:components|lib)(?:\/.*)?$/;
+const OWN_ROUTE_SOURCE = /^\.\/-(?:components|lib)(?:\/.*)?$/;
 
 export function isCrossRouteSource(source: string): boolean {
   return (
