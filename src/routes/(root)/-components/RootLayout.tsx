@@ -2,12 +2,12 @@ import type { JSX } from "@solidjs/web";
 import { Errored, Loading } from "solid-js";
 
 import { HeaderSlotProvider } from "@/components/HeaderSlot";
-import { RouteErrorFallback } from "@/RouteErrorFallback";
 
 import { useFocusOnNavigate } from "../-lib/use-focus-on-navigate";
 import { AppHeader } from "./header/AppHeader";
 import { OfflineBanner } from "./OfflineBanner";
 import { PwaUpdateBanner } from "./PwaUpdateBanner";
+import { RouteErrorFallback } from "./RouteErrorFallback";
 import { SkipLink } from "./SkipLink";
 
 import classes from "./RootLayout.module.css";
