@@ -7,6 +7,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
+import type { SyntaxNode } from "@lezer/common";
 import {
   Autolink,
   type BlockContext,
@@ -198,7 +199,7 @@ function buildDecorations(view: EditorView): DecorationSet {
           ranges.push(heading.range(doc.lineAt(node.from).from));
         } else if (node.name === "HeaderMark") {
           ranges.push(markDecoration.range(node.from, node.to));
-        } else if (node.name === "URL") {
+        } else if (node.name === "URL" && !isLinkTextUrl(node.node)) {
           ranges.push(urlDecoration.range(node.from, node.to));
         } else if (node.name === "ListItem") {
           depth++;
@@ -269,7 +270,35 @@ export function urlHref(written: string): string | null {
   return null;
 }
 
-/** pos を含む URL ノードの文字列 (無ければ null) */
+/**
+ * リンクの文字 (`[ここ](url)`) に書かれた裸の URL か。
+ * GFM の Autolink はリンクの文字の中にも URL ノードを作るが、表示ではその文字はリンク先への
+ * リンクであって、文字の中の URL 自体はリンクにならない。リンク先の URL も同じ Link の子なので、
+ * 「親が Link の URL」では区別できない。直接の子の LinkMark は `[` `]` `(` `)` の順で、2 つ目が
+ * 文字の終わり、3 つ目 (`(`) があるときだけインラインリンク。`(` は閉じ `)` が揃ってから付くので、
+ * 書きかけの `[url](https://…` では文字の中の URL を開けるままにする。
+ * `<url>` の `<` `>` も LinkMark だが Autolink の中なので、ここの数には入らない。`<url>` は表示でも
+ * リンクの文字の中でリンクになるので、対象にしない。定義の無い `[url]` は Link になるが `(` が無く、
+ * 表示は中の URL をリンクにするので、同じく対象にしない。
+ */
+function isLinkTextUrl(url: SyntaxNode): boolean {
+  if (url.parent?.name === "Autolink") return false;
+  for (let parent = url.parent; parent; parent = parent.parent) {
+    if (parent.name !== "Link") continue;
+    let marks = 0;
+    let labelEnd = -1;
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (child.name !== "LinkMark") continue;
+      marks++;
+      if (marks === 2) labelEnd = child.from;
+      else if (marks === 3) return url.from < labelEnd;
+    }
+    return false;
+  }
+  return false;
+}
+
+/** pos を含む URL ノードの文字列 (無ければ null)。リンクの文字の中の裸 URL は含めない */
 function urlAt(view: EditorView, pos: number): string | null {
   const tree = syntaxTree(view.state);
   for (
@@ -277,7 +306,7 @@ function urlAt(view: EditorView, pos: number): string | null {
     node;
     node = node.parent
   ) {
-    if (node.name === "URL") return view.state.sliceDoc(node.from, node.to);
+    if (node.name === "URL" && !isLinkTextUrl(node)) return view.state.sliceDoc(node.from, node.to);
   }
   return null;
 }
