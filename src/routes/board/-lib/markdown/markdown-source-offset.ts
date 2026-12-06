@@ -69,7 +69,6 @@ export function sourceOffsetAt(node: Node, offset: number, source: string): numb
     }
     const map = locateDisplayedText(region, t.data, cursor);
     if (!map) return null;
-    // 閉じていないコードブロックの末尾の改行 (元テキストに無い) の後ろは、範囲の外に出さない
     if (t === node) return Math.min(start + indexInMap(map, offset, cursor), end);
     cursor = endOfMap(map, cursor);
   }
@@ -126,7 +125,8 @@ function alignSkippingLinePrefixes(region: string, text: string, start: number):
       if (skip === null) return null;
       i += skip;
     }
-    // 閉じていないコードブロックは、表示だけが中身の末尾に改行を足している
+    // 表示の末尾の改行を先に除いて合わせることはしない。閉じたコードブロックではその改行も元テキストにあり、
+    // 閉じているかどうかは表示からは分からない
     if (i === region.length && j === text.length - 1 && text[j] === "\n") {
       map[j] = i;
       break;
