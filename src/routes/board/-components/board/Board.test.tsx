@@ -643,6 +643,66 @@ describe("Board", () => {
     ]);
   });
 
+  describe("表示のチェックボックス (HAY-240)", () => {
+    const checkboxes = () =>
+      [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map(
+        (b) => b.checked,
+      );
+    const checkbox = (n: number) =>
+      container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[n]!;
+
+    it("押すと編集に入らずに切り替わり、元テキストの [ ] / [x] を書き換えて保存する", async () => {
+      await mount([{ content: "- [ ] a\n- [ ] b" }]);
+      await act(async () => checkbox(1).click());
+      expect(container.querySelector(".cm-editor")).toBeNull();
+      expect(checkboxes()).toEqual([false, true]);
+      await waitForSave();
+      expect(puts).toEqual([[{ id: "id-0", content: "- [ ] a\n- [x] b" }]]);
+      await act(async () => checkbox(1).click());
+      expect(checkboxes()).toEqual([false, false]);
+      await waitForSave();
+      expect(puts.at(-1)).toEqual([{ id: "id-0", content: "- [ ] a\n- [ ] b" }]);
+    });
+
+    it("項目の文字を押すと、今までどおり編集に入る", async () => {
+      await mount([{ content: "- [ ] a" }]);
+      await act(async () => container.querySelector<HTMLElement>("li")!.click());
+      expect(editor().state.doc.toString()).toBe("- [ ] a");
+    });
+
+    it("別の場所で保存されていたら、取り込んだ板に切り替えを重ねて保存し直す", async () => {
+      await mount([{ content: "- [ ] a" }]);
+      server = {
+        revision: "elsewhere",
+        sections: [remote("id-0", "- [ ] a", 0), remote("x", "- x", 1)],
+      };
+      await act(async () => checkbox(0).click());
+      await waitForSave();
+      await waitForSave();
+      expect(puts).toEqual([
+        [
+          { id: "id-0", content: "- [x] a" },
+          { id: "x", content: "- x" },
+        ],
+      ]);
+    });
+
+    it("閲覧だけの板 (オフライン) では押せない", async () => {
+      await mount([{ content: "- [ ] a" }]);
+      await act(async () => {
+        root.render(
+          <WithRouter router={router}>
+            <HeaderSlotProvider>
+              <HeaderSlotTarget />
+              <Board sections={initialSections} revision="r0" userId="u" readOnly />
+            </HeaderSlotProvider>
+          </WithRouter>,
+        );
+      });
+      expect(checkbox(0).disabled).toBe(true);
+    });
+  });
+
   it("タブに戻ってきたら取り直し、別の場所で保存された内容を取り込む", async () => {
     await mount([{ content: "- a" }, { content: "- b" }]);
     server = {

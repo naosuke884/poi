@@ -3,6 +3,9 @@
   border-radius: var(--poi-radius-sm);
   cursor: text;
 }
+.editable input[type="checkbox"]:enabled {
+  cursor: pointer;
+}
 .editable:focus-visible {
   outline: 2px solid var(--poi-color-primary);
   outline-offset: 4px;

@@ -14,6 +14,7 @@ import { affixInset } from "@/lib/affix";
 import type { BoardSection, EditableSection } from "../../-lib/data/board";
 import type { Tag } from "../../-lib/data/tags";
 import { keepEditorFocus } from "../../-lib/keep-editor-focus";
+import { setTaskChecked } from "../../-lib/markdown/markdown-task-toggle";
 import {
   copySectionText,
   deliverImage,
@@ -207,6 +208,13 @@ export function Board({
     if (next) update(next);
   };
 
+  // 表示のチェックボックス: 元テキストの [ ] / [x] を書き換え、入力と同じく保存する (編集には入らない)
+  const toggleTask = (key: string, itemStart: number, checked: boolean) => {
+    const s = latestRef.current.find((s) => s.key === key);
+    const value = s && setTaskChecked(s.content, itemStart, checked);
+    if (value) change(key, value);
+  };
+
   // i 番目と i+1 番目をつなげ、カーソルをつなぎ目に置く
   const merge = (i: number, focused: string) => {
     const r = mergeSections(latestRef.current, i, focused, tags.byIdNow());
@@ -353,6 +361,7 @@ export function Board({
     // 編集に移るときは、その場所を画面の上のほうに出す (下のほうをタップしたとき、
     // キーボードの上に書く場所が残らないため)
     edit: (key, pos) => focus(key, pos, "top"),
+    toggleTask,
     navigateView: focusViewFrom,
     screenshot,
     remove,
