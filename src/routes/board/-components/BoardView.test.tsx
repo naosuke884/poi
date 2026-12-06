@@ -87,15 +87,15 @@ const { WithRouter } = createTestRouter("/board");
 /** 描いている板データ。2 回目からは取り直したときと同じく、描いたままの BoardView に新しいデータを渡す */
 const [data, setData] = createSignal<BoardData>();
 
-/** 板のページが読む形の板データで描く (offline ならキャッシュから読んだときの形) */
-const render = (offline: boolean) => {
+/** 板のページが読む形の板データで描く (offline ならキャッシュから読んだときの形。userId は板の持ち主) */
+const render = (offline: boolean, userId = "u1") => {
   const next: BoardData = {
-    sections: server.sections,
+    sections: server.sections.map((s) => ({ ...s, userId })),
     revision: server.revision,
     tags: [],
     offline,
     cachedAt: offline ? Date.UTC(2026, 8, 24, 3, 0) : null,
-    userId: "u1",
+    userId,
   };
   return act(() => {
     setData(next);
@@ -118,6 +118,16 @@ const canAddSection = () =>
   [...container!.querySelectorAll("[data-header-slot] button")].some(
     (b) => b.textContent === "セクションを追加",
   );
+
+/** 画面に出ている板の文字 (セクションの残り日数なども含む) */
+const boardText = () =>
+  [...container!.querySelectorAll("[data-section]")].map((s) => s.textContent).join("\n");
+
+/** 取り直しで server の板の中身を text だけにする */
+const replaceOnServer = (text: string) => {
+  server.sections = [{ ...server.sections[0]!, content: text }];
+  server.revision = "r1";
+};
 
 // 本物の板も保存状態やセクション操作の読み上げに role="status" を持つので、[role="status"] の最初の一つでは
 // 取れない。見出し (h1) のすぐ後に置いた注意書きの入れ物を取る
@@ -160,6 +170,36 @@ describe("BoardView", () => {
     } finally {
       window.scrollTo = () => {};
     }
+  });
+
+  it("別のアカウントの板が届いたら、板を作り直して切り替え先の内容を出す (issue #52)", async () => {
+    await render(false, "u1");
+    expect(boardText()).toContain("牛乳を買う");
+    replaceOnServer("パンを焼く");
+    await render(false, "u2");
+    expect(boardText()).toContain("パンを焼く");
+    expect(boardText()).not.toContain("牛乳を買う");
+  });
+
+  it("キャッシュの閲覧からオンラインに戻ったら、板を作り直して取り直した内容を出す", async () => {
+    await render(true);
+    replaceOnServer("パンを焼く");
+    await render(false);
+    expect(boardText()).toContain("パンを焼く");
+    expect(boardText()).not.toContain("牛乳を買う");
+  });
+
+  it("同じアカウントの板を取り直しても作り直さず、手元の変更を残す", async () => {
+    await render(false);
+    await act(() =>
+      [...container!.querySelectorAll<HTMLElement>("[data-header-slot] button")]
+        .find((b) => b.textContent === "セクションを追加")!
+        .click(),
+    );
+    expect(container!.querySelectorAll("[data-section]")).toHaveLength(2);
+    server.revision = "r1";
+    await render(false);
+    expect(container!.querySelectorAll("[data-section]")).toHaveLength(2);
   });
 
   it("オンラインで開いた板にも空のライブリージョンを置いておく (issue #126)", async () => {
