@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
-import { buttonClass } from "@/components/Button";
+import { buttonClass } from "@/components/button-class";
 import { SiteFooter } from "@/components/SiteFooter";
 import { useDocumentTitle } from "@/lib/use-document-title";
 

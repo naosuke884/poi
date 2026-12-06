@@ -1,5 +1,4 @@
 import type { InferResponseType } from "hono/client";
-import { type RefObject, useEffect, useReducer } from "react";
 
 import { api } from "@/lib/api";
 
@@ -23,7 +22,7 @@ const failedAt = new Map<string, number>();
 const settled = new Map<string, LinkPreview>();
 
 /** url のプレビューを取り、settled に入れる (同じ URL を同時に何度も取りに行かない)。失敗しても reject しない */
-function loadLinkPreview(url: string): Promise<void> {
+export function loadLinkPreview(url: string): Promise<void> {
   // 同じ URL の別のリンクが先に取り終えていれば取りに行かない (画面に近づくまで待っていたリンクなど)
   if (settled.has(url)) return Promise.resolve();
   const pending = inFlight.get(url);
@@ -46,45 +45,9 @@ function loadLinkPreview(url: string): Promise<void> {
   return promise;
 }
 
-/**
- * リンクの行き先のページの題名。url が null なら取りに行かない。取れるまでと取れなかったときは null。
- * el が画面に近づいてから取りに行く (開いただけで、板じゅうのリンクを取りに行かないように)
- */
-export function useLinkTitle(url: string | null, el: RefObject<HTMLElement | null>): string | null {
-  // 題名そのものは settled から読む (URL ごとに持つので、URL が変わった直後に前の URL の題名を出さない)。
-  // ここでは取り終えたときに描き直すだけ
-  const [, loaded] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => {
-    if (!url || settled.has(url)) return;
-    let alive = true;
-    const load = () =>
-      void loadLinkPreview(url).then(() => {
-        if (alive) loaded();
-      });
-    const target = el.current;
-    // IntersectionObserver の無い環境 (テストの jsdom など) では、すぐ取りに行く
-    if (!target || typeof IntersectionObserver === "undefined") {
-      load();
-      return () => {
-        alive = false;
-      };
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        observer.disconnect();
-        load();
-      },
-      // 画面に入る少し前から取りに行く (スクロールして見えたときには置き換わっているように)
-      { rootMargin: "200px 0px" },
-    );
-    observer.observe(target);
-    return () => {
-      alive = false;
-      observer.disconnect();
-    };
-  }, [url, el]);
-  return url ? (settled.get(url)?.title ?? null) : null;
+/** 取り終えた url のプレビュー (取れなかったら null)。まだ取り終えていなければ undefined */
+export function settledLinkPreview(url: string): LinkPreview | undefined {
+  return settled.get(url);
 }
 
 /** テスト用: 取ったプレビューを捨てる */

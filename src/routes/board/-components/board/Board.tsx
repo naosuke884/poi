@@ -13,6 +13,7 @@ import { affixInset } from "@/lib/affix";
 
 import type { BoardSection, EditableSection } from "../../-lib/data/board";
 import type { Tag } from "../../-lib/data/tags";
+import type { EditAnchor } from "../../-lib/editor/section-editor-view";
 import { keepEditorFocus } from "../../-lib/keep-editor-focus";
 import { setTaskChecked } from "../../-lib/markdown/markdown-task-toggle";
 import {
@@ -46,7 +47,6 @@ import { useKeyboardInset } from "../../-lib/use-keyboard-inset";
 import { useStableHandlers } from "../../-lib/use-stable-handlers";
 import { AddSectionButton } from "./header/AddSectionButton";
 import { SaveStatusIcon } from "./header/SaveStatusIcon";
-import type { EditAnchor } from "./section/SectionEditor";
 import { type SectionHandlers, type SectionRefs, SectionRow } from "./section/SectionRow";
 import { TagFilterBar } from "./TagFilterBar";
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { documentTitle } from "./use-document-title";
+import { documentTitle } from "./document-title";
 
 describe("documentTitle", () => {
   it("ページ名があれば「ページ名 | poi」、無ければトップのタイトル (issue #121, #145)", () => {

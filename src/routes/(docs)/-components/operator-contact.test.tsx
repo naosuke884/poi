@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { CONTACT_EMAIL, CONTACT_URL, OPERATOR_NAME } from "@/components/ContactLink";
+import { CONTACT_EMAIL, CONTACT_URL, OPERATOR_NAME } from "@/components/contact";
 import { createTestRouter, WithRouter } from "@/lib/router-test";
 
 import { Route as PrivacyRoute } from "../privacy";

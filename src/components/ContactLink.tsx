@@ -1,10 +1,6 @@
 import type { ReactNode } from "react";
 
-// 運営者と問い合わせ先。セルフホストする場合は自分の名前とアドレスに差し替える
-export const OPERATOR_NAME = "naosuke884";
-
-export const CONTACT_EMAIL = "884naoki.dev@gmail.com";
-export const CONTACT_URL = `mailto:${CONTACT_EMAIL}`;
+import { CONTACT_EMAIL, CONTACT_URL } from "./contact";
 
 /** 問い合わせ先 (CONTACT_EMAIL) へのメールリンク。children を省略するとアドレスをそのまま表示する */
 export function ContactLink({ children, className }: { children?: ReactNode; className?: string }) {

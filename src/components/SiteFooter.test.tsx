@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plu
 
 import { createTestRouter, WithRouter } from "@/lib/router-test";
 
-import { CONTACT_URL } from "./ContactLink";
+import { CONTACT_URL } from "./contact";
 import { SiteFooter } from "./SiteFooter";
 
 let root: Root;

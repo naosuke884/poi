@@ -1,13 +1,10 @@
 import { type RefObject, useLayoutEffect, useReducer, useRef } from "react";
 
-import type {
-  CursorPlace,
-  EditAnchor,
-  SectionEditorHandle,
-} from "../../-components/board/section/SectionEditor";
+import type { SectionEditorHandle } from "../../-components/board/section/SectionEditor";
 import type { EditableSection } from "../data/board";
+import type { CursorPlace, EditAnchor } from "../editor/section-editor-view";
 import { clientTopAtSourceOffset } from "../markdown/markdown-source-offset";
-import { viewportInsets } from "../use-keyboard-inset";
+import { viewportInsets } from "../viewport";
 
 /**
  * Board のフォーカスとスクロールの調整。
@@ -36,7 +33,7 @@ export function useSectionFocus({
   const pendingFocusRef = useRef<{
     key: string;
     pos: number;
-    /** カーソルを画面のどこに置くか (SectionEditor の CursorPlace) */
+    /** カーソルを画面のどこに置くか (CursorPlace) */
     place: CursorPlace;
   } | null>(null);
   // Esc で編集をやめたセクション。描画後にその Markdown 表示へフォーカスを移す (Tab はそこから先へ進み、

@@ -1,7 +1,8 @@
 import { SUB_PAGES } from "@shared/site";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { ContactLink, OPERATOR_NAME } from "@/components/ContactLink";
+import { OPERATOR_NAME } from "@/components/contact";
+import { ContactLink } from "@/components/ContactLink";
 
 import { DocPage } from "./-components/DocPage";
 

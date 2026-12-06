@@ -11,7 +11,6 @@ import {
 } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 
-import { useLinkTitle } from "../../../-lib/link-preview";
 import { rehypeBlankLines } from "../../../-lib/markdown/markdown-blank-lines";
 import { BOARD_REMARK_PLUGINS } from "../../../-lib/markdown/markdown-disable";
 import { rehypeHeadingMarks } from "../../../-lib/markdown/markdown-heading-marks";
@@ -21,6 +20,7 @@ import {
   sourceOffsetAtPoint,
 } from "../../../-lib/markdown/markdown-source-offset";
 import { taskItemStart } from "../../../-lib/markdown/markdown-task-toggle";
+import { useLinkTitle } from "../../../-lib/use-link-title";
 
 import classes from "./MarkdownView.module.css";
 

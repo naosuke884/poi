@@ -1,9 +1,10 @@
 import { useState } from "react";
 
-import { promptInstall, useInstallState } from "@/lib/install-prompt";
+import { promptInstall } from "@/lib/install-prompt";
 import { useMediaQuery } from "@/lib/use-media-query";
 
 import { isIos } from "../../../-lib/is-ios";
+import { useInstallState } from "../../../-lib/use-install-state";
 import { Modal } from "../../Modal";
 
 import list from "./InstallGuideModal.module.css";
