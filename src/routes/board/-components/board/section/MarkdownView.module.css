@@ -121,6 +121,18 @@
   background-color: var(--poi-color-pre-bg);
 }
 
+/* スクショ (section-export.ts が画像にする写しに data-capture を付ける)。画像は横にスクロールできない。
+   コードは撮るときだけ折り返す: 画面でも折り返すと、横にスクロールすれば元の行のまま読めるコードが崩れる。
+   表は写しの幅を上限まで広げて収め、上限でも収まらない表だけセルの文字を折り返す
+   (板の幅で折り返さないのは上の表の規則と同じ理由。上限の幅なら列が潰れるほど狭くはならない) */
+[data-capture] .root :where(pre) {
+  white-space: pre-wrap;
+}
+[data-capture-wrap-cells] .root :where(th, td) {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
 /* チェックボックスの項目は記号の代わりにチェックボックスを見せる */
 .root :where(li:global(.task-list-item)) {
   list-style: none;
