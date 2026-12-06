@@ -89,6 +89,12 @@ export default defineConfig({
         rules: { "no-restricted-imports": "off", "poi/no-cross-route-import": "off" },
       },
       {
+        // 画面側の保存の手順 (板のルートの -lib にある純粋な関数) を本物の worker のルートに当てるテスト。
+        // 型は tsconfig.worker-src-test.json で見る
+        files: ["worker/board/concurrent-saves.test.ts"],
+        rules: { "no-restricted-imports": "off", "poi/no-cross-route-import": "off" },
+      },
+      {
         files: ["shared/**"],
         rules: {
           "no-restricted-imports": [
