@@ -42,6 +42,7 @@ import {
   tabTags,
   type TagFilter,
   untagBlankSections,
+  withTagTab,
 } from "../../-lib/tag-filter";
 import { BoardTagsContext, useBoardTags } from "../../-lib/use-board-tags";
 import { useKeyboardInset } from "../../-lib/use-keyboard-inset";
@@ -120,7 +121,8 @@ export function Board(props: {
     registeredAsOf: tags.registeredAsOf,
   });
 
-  // 絞り込みのバーに出すタブとその並び。開いたときとタブを押したときにだけ決め直す。
+  // 絞り込みのバーに出すタブとその並び。開いたときとタブを押したときにだけ決め直す
+  // (タグを付けたときは、そのタグのタブを足すだけ。withTagTab)。
   // 描くたびに決めないのは、書いている最中やタグを付け替えたときにタブが動いたり消えたりするため
   const [tabs, setTabs] = createSignal(
     untrack(() => filterTabs(tags.tags(), latestRef.current, tags.filter())),
@@ -367,6 +369,8 @@ export function Board(props: {
       const index = indexOf(key);
       const hadFocus = boxes.get(key)?.contains(document.activeElement) ?? false;
       update(latestRef.current.map((s) => (s.key === key ? { ...s, tagId } : s)));
+      // 登録の返事を待つ間に消したセクションのタグは足さない (メモの無いタブが出る)
+      if (tagId !== null && index >= 0) setTabs((prev) => withTagTab(prev, tagId));
       // 絞り込みに当てはまらなくなったセクションは画面から消える。中にあったフォーカス (タグのボタンや
       // ポップオーバー) が body に落ちないよう、消した後と同じく前後のセクションへ移す。
       // フォーカスが外にあれば動かさない (登録の返事を待つ間に、別のセクションを書き始めていることがある)

@@ -10,6 +10,7 @@ import {
   tabTags,
   type TagFilter,
   untagBlankSections,
+  withTagTab,
 } from "./tag-filter";
 
 const section = (key: string, content: string, tagId: string | null = null): EditableSection => ({
@@ -155,6 +156,20 @@ describe("filterTabs", () => {
       section("d", "- 消された", "gone"),
     ];
     expect(filterTabs(tags, sections, all)).toEqual({ tagIds: [], untagged: true });
+  });
+});
+
+describe("withTagTab", () => {
+  it("付けたタグのタブが無ければ、並びを変えずに末尾に足す", () => {
+    expect(withTagTab({ tagIds: ["home", "work"], untagged: true }, "shop")).toEqual({
+      tagIds: ["home", "work", "shop"],
+      untagged: true,
+    });
+  });
+
+  it("付けたタグのタブがもうあれば、同じタブを返す", () => {
+    const tabs = { tagIds: ["home", "work"], untagged: false };
+    expect(withTagTab(tabs, "home")).toBe(tabs);
   });
 });
 
