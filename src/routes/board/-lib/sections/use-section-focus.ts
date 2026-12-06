@@ -81,15 +81,19 @@ export function useSectionFocus(options: {
    * 同じ内容でもソースのまま (エディタ) とレンダリング後 (表示) では高さが違うので、何もしないと
    * 見ていた場所が上下にずれる (文字の大きいスマホでは特に大きくずれる。#45)。
    * 編集をやめる書き込みの後に呼ぶ (反映して表示に戻してから測る)。
-   * Esc で抜けるときは使わない (focusView がカードの上の行ごと見えるように合わせる)
+   * Esc で抜けるときは使わない (focusView がカードの上の行ごと見えるように合わせる)。
+   * 測るのは今の処理を終えてから: CodeMirror の blur の知らせは、エディタへの書き込み (SectionEditor の effect の中の
+   * dispatch) に乗って届くことがあり、そこでは flush() が効かない (反映の途中なので、表示に戻る前の DOM を測ってしまう)
    */
   const keepAnchor = (key: string, anchor: EditAnchor) => {
-    flush();
-    const view = views.get(key);
-    const content = latestRef.current.find((s) => s.key === key)?.content;
-    if (!view || content === undefined) return; // 空になった: 合わせる先が無い
-    const top = clientTopAtSourceOffset(view, content, anchor.pos);
-    if (top !== null) window.scrollBy(0, top - anchor.top);
+    queueMicrotask(() => {
+      flush();
+      const view = views.get(key);
+      const content = latestRef.current.find((s) => s.key === key)?.content;
+      if (!view || content === undefined) return; // 空になった: 合わせる先が無い
+      const top = clientTopAtSourceOffset(view, content, anchor.pos);
+      if (top !== null) window.scrollBy(0, top - anchor.top);
+    });
   };
 
   return { editors, views, boxes, focus, focusView, keepAnchor, reveal };
