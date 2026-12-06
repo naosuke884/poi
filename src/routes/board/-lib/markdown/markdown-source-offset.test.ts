@@ -142,6 +142,23 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
     });
   }
 
+  it("タブで区切った引用符が続く行頭も飛ばして、続きの文字の位置に戻る", () => {
+    const prefix = "\t>".repeat(32);
+    const source = `> a\n${prefix}X`;
+    const p = document.createElement("p");
+    p.setAttribute("data-pos", `0-${source.length}`);
+    p.textContent = "a\nX";
+    expect(sourceOffsetAt(p.firstChild!, "a\nX".indexOf("X"), source)).toBe(source.indexOf("X"));
+  });
+
+  it("行頭ではない文字が挟まっていても、その先の文字へは飛ばない", () => {
+    const source = `- a\n  ${">\t".repeat(32)}!X`;
+    const li = document.createElement("li");
+    li.setAttribute("data-pos", `0-${source.length}`);
+    li.textContent = "a\nX";
+    expect(sourceOffsetAt(li.firstChild!, "a\nX".indexOf("X"), source)).toBeNull();
+  });
+
   it("同じ続きの行が並んでいても、クリックした項目の方に当たる", () => {
     const source = "- a\n  X\n- a\n  X";
     const items = [...render(source).querySelectorAll("li")];

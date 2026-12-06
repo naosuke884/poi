@@ -97,8 +97,30 @@ function markerLength(el: HTMLElement, region: string): number {
 // 表示から省かれる行頭。引用の `>` (前の空白は何個でも、後ろの空白は 1 つ。入れ子は繰り返し) と、その後のインデント。
 // 箇条書きの続き行はインデントだけ。最短で飛ばす (linePrefixLength) ので、コードの中身として残る空白や
 // 引用符の直後に残る `>` は、飛ばす側ではなく表示の側に入る。
-// 行の途中は飛ばさない。飛ばすと、同じ文字が後ろにもう一度あるときそちらに当たる
-const LINE_PREFIX_RE = /^(?:[ \t]*>[ \t]?)*[ \t]*$/;
+// 行の途中は飛ばさない。飛ばすと、同じ文字が後ろにもう一度あるときそちらに当たる。
+// `(空白* > 空白?)*空白*` の正規表現にはしない。`>` とタブの繰り返しで、不一致のときに後戻りが指数的になる
+
+/** s が表示から省かれる行頭だけか。空白と `>` 以外が混ざっていたら false */
+function isLinePrefix(s: string): boolean {
+  let i = 0;
+  while (i < s.length) {
+    if (s[i] === ">") {
+      i++;
+      if (s[i] === " " || s[i] === "\t") i++;
+      continue;
+    }
+    if (s[i] !== " " && s[i] !== "\t") return false;
+    let j = i;
+    while (s[j] === " " || s[j] === "\t") j++;
+    // この空白の後に `>` があるなら、その `>` は次の引用符。無ければ行末までのインデント
+    if (s[j] === ">") {
+      i = j;
+      continue;
+    }
+    return j === s.length;
+  }
+  return true;
+}
 
 /**
  * region の cursor 以降で、表示テキスト text の各文字の位置。取れなければ null。
@@ -152,12 +174,12 @@ function alignSkippingLinePrefixes(region: string, text: string, start: number):
 /** displayLine が sourceLine の行頭記号の直後にあるときの、その記号の長さ。無ければ null */
 function linePrefixLength(sourceLine: string, displayLine: string): number | null {
   // 空行は、行全体が行頭記号 (引用の `>` だけ、など) のときだけ対応する
-  if (displayLine === "") return LINE_PREFIX_RE.test(sourceLine) ? sourceLine.length : null;
+  if (displayLine === "") return isLinePrefix(sourceLine) ? sourceLine.length : null;
   let from = 0;
   while (from <= sourceLine.length) {
     const at = sourceLine.indexOf(displayLine, from);
     if (at < 0) return null;
-    if (LINE_PREFIX_RE.test(sourceLine.slice(0, at))) return at;
+    if (isLinePrefix(sourceLine.slice(0, at))) return at;
     from = at + 1;
   }
   return null;
