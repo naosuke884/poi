@@ -101,7 +101,7 @@ async function mount(names: string[] = [], { readOnly = false } = {}) {
   ({ unmount } = mountUi(() => <Probe initial={initial} userId="u" readOnly={readOnly} />));
   await act();
 }
-const names = () => hook.tags.map((t) => t.name);
+const names = () => hook.tags().map((t) => t.name);
 const idOf = (name: string) => server.tags.find((t) => t.name === name)!.id;
 /** 終わるのを待たずに始める (返事を待たせている間に別の操作をするため) */
 const start = <T,>(run: () => Promise<T>) => {
@@ -118,8 +118,8 @@ describe("useBoardTags", () => {
     const home = idOf("家");
     await act(() => hook.register("買い物"));
     expect(names()).toEqual(["家", "買い物"]);
-    await act(() => hook.rename(hook.byId.get(home)!, "住まい"));
-    expect(hook.tags.map((t) => [t.id, t.name])).toEqual([
+    await act(() => hook.rename(hook.byId().get(home)!, "住まい"));
+    expect(hook.tags().map((t) => [t.id, t.name])).toEqual([
       [home, "住まい"],
       [idOf("買い物"), "買い物"],
     ]);
@@ -129,7 +129,7 @@ describe("useBoardTags", () => {
 
   it("名前を変えようとしたタグが別の場所で消されていたら、断られた後に一覧を取り直す", async () => {
     await mount(["家", "仕事"]);
-    const work = hook.byId.get(idOf("仕事"))!;
+    const work = hook.byId().get(idOf("仕事"))!;
     server.tags = server.tags.filter((t) => t.name !== "仕事");
     let error: unknown;
     await act(async () => {
@@ -143,7 +143,7 @@ describe("useBoardTags", () => {
     await mount(["仕事"]);
     const requestedAt = performance.now();
     const stale = [...server.tags];
-    await act(() => hook.rename(hook.tags[0]!, "作業"));
+    await act(() => hook.rename(hook.tags()[0]!, "作業"));
     actSync(() => void hook.setFetched(stale, requestedAt));
     expect(names()).toEqual(["作業"]);
     // 変えた後に取りに行った一覧は使う (別の端末での登録)
@@ -179,33 +179,33 @@ describe("useBoardTags", () => {
   it("名前を変えても、そのタグで絞り込んだまま", async () => {
     await mount(["買い物"]);
     actSync(() => hook.setFilter({ kind: "tag", tagId: idOf("買い物") }));
-    await act(() => hook.rename(hook.tags[0]!, "買うもの"));
-    expect(hook.filter).toEqual({ kind: "tag", tagId: idOf("買うもの") });
+    await act(() => hook.rename(hook.tags()[0]!, "買うもの"));
+    expect(hook.filter()).toEqual({ kind: "tag", tagId: idOf("買うもの") });
   });
 
   it("絞り込んでいるタグの登録が消えたら「すべて」に戻し、同じ名前で作り直しても戻らない", async () => {
     await mount(["買い物", "家"]);
     actSync(() => hook.setFilter({ kind: "tag", tagId: idOf("買い物") }));
     await act(() => hook.unregister(idOf("買い物")));
-    expect(hook.filter).toEqual({ kind: "all" });
+    expect(hook.filter()).toEqual({ kind: "all" });
     await act(() => hook.register("買い物"));
-    expect(hook.filter).toEqual({ kind: "all" });
+    expect(hook.filter()).toEqual({ kind: "all" });
   });
 
   it("タグを全部消したら (絞り込みのバーが消える)、「タグなし」の絞り込みも「すべて」に戻す", async () => {
     await mount(["家"]);
     actSync(() => hook.setFilter({ kind: "untagged" }));
     await act(() => hook.unregister(idOf("家")));
-    expect(hook.filter).toEqual({ kind: "all" });
+    expect(hook.filter()).toEqual({ kind: "all" });
     await act(() => hook.register("買い物"));
-    expect(hook.filter).toEqual({ kind: "all" });
+    expect(hook.filter()).toEqual({ kind: "all" });
   });
 
   it("重なった変更の途中で、絞り込んでいるタグの無い古い一覧が届いても、絞り込みを消さない", async () => {
     await mount(["家"]);
     // 「旅行」の登録の返事が届いてそれで絞り込んだ後に、その登録より前の一覧 (名前の変更の返事) が遅れて届く
     const renameReply = holdNext();
-    const renaming = start(() => hook.rename(hook.tags[0]!, "住まい"));
+    const renaming = start(() => hook.rename(hook.tags()[0]!, "住まい"));
     await act(() => hook.register("旅行"));
     actSync(() => hook.setFilter({ kind: "tag", tagId: idOf("旅行") }));
     // 名前の変更は登録より前に書かれたので、その返事の一覧に「旅行」は無い。それが届いて一覧を取り直している間
@@ -215,7 +215,7 @@ describe("useBoardTags", () => {
     expect(names()).toEqual(["住まい"]);
     await listed();
     expect(names()).toEqual(["住まい", "旅行"]);
-    expect(hook.filter).toEqual({ kind: "tag", tagId: idOf("旅行") });
+    expect(hook.filter()).toEqual({ kind: "tag", tagId: idOf("旅行") });
   });
 
   it("オフラインの閲覧では、キャッシュの一覧に無いタグでの絞り込みも覚えておき、つながったら戻す", async () => {
@@ -230,9 +230,9 @@ describe("useBoardTags", () => {
     actSync(() => hook.setFilter({ kind: "tag", tagId: "t-trip" }));
     // キャッシュの一覧は「旅行」を登録する前のもの
     await open([home], true);
-    expect(hook.filter).toEqual({ kind: "all" });
+    expect(hook.filter()).toEqual({ kind: "all" });
     await open([home, trip], false);
-    expect(hook.filter).toEqual({ kind: "tag", tagId: "t-trip" });
+    expect(hook.filter()).toEqual({ kind: "tag", tagId: "t-trip" });
   });
 
   it("取りに行った板に重ねるときは、その板の一覧に、取りに行った後にこの画面が知ったタグだけを足して登録済みとする", async () => {

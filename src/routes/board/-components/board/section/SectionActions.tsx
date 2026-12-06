@@ -1,5 +1,5 @@
 import type { TagIcon } from "@shared/constants";
-import { type Ref } from "react";
+import { Show } from "solid-js";
 
 import { CloseButton } from "@/components/IconButton";
 import { Svg } from "@/components/TablerIcon";
@@ -14,11 +14,7 @@ import classes from "./SectionActions.module.css";
 /**
  * セクションのカードの上の行に並べる「コピー」「スクショ」ボタン (結果の知らせ方は ActionButton)
  */
-export function SectionActions({
-  subject,
-  onCopy,
-  onScreenshot,
-}: {
+export function SectionActions(props: {
   /** 読み上げ用の対象の名前 (「セクション 3」) */
   subject: string;
   /** テキストをクリップボードへ */
@@ -26,27 +22,29 @@ export function SectionActions({
   /** 画像化して届ける。戻り値は届け先 */
   onScreenshot: () => Promise<"clipboard" | "download">;
 }) {
+  const copy = async () => {
+    await props.onCopy();
+    return "コピーしました";
+  };
+  const screenshot = async () => {
+    const to = await props.onScreenshot();
+    return to === "clipboard" ? "画像をコピーしました" : "画像を保存しました";
+  };
   return (
     <>
       <ActionButton
-        className={classes.touchTarget}
+        class={classes.touchTarget}
         tooltip="コピー"
-        label={`${subject} をコピー`}
-        run={async () => {
-          await onCopy();
-          return "コピーしました";
-        }}
+        label={`${props.subject} をコピー`}
+        run={copy}
       >
         <CopyIcon />
       </ActionButton>
       <ActionButton
-        className={classes.touchTarget}
+        class={classes.touchTarget}
         tooltip="スクショ"
-        label={`${subject} を画像にする`}
-        run={async () => {
-          const to = await onScreenshot();
-          return to === "clipboard" ? "画像をコピーしました" : "画像を保存しました";
-        }}
+        label={`${props.subject} を画像にする`}
+        run={screenshot}
       >
         <CameraIcon />
       </ActionButton>
@@ -58,10 +56,7 @@ export function SectionActions({
  * カードの上の行の右端の削除ボタン (セクション)。押した後の「元に戻す」は Board の通知に任せる。
  * mousedown を止めて、編集中のエディタを blur させない
  */
-export function SectionDeleteButton({
-  subject,
-  onDelete,
-}: {
+export function SectionDeleteButton(props: {
   /** 読み上げ用の対象の名前 (SectionActions と同じ) */
   subject: string;
   /** viaKeyboard はキーボード (や支援技術) で押した (click の detail が 0。マウスやタップなら 1 以上) */
@@ -69,13 +64,16 @@ export function SectionDeleteButton({
 }) {
   return (
     <Tooltip label="削除" withArrow>
-      <CloseButton
-        size="xs"
-        className={`${classes.touchTarget} ${classes.delete}`}
-        aria-label={`${subject} を削除`}
-        onMouseDown={keepEditorFocus}
-        onClick={(e) => onDelete(e.detail === 0)}
-      />
+      {(trigger) => (
+        <CloseButton
+          {...trigger}
+          size="xs"
+          class={[classes.touchTarget, classes.delete]}
+          aria-label={`${props.subject} を削除`}
+          onMouseDown={keepEditorFocus}
+          onClick={(e) => props.onDelete(e.detail === 0)}
+        />
+      )}
     </Tooltip>
   );
 }
@@ -88,14 +86,7 @@ export function SectionDeleteButton({
  * mousedown を止めるのは他のボタンと同じ (先にエディタが blur すると、レイアウトが動いてクリックが外れる)。
  * 欄が開くとフォーカスはそちらへ移る
  */
-export function SectionTagButton({
-  subject,
-  tag,
-  icon,
-  expanded,
-  onClick,
-  ref,
-}: {
+export function SectionTagButton(props: {
   /** 読み上げ用の対象の名前 (SectionActions と同じ) */
   subject: string;
   /** 付いているタグ (無ければ null) */
@@ -105,28 +96,36 @@ export function SectionTagButton({
   /** タグを選ぶ欄が開いているか */
   expanded: boolean;
   onClick: () => void;
-  ref?: Ref<HTMLButtonElement>;
+  ref?: (el: HTMLButtonElement) => void;
 }) {
   // タグの有無で見た目は変えるが、要素は同じ <button> のまま描き変える: 別の要素にすると、タグを付けた /
   // 外した拍子にボタンが作り直され、そこにあったフォーカスが body に落ちる
   return (
     // 付いているタグの名前はアイコンだけでは分からないので、ツールチップで見せる
-    <Tooltip label={tag ?? "タグ"} withArrow>
-      <button
-        type="button"
-        className={`${classes.touchTarget} ${classes.tagIconButton}`}
-        data-tagged={tag === null ? undefined : ""}
-        aria-label={
-          // タグの名前を頭に置く (ツールチップに見えている名前を音声入力で言えば押せるように)
-          tag === null ? `${subject} のタグを選ぶ` : `${tag} (${subject} のタグを選ぶ)`
-        }
-        aria-expanded={expanded}
-        onMouseDown={keepEditorFocus}
-        onClick={onClick}
-        ref={ref}
-      >
-        {tag === null ? <UntaggedIcon /> : <TagIconSvg icon={icon} size={14} />}
-      </button>
+    <Tooltip label={props.tag ?? "タグ"} withArrow>
+      {(trigger) => (
+        <button
+          {...trigger}
+          type="button"
+          class={[classes.touchTarget, classes.tagIconButton]}
+          data-tagged={props.tag === null ? undefined : ""}
+          aria-label={
+            // タグの名前を頭に置く (ツールチップに見えている名前を音声入力で言えば押せるように)
+            props.tag === null
+              ? `${props.subject} のタグを選ぶ`
+              : `${props.tag} (${props.subject} のタグを選ぶ)`
+          }
+          // 真偽値で渡すと false で属性ごと消え、閉じていることが伝わらない
+          aria-expanded={props.expanded ? "true" : "false"}
+          onMouseDown={keepEditorFocus}
+          onClick={() => props.onClick()}
+          ref={[trigger.ref, (el: HTMLButtonElement) => props.ref?.(el)]}
+        >
+          <Show when={props.tag !== null} fallback={<UntaggedIcon />}>
+            <TagIconSvg icon={props.icon} size={14} />
+          </Show>
+        </button>
+      )}
     </Tooltip>
   );
 }
@@ -135,11 +134,11 @@ export function SectionTagButton({
  * 付いているタグの、押せない版 (オフラインの閲覧のみのとき)。アイコンに名前を添える
  * (ツールチップが無く、オフラインではアイコンが分からないこともあるため)
  */
-export function SectionTagLabel({ tag, icon }: { tag: string; icon: TagIcon | undefined }) {
+export function SectionTagLabel(props: { tag: string; icon: TagIcon | undefined }) {
   return (
-    <span className={classes.tagLabel}>
-      <TagIconSvg icon={icon} size={14} />
-      <span className={classes.tagName}>{tag}</span>
+    <span class={classes.tagLabel}>
+      <TagIconSvg icon={props.icon} size={14} />
+      <span class={classes.tagName}>{props.tag}</span>
     </span>
   );
 }

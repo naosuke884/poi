@@ -1,4 +1,5 @@
-import { type HTMLAttributes, type ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
+import { children, omit, Show } from "solid-js";
 
 import { affixInset } from "@/lib/affix";
 
@@ -11,7 +12,7 @@ import classes from "./BottomLeftNotice.module.css";
  * 閉じるボタンの読み上げ名。複数の通知が出ていても区別できるよう、タイトルが文字列ならそれを含める
  * (「「更新があります」を閉じる」)。タイトルが無い / 文字列でないときは closeLabel か「通知を閉じる」
  */
-function noticeCloseLabel(title: ReactNode, closeLabel?: string) {
+function noticeCloseLabel(title: unknown, closeLabel?: string) {
   if (closeLabel) return closeLabel;
   return typeof title === "string" && title ? `「${title}」を閉じる` : "通知を閉じる";
 }
@@ -24,49 +25,54 @@ function noticeCloseLabel(title: ReactNode, closeLabel?: string) {
  *
  * 読み上げは既定で role="status" (読み上げ中の内容に割り込まない)。エラーは呼び出し側で role="alert" を明示する。
  * closeLabel はタイトルの無い通知 (エラーなど) の閉じるボタンの読み上げ名。
- * 本文 (children) に置くボタンの上の余白は呼び出し側で付ける (本文が文だけのときは要らないので)
+ * 本文 (children) に置くボタンの上の余白は呼び出し側で付ける (本文が文だけのときは要らないので)。
+ * 通知の中へのフォーカスの出入りは onFocusIn / onFocusOut で受ける (onFocus / onBlur は中のボタンからは届かない)
  */
-export function BottomLeftNotice({
-  raised = false,
-  onClose,
-  closeLabel,
-  role = "status",
-  title,
-  color,
-  children,
-  className,
-  ...props
-}: Omit<HTMLAttributes<HTMLDivElement>, "title" | "color"> & {
-  title?: ReactNode;
-  color?: "red";
-  raised?: boolean;
-  onClose: () => void;
-  closeLabel?: string;
-}) {
+export function BottomLeftNotice(
+  props: Omit<JSX.HTMLAttributes<HTMLDivElement>, "title" | "color"> & {
+    title?: JSX.Element;
+    color?: "red";
+    raised?: boolean;
+    onClose: () => void;
+    closeLabel?: string;
+  },
+) {
+  const rest = omit(
+    props,
+    "raised",
+    "onClose",
+    "closeLabel",
+    "role",
+    "title",
+    "color",
+    "children",
+    "class",
+  );
+  const title = children(() => props.title);
   return (
     <Affix
       style={{
-        bottom: `calc(${raised ? 72 : 16}px + env(safe-area-inset-bottom))`,
-        insetInlineStart: affixInset("left"),
+        bottom: `calc(${props.raised ? 72 : 16}px + env(safe-area-inset-bottom))`,
+        "inset-inline-start": affixInset("left"),
       }}
     >
       <div
-        role={role}
-        className={[classes.notice, color === "red" && classes.red, className]
-          .filter(Boolean)
-          .join(" ")}
-        {...props}
+        role={props.role ?? "status"}
+        class={[classes.notice, props.color === "red" && classes.red, props.class]}
+        {...rest}
       >
-        <div className={classes.body}>
-          {title && <div className={classes.title}>{title}</div>}
-          <div className={classes.description} data-with-title={title ? true : undefined}>
-            {children}
+        <div class={classes.body}>
+          <Show when={title()}>
+            <div class={classes.title}>{title()}</div>
+          </Show>
+          <div class={classes.description} data-with-title={title() ? "" : undefined}>
+            {props.children}
           </div>
         </div>
         <CloseButton
-          className={classes.close}
-          aria-label={noticeCloseLabel(title, closeLabel)}
-          onClick={onClose}
+          class={classes.close}
+          aria-label={noticeCloseLabel(title(), props.closeLabel)}
+          onClick={() => props.onClose()}
         />
       </div>
     </Affix>

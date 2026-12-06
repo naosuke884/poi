@@ -1,4 +1,5 @@
 import type { TagIcon } from "@shared/constants";
+import { For } from "solid-js";
 
 import { Svg } from "./TablerIcon";
 
@@ -1196,13 +1197,11 @@ const PATHS: Record<TagIcon, string[]> = {
 };
 
 /** タグのアイコン。知らない値 (古い画面に新しいアイコンが届いたときなど) は other の形にする */
-export function TagIconSvg({ icon, size }: { icon: TagIcon | undefined; size: number }) {
-  const paths = (icon && PATHS[icon]) ?? PATHS.other;
+export function TagIconSvg(props: { icon: TagIcon | undefined; size: number }) {
+  const paths = () => (props.icon && PATHS[props.icon]) ?? PATHS.other;
   return (
-    <Svg size={size}>
-      {paths.map((d) => (
-        <path key={d} d={d} />
-      ))}
+    <Svg size={props.size}>
+      <For each={paths()}>{(d) => <path d={d} />}</For>
     </Svg>
   );
 }

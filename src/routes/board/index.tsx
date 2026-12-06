@@ -1,28 +1,27 @@
 import { BOARD_TITLE } from "@shared/site";
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useNavigate } from "@solidjs/router";
+import { createEffect, createMemo, onSettled, Show } from "solid-js";
 
 import { useTitle } from "@/lib/use-document-title";
 
 import { BoardView } from "./-components/BoardView";
-import { loadBoardPage } from "./-lib/data/board-loader";
+import { boardQuery, forgetBoard } from "./-lib/data/board-query";
 
-// 板: ログイン済みの人のメモ。未ログインなら loader がランディング (/) へ転送する (issue #156)
-export const Route = createFileRoute("/board/")({
-  // Board は loader の結果を初期値にして以後は自身の state で管理するため、
-  // 戻ってきたときに古いキャッシュを一瞬でも表示しないよう、離れたら即キャッシュを捨てる
-  gcTime: 0,
-  // セッション確認も loader で行う (beforeLoad だと、それが済むまでこのルートのチャンクの取得が始まらない。issue #110)
-  loader: async () => {
-    const board = await loadBoardPage();
-    if (!board) throw redirect({ to: "/", replace: true });
-    return board;
-  },
-  component: BoardPage,
-});
-
-function BoardPage() {
-  const data = Route.useLoaderData();
+// 板: ログイン済みの人のメモ。未ログインならランディング (/) へ移す (issue #156)。
+// データはルートの preload がページのチャンクと並行して取り始めたもの (boardQuery) を読む (issue #110)
+export default function BoardPage() {
+  const board = createMemo(() => boardQuery());
+  const navigate = useNavigate();
+  createEffect(
+    () => board(),
+    (data) => {
+      if (data === null) navigate("/", { replace: true });
+    },
+  );
+  // Board は開いたときのデータを初期値にして以後は自身の状態で持つので、戻ってきたときに古いデータを
+  // 一瞬でも見せないよう、離れたらキャッシュを捨てる
+  onSettled(() => forgetBoard);
   // 他のページから戻ってきたときにも板のタイトルに戻す
   useTitle(BOARD_TITLE);
-  return <BoardView data={data} />;
+  return <Show when={board()}>{(data) => <BoardView data={data()} />}</Show>;
 }

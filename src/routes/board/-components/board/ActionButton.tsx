@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { JSX } from "@solidjs/web";
+import { createSignal, onCleanup, Show } from "solid-js";
 
 import { IconButton, type IconButtonSize } from "@/components/IconButton";
 import { CheckIcon, Svg, XIcon } from "@/components/TablerIcon";
@@ -20,15 +21,7 @@ type Feedback = { ok: boolean; message: string };
  * 読み上げ用には同じ文言を隠しテキストのライブリージョンに出す。
  * mousedown を止めて、編集中のエディタを blur させない
  */
-export function ActionButton({
-  tooltip,
-  label,
-  run,
-  size = "xs",
-  className,
-  disabled,
-  children,
-}: {
+export function ActionButton(props: {
   /** ホバーで出す短い名前 */
   tooltip: string;
   /** 読み上げ用 (何が対象かを含む) */
@@ -37,65 +30,81 @@ export function ActionButton({
   run: () => Promise<string>;
   size?: IconButtonSize;
   /** 置き場所ごとの追加のクラス (カードの上の行のタッチ用の当たり判定など) */
-  className?: string;
+  class?: string;
   disabled?: boolean;
-  children: ReactNode;
+  children: JSX.Element;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => clearTimeout(timerRef.current ?? undefined), []);
+  const [busy, setBusy] = createSignal(false);
+  const [feedback, setFeedback] = createSignal<Feedback | null>(null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // 走っている間の二度押しは busy() では止めない: 書いた値は反映 (flush) されるまで読めないので、
+  // 続けて届いたクリックが走り出す前の値を読むことがある
+  let running = false;
+  onCleanup(() => clearTimeout(timer));
 
   const show = (f: Feedback) => {
     setFeedback(f);
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
       setFeedback(null);
     }, FEEDBACK_MS);
   };
 
   const onClick = async () => {
-    if (busy) return;
+    if (running) return;
+    running = true;
     setBusy(true);
     try {
-      show({ ok: true, message: await run() });
+      show({ ok: true, message: await props.run() });
     } catch {
       // ブラウザのエラー文言 (英語) はそのまま出さない
       show({ ok: false, message: "失敗しました" });
     } finally {
+      running = false;
       setBusy(false);
     }
   };
 
   return (
     <>
-      <Tooltip label={feedback?.message ?? tooltip} opened={feedback ? true : undefined} withArrow>
-        <IconButton
-          variant="subtle"
-          color="gray"
-          size={size}
-          // 普段はカードの上の行のラベル (dimmed) と同じ色に揃える。
-          // 結果表示中はチェック / × を teal / red で見せる。
-          // color は gray のまま、アイコンの色だけ変える (色付きにするとクリック直後のホバー背景が緑/赤に光る)
-          className={[
-            feedback ? (feedback.ok ? classes.succeeded : classes.failed) : classes.muted,
-            className,
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          aria-label={label}
-          loading={busy}
-          disabled={disabled}
-          onMouseDown={keepEditorFocus}
-          onClick={() => void onClick()}
-        >
-          {feedback ? feedback.ok ? <CheckIcon size={14} /> : <XIcon size={14} /> : children}
-        </IconButton>
+      <Tooltip
+        label={feedback()?.message ?? props.tooltip}
+        opened={feedback() ? true : undefined}
+        withArrow
+      >
+        {(trigger) => (
+          <IconButton
+            {...trigger}
+            variant="subtle"
+            color="gray"
+            size={props.size ?? "xs"}
+            // 普段はカードの上の行のラベル (dimmed) と同じ色に揃える。
+            // 結果表示中はチェック / × を teal / red で見せる。
+            // color は gray のまま、アイコンの色だけ変える (色付きにするとクリック直後のホバー背景が緑/赤に光る)
+            class={[
+              feedback() ? (feedback()?.ok ? classes.succeeded : classes.failed) : classes.muted,
+              props.class,
+            ]}
+            aria-label={props.label}
+            loading={busy()}
+            disabled={props.disabled}
+            onMouseDown={keepEditorFocus}
+            onClick={() => void onClick()}
+          >
+            <Show when={feedback()} fallback={props.children}>
+              {(f) => (
+                <Show when={f().ok} fallback={<XIcon size={14} />}>
+                  <CheckIcon size={14} />
+                </Show>
+              )}
+            </Show>
+          </IconButton>
+        )}
       </Tooltip>
       {/* Tooltip (role="tooltip") は読み上げられないので、結果はここで通知する */}
       <VisuallyHidden role="status" aria-live="polite">
-        {feedback?.message}
+        {feedback()?.message}
       </VisuallyHidden>
     </>
   );

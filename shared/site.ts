@@ -67,6 +67,6 @@ export const PRERENDERED_PAGES = {
 
 /**
  * ページのパス (src/routes のルートと同じ)。Worker はこれ以外のパスを 404 で返す
- * (ルートを足したらここにも足す。worker/site/pages.test.ts が routeTree.gen.ts と突き合わせる)
+ * (ルートを足したらここにも足す。worker/site/pages.test.ts が src/router.tsx と突き合わせる)
  */
 export const PAGE_PATHS = [...INDEXED_PAGE_PATHS, ...APP_PATHS];

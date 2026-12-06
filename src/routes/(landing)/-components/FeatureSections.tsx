@@ -1,3 +1,6 @@
+import { Dynamic } from "@solidjs/web";
+import { For } from "solid-js";
+
 import { useFigureSequence } from "../-lib/use-figure-sequence";
 import { DeleteFigure, DevicesFigure, ExpiryFigure, TagFilterFigure } from "./FeatureFigures";
 
@@ -18,12 +21,16 @@ const FEATURES = [
 /** 特徴を一つずつ節にする。見出しの下に、それが起きるところを見せる図を置く (図は上から順に動く) */
 export function FeatureSections() {
   const turns = useFigureSequence(FEATURES.length);
-  return FEATURES.map(({ id, title, Figure }, index) => (
-    <section key={id} aria-labelledby={id} className={classes.feature}>
-      <h2 id={id} className={classes.sectionTitle}>
-        {title}
-      </h2>
-      <Figure turn={turns[index]} />
-    </section>
-  ));
+  return (
+    <For each={FEATURES}>
+      {(feature, index) => (
+        <section aria-labelledby={feature.id} class={classes.feature}>
+          <h2 id={feature.id} class={classes.sectionTitle}>
+            {feature.title}
+          </h2>
+          <Dynamic component={feature.Figure} turn={turns[index()]} />
+        </section>
+      )}
+    </For>
+  );
 }

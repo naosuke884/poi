@@ -1,27 +1,33 @@
 // @vitest-environment jsdom
-import { createRoot, type Root } from "react-dom/client";
+import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { act, actSync } from "@/lib/render-test";
+import { act, actSync, mount } from "@/lib/render-test";
 
 import type { SaveState, SaveStatus } from "../../../-lib/sections/save-status";
 import { SaveStatusIcon } from "./SaveStatusIcon";
 
-let root: Root;
-let container: HTMLDivElement;
+// 描いたままの SaveStatusIcon に渡す state (書き換えると、同じ部品が新しい state で描き直される)
+const [state, setState] = createSignal<SaveState | null>(null);
+let container: HTMLElement;
+let unmount: (() => void) | null;
 
 beforeEach(() => {
-  container = document.createElement("div");
-  root = createRoot(container);
+  actSync(() => setState(null));
+  unmount = null;
 });
 
 afterEach(() => {
-  actSync(() => root.unmount());
+  unmount?.();
 });
 
 const show = (status: SaveStatus | null, errorMessage: string | null = null) => {
-  const state: SaveState | null = status && { status, errorMessage, retry: () => {} };
-  return act(async () => root.render(<SaveStatusIcon state={state} />));
+  const next: SaveState | null = status && { status, errorMessage, retry: () => {} };
+  return act(() => {
+    setState(next);
+    // 初めの 1 回だけ描く (React の root.render と同じく、2 回目からは同じ部品に新しい state を渡す)
+    if (!unmount) ({ container, unmount } = mount(() => <SaveStatusIcon state={state()} />));
+  });
 };
 
 const region = (role: "alert" | "status") => container.querySelector(`[role="${role}"]`);

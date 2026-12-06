@@ -1,5 +1,6 @@
 import type { TagIcon } from "@shared/constants";
-import { type ReactNode, useEffect } from "react";
+import type { JSX } from "@solidjs/web";
+import { createEffect, onSettled, Repeat, Show } from "solid-js";
 
 import { Svg } from "@/components/TablerIcon";
 import { TagIconSvg } from "@/components/TagIcon";
@@ -19,33 +20,35 @@ import classes from "./FeatureFigures.module.css";
  * 図の入れ物 (机の色の台は節が敷く)。順番が来て見えている間だけアニメーションを進め (data-playing。
  * それまでは最初の絵で止めておく)、見え方と動き終わったことを順番の係 (useFigureSequence) に知らせる
  */
-function FigureFrame({
-  turn,
-  className,
-  children,
-}: {
-  turn: FigureTurn;
-  className: string;
-  children: ReactNode;
-}) {
-  const { ref, inView } = useInView<HTMLDivElement>();
-  const { mayPlay, onInViewChange, onDone } = turn;
-  useEffect(() => onInViewChange(inView), [inView, onInViewChange]);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof element.getAnimations !== "function") return;
+function FigureFrame(props: { turn: FigureTurn; class: JSX.ClassValue; children: JSX.Element }) {
+  let element!: HTMLDivElement;
+  const view = useInView();
+  createEffect(
+    () => view.inView(),
+    (inView) => props.turn.onInViewChange(inView),
+  );
+  onSettled(() => {
+    if (typeof element.getAnimations !== "function") return;
     const finishIfAllDone = () => {
       if (element.getAnimations({ subtree: true }).every((a) => a.playState === "finished"))
-        onDone();
+        props.turn.onDone();
     };
     // 動きを減らす設定ではアニメーションが無いので、最初から動き終わっている
     finishIfAllDone();
     element.addEventListener("animationend", finishIfAllDone);
     return () => element.removeEventListener("animationend", finishIfAllDone);
-  }, [ref, onDone]);
+  });
   return (
-    <div ref={ref} aria-hidden="true" className={classes.frame} data-playing={mayPlay || undefined}>
-      <div className={className}>{children}</div>
+    <div
+      ref={(el) => {
+        element = el;
+        view.ref(el);
+      }}
+      aria-hidden="true"
+      class={classes.frame}
+      data-playing={props.turn.mayPlay() || undefined}
+    >
+      <div class={props.class}>{props.children}</div>
     </div>
   );
 }
@@ -54,27 +57,29 @@ type MiniCardProps = {
   /** 残り 1 日 (日数の線を橙にする) */
   soon?: boolean;
   tag?: TagIcon;
-  actions?: ReactNode;
-  className?: string;
+  actions?: JSX.Element;
+  class?: string;
   /** 本文 (Line などの線) */
-  children: ReactNode;
+  children: JSX.Element;
 };
 
 /** 板のセクションのカードを縮めたもの。上の行に残り日数とタグ / 操作、下に本文 (どれも線で描く) */
-function MiniCard({ soon = false, tag, actions, className = "", children }: MiniCardProps) {
+function MiniCard(props: MiniCardProps) {
   return (
-    <div className={`${classes.card} ${className}`}>
-      <div className={classes.topRow}>
-        <span className={soon ? classes.lifeSoon : classes.life} />
-        <span className={classes.spacer} />
-        {tag && (
-          <span className={classes.tagIcon}>
-            <TagIconSvg icon={tag} size={14} />
-          </span>
-        )}
-        {actions}
+    <div class={[classes.card, props.class]}>
+      <div class={classes.topRow}>
+        <span class={props.soon ? classes.lifeSoon : classes.life} />
+        <span class={classes.spacer} />
+        <Show when={props.tag}>
+          {(tag) => (
+            <span class={classes.tagIcon}>
+              <TagIconSvg icon={tag()} size={14} />
+            </span>
+          )}
+        </Show>
+        {props.actions}
       </div>
-      <div className={classes.body}>{children}</div>
+      <div class={classes.body}>{props.children}</div>
     </div>
   );
 }
@@ -82,14 +87,14 @@ function MiniCard({ soon = false, tag, actions, className = "", children }: Mini
 type Width = "w70" | "w55" | "w40";
 
 /** 本文の 1 行の線 */
-function Line({ width }: { width: Width }) {
-  return <span className={`${classes.line} ${classes[width]}`} />;
+function Line(props: { width: Width }) {
+  return <span class={[classes.line, classes[props.width]]} />;
 }
 
 /** 板のカードの右上の × (削除ボタン)。押されるのは pressed のときだけ */
-function DeleteMark({ pressed = false }: { pressed?: boolean }) {
+function DeleteMark(props: { pressed?: boolean }) {
   return (
-    <span className={`${classes.deleteButton} ${pressed ? classes.pressed : ""}`}>
+    <span class={[classes.deleteButton, { [classes.pressed]: props.pressed }]}>
       <Svg size={14}>
         <path d="M18 6l-12 12" />
         <path d="M6 6l12 12" />
@@ -99,16 +104,16 @@ function DeleteMark({ pressed = false }: { pressed?: boolean }) {
 }
 
 /** 削除: 上のセクションの × を押すと、そのセクションがすぐ消えて、下のセクションが詰まる */
-export function DeleteFigure({ turn }: { turn: FigureTurn }) {
+export function DeleteFigure(props: { turn: FigureTurn }) {
   return (
-    <FigureFrame turn={turn} className={`${classes.stack} ${classes.deleteScene}`}>
-      <MiniCard className={classes.deleted} actions={<DeleteMark pressed />}>
+    <FigureFrame turn={props.turn} class={[classes.stack, classes.deleteScene]}>
+      <MiniCard class={classes.deleted} actions={<DeleteMark pressed />}>
         <Line width="w55" />
       </MiniCard>
-      <MiniCard className={classes.moveUpAfterDelete} actions={<DeleteMark />}>
+      <MiniCard class={classes.moveUpAfterDelete} actions={<DeleteMark />}>
         <Line width="w70" />
       </MiniCard>
-      <MiniCard className={classes.moveUpAfterDelete} actions={<DeleteMark />}>
+      <MiniCard class={classes.moveUpAfterDelete} actions={<DeleteMark />}>
         <Line width="w40" />
       </MiniCard>
     </FigureFrame>
@@ -116,16 +121,16 @@ export function DeleteFigure({ turn }: { turn: FigureTurn }) {
 }
 
 /** 消える: いちばん古いセクションだけが溶けるように消える */
-export function ExpiryFigure({ turn }: { turn: FigureTurn }) {
+export function ExpiryFigure(props: { turn: FigureTurn }) {
   return (
-    <FigureFrame turn={turn} className={`${classes.stack} ${classes.expiryScene}`}>
+    <FigureFrame turn={props.turn} class={[classes.stack, classes.expiryScene]}>
       <MiniCard>
         <Line width="w55" />
       </MiniCard>
       <MiniCard>
         <Line width="w70" />
       </MiniCard>
-      <MiniCard soon className={classes.expiring}>
+      <MiniCard soon class={classes.expiring}>
         <Line width="w40" />
       </MiniCard>
     </FigureFrame>
@@ -133,29 +138,29 @@ export function ExpiryFigure({ turn }: { turn: FigureTurn }) {
 }
 
 /** 絞り込み: 仕事のタグの札を選ぶと、仕事のタグのセクションだけが残って詰まる */
-export function TagFilterFigure({ turn }: { turn: FigureTurn }) {
+export function TagFilterFigure(props: { turn: FigureTurn }) {
   return (
-    <FigureFrame turn={turn} className={`${classes.stack} ${classes.tagsScene}`}>
-      <div className={classes.filterBar}>
-        <span className={`${classes.pill} ${classes.pillAll}`}>
-          <span className={classes.pillLine} />
+    <FigureFrame turn={props.turn} class={[classes.stack, classes.tagsScene]}>
+      <div class={classes.filterBar}>
+        <span class={[classes.pill, classes.pillAll]}>
+          <span class={classes.pillLine} />
         </span>
-        <span className={`${classes.pill} ${classes.pillWork}`}>
+        <span class={[classes.pill, classes.pillWork]}>
           <TagIconSvg icon="work" size={14} />
-          <span className={classes.pillLine} />
+          <span class={classes.pillLine} />
         </span>
-        <span className={classes.pill}>
+        <span class={classes.pill}>
           <TagIconSvg icon="shopping" size={14} />
-          <span className={classes.pillLine} />
+          <span class={classes.pillLine} />
         </span>
       </div>
       <MiniCard tag="work">
         <Line width="w55" />
       </MiniCard>
-      <MiniCard tag="shopping" className={classes.filteredOut}>
+      <MiniCard tag="shopping" class={classes.filteredOut}>
         <Line width="w40" />
       </MiniCard>
-      <MiniCard tag="work" className={classes.moveUp}>
+      <MiniCard tag="work" class={classes.moveUp}>
         <Line width="w70" />
       </MiniCard>
     </FigureFrame>
@@ -167,27 +172,25 @@ export function TagFilterFigure({ turn }: { turn: FigureTurn }) {
 const WORDS = 4;
 
 /** 文を語ごとの線で描く */
-function Words({ className }: { className: string }) {
+function Words(props: { class: string }) {
   return (
-    <span className={className}>
-      {Array.from({ length: WORDS }, (_, i) => (
-        <span key={i} className={classes.word} />
-      ))}
+    <span class={props.class}>
+      <Repeat count={WORDS}>{() => <span class={classes.word} />}</Repeat>
     </span>
   );
 }
 
 /** 端末の画面の中の板: ヘッダーと、机に並んだカード。1 枚目に children (打つ / 届く文) */
-function MiniApp({ cardClassName, children }: { cardClassName: string; children: ReactNode }) {
+function MiniApp(props: { cardClass: string; children: JSX.Element }) {
   return (
-    <div className={classes.app}>
-      <div className={classes.appHeader}>
-        <span className={classes.appLogo} />
-        <span className={classes.spacer} />
-        <span className={classes.appAvatar} />
+    <div class={classes.app}>
+      <div class={classes.appHeader}>
+        <span class={classes.appLogo} />
+        <span class={classes.spacer} />
+        <span class={classes.appAvatar} />
       </div>
-      <div className={classes.appDesk}>
-        <MiniCard className={cardClassName}>{children}</MiniCard>
+      <div class={classes.appDesk}>
+        <MiniCard class={props.cardClass}>{props.children}</MiniCard>
         <MiniCard>
           <Line width="w55" />
         </MiniCard>
@@ -204,41 +207,41 @@ function SyncArrow() {
   const route = "M4 18 C14 4 34 4 44 16";
   return (
     <svg
-      className={classes.syncArrow}
+      class={classes.syncArrow}
       viewBox="0 0 48 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      stroke-width={2}
+      stroke-linecap="round"
+      stroke-linejoin="round"
       aria-hidden="true"
     >
-      <path d={route} strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
-      <path d="M43.5 10L44 16L38.2 14.4" vectorEffect="non-scaling-stroke" />
-      <path className={classes.sync} d={route} pathLength={1} vectorEffect="non-scaling-stroke" />
+      <path d={route} stroke-dasharray="3 4" vector-effect="non-scaling-stroke" />
+      <path d="M43.5 10L44 16L38.2 14.4" vector-effect="non-scaling-stroke" />
+      <path class={classes.sync} d={route} pathLength={1} vector-effect="non-scaling-stroke" />
     </svg>
   );
 }
 
 /** どこでも: パソコンで書いたメモが、スマホにも同じように出る */
-export function DevicesFigure({ turn }: { turn: FigureTurn }) {
+export function DevicesFigure(props: { turn: FigureTurn }) {
   return (
-    <FigureFrame turn={turn} className={classes.devices}>
-      <div className={classes.laptop}>
-        <div className={classes.laptopLid}>
-          <div className={classes.laptopScreen}>
-            <MiniApp cardClassName={classes.writingCard}>
-              <Words className={classes.typed} />
+    <FigureFrame turn={props.turn} class={classes.devices}>
+      <div class={classes.laptop}>
+        <div class={classes.laptopLid}>
+          <div class={classes.laptopScreen}>
+            <MiniApp cardClass={classes.writingCard}>
+              <Words class={classes.typed} />
             </MiniApp>
           </div>
         </div>
-        <div className={classes.laptopBase} />
+        <div class={classes.laptopBase} />
       </div>
       <SyncArrow />
-      <div className={classes.phone}>
-        <div className={classes.phoneScreen}>
-          <MiniApp cardClassName={classes.receivingCard}>
-            <Words className={classes.received} />
+      <div class={classes.phone}>
+        <div class={classes.phoneScreen}>
+          <MiniApp cardClass={classes.receivingCard}>
+            <Words class={classes.received} />
           </MiniApp>
         </div>
       </div>

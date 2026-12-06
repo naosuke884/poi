@@ -11,15 +11,21 @@ afterEach(() => {
   window.matchMedia = original;
 });
 
-/** フックの今の値を返す。描画し直すたびに更新される */
+/** フックの今の値を返す。値が変わるたびに更新される */
 function renderQuery(query: string, serverValue?: boolean) {
-  const result = { current: undefined as boolean | undefined };
+  let matches: () => boolean = () => {
+    throw new Error("まだ描いていない");
+  };
   function Probe() {
-    result.current = useMediaQuery(query, serverValue);
+    matches = useMediaQuery(query, serverValue);
     return null;
   }
   ({ unmount } = mount(() => <Probe />));
-  return result;
+  return {
+    get current() {
+      return matches();
+    },
+  };
 }
 
 /** matches を外から切り替えられる matchMedia */

@@ -1,6 +1,5 @@
 import { MEMO_TTL_DAYS } from "@shared/constants";
-import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { createMemo, createSignal, flush, For, Show, untrack } from "solid-js";
 
 import { Affix } from "@/components/Affix";
 import { BottomLeftNotice } from "@/components/BottomLeftNotice";
@@ -33,8 +32,10 @@ import { useSectionFocus } from "../../-lib/sections/use-section-focus";
 import { useUndoableDelete } from "../../-lib/sections/use-undoable-delete";
 import {
   ALL_SECTIONS,
+  effectiveTagId,
   filterTabs,
   fitToFilter,
+  matchesFilter,
   nearestInFilter,
   neighborInFilter,
   sameTabs,
@@ -44,7 +45,6 @@ import {
 } from "../../-lib/tag-filter";
 import { BoardTagsContext, useBoardTags } from "../../-lib/use-board-tags";
 import { useKeyboardInset } from "../../-lib/use-keyboard-inset";
-import { useStableHandlers } from "../../-lib/use-stable-handlers";
 import { AddSectionButton } from "./header/AddSectionButton";
 import { SaveStatusIcon } from "./header/SaveStatusIcon";
 import { type SectionHandlers, type SectionRefs, SectionRow } from "./section/SectionRow";
@@ -83,27 +83,33 @@ const PLACEHOLDER = [
  * revision は sections の時点の板の版 (保存時に送る。別の場所で保存されていたら取り込んでから保存し直す)。
  * userId は保存成功時にオフライン閲覧用キャッシュを更新するためのキー。
  * tags は登録済みのタグ (開いた時点のもの。その後の登録・名前の変更・削除は useBoardTags が持ち、板を取り直したときにも更新する)。
- * readOnly はオフラインでキャッシュから表示しているとき (入力不可・保存しない)
+ * readOnly はオフラインでキャッシュから表示しているとき (入力不可・保存しない)。
+ * どの props も開いたときに一度だけ読む (板を取り直しても、ここでの編集を上書きしない。
+ * userId / readOnly が変わるときは BoardView が作り直す)
  */
-export function Board({
-  sections: initial,
-  revision = null,
-  tags: initialTags = [],
-  userId,
-  readOnly = false,
-}: {
+export function Board(props: {
   sections: BoardSection[];
   revision?: string | null;
   tags?: Tag[];
   userId: string;
   readOnly?: boolean;
 }) {
-  // 画面上のセクションと編集の入口 (update = 状態の更新 + 自動保存の予約)。
-  // state (sections) は描画用で、ハンドラは常に latestRef (同じ内容) を読む
+  // 開いたときの値。後から props が変わっても読み直さない: 保存や片付けの途中の処理が、作り直した後の
+  // 別のアカウントの userId を読まないように
+  const { initial, revision, initialTags, userId, readOnly } = untrack(() => ({
+    initial: props.sections,
+    revision: props.revision ?? null,
+    initialTags: props.tags ?? [],
+    userId: props.userId,
+    readOnly: props.readOnly ?? false,
+  }));
+
   // 登録済みのタグと、タグでの絞り込み
   const tags = useBoardTags({ initial: initialTags, userId, readOnly });
-  const { filter, isShown: isVisible } = tags;
+  const isVisible = tags.isShown;
 
+  // 画面上のセクションと編集の入口 (update = 状態の更新 + 自動保存の予約)。
+  // sections は描画用で、ハンドラは常に latestRef (同じ内容で、反映を待たずに最新) を読む
   const { sections, latestRef, update, saveState } = useBoardSections({
     initial,
     initialRevision: revision,
@@ -116,30 +122,32 @@ export function Board({
 
   // 絞り込みのバーに出すタブとその並び。開いたときとタブを押したときにだけ決め直す。
   // 描くたびに決めないのは、書いている最中やタグを付け替えたときにタブが動いたり消えたりするため
-  const [tabs, setTabs] = useState(() => filterTabs(tags.tags, sections, filter));
+  const [tabs, setTabs] = createSignal(
+    untrack(() => filterTabs(tags.tags(), latestRef.current, tags.filter())),
+  );
   const retab = (next: TagFilter) => {
-    const nextTabs = filterTabs(tags.tags, latestRef.current, next);
+    const nextTabs = filterTabs(tags.tags(), latestRef.current, next);
     setTabs((prev) => (sameTabs(prev, nextTabs) ? prev : nextTabs));
   };
 
   // 編集中 (エディタで表示する) セクション。それ以外は Markdown 表示。null はどれも編集していない。
-  // 開いた直後はどれも編集していない (全部 Markdown 表示。タップ / クリックでエディタに切り替わる)
-  const [editingKey, setEditingKey] = useState<string | null>(null);
-  const editingKeyRef = useRef(editingKey);
-  editingKeyRef.current = editingKey;
+  // 開いた直後はどれも編集していない (全部 Markdown 表示。タップ / クリックでエディタに切り替わる)。
+  // ハンドラは書いたそばから読める控え (editingNow) を読む
+  const [editingKey, setEditingKeySignal] = createSignal<string | null>(null);
+  let editingNow: string | null = null;
+  const setEditingKey = (key: string | null) => {
+    editingNow = key;
+    setEditingKeySignal(key);
+  };
+  /** key を編集しているときだけ、編集をやめる (別のセクションへ移った後なら何もしない) */
+  const stopEditing = (key: string) => {
+    if (editingNow === key) setEditingKey(null);
+  };
 
-  const {
-    elementsRef,
-    viewsRef,
-    boxesRef,
-    focus,
-    focusLater,
-    focusView,
-    focusViewLater,
-    keepAnchorLater,
-    revealLater,
-    cancelPending,
-  } = useSectionFocus({ latestRef, sections, setEditingKey });
+  const { editors, views, boxes, focus, focusView, keepAnchor, reveal } = useSectionFocus({
+    latestRef,
+    setEditingKey,
+  });
 
   // 右下固定の追加ボタンがソフトキーボードの裏に隠れないよう、キーボード分だけ持ち上げる
   const keyboardInset = useKeyboardInset();
@@ -148,68 +156,48 @@ export function Board({
 
   const { deleted, closeUndo, holdUndo, removeSection, undoDelete } = useUndoableDelete({
     latestRef,
-    focusLater,
+    focus,
     update,
   });
 
   // キーボードで削除したら「元に戻す」へフォーカスを移す (DOM の末尾の通知には Tab で届かないので。#112)。
-  // 通知 (Affix) は body へのポータルで、ボタンが現れる (ref が付く) のと deleted が変わる effect の
-  // どちらが先かは描画の仕方で変わるので、予約しておいてボタンが現れた時点でも移す
-  const undoButtonRef = useRef<HTMLButtonElement | null>(null);
-  const focusUndoRef = useRef(false);
-  const focusUndoButton = () => {
-    const el = undoButtonRef.current;
-    if (!el || !focusUndoRef.current) return;
-    focusUndoRef.current = false;
-    el.focus();
-  };
-  const setUndoButton = useCallback((el: HTMLButtonElement | null) => {
-    undoButtonRef.current = el;
-    focusUndoButton();
-    // ref だけを読むので作り直さない
-  }, []);
-  useEffect(() => {
-    if (!deleted?.focusUndo) return;
-    focusUndoRef.current = true;
-    focusUndoButton();
-  }, [deleted]);
+  // 通知 (Affix) は body へのポータルで、削除を反映すればボタンが現れている
+  let undoButton: HTMLButtonElement | undefined;
 
-  // 絞り込みのバー。フォーカスの行き先のセクションが無くなったときは、選んでいる絞り込みのボタンへ移す。
-  // 描画の後に移す: 隠れるセクションの中の操作 (タグを選ぶ欄を閉じてタグのボタンへ戻すなど) が、その前にフォーカスを動かすことがある
-  const filterBarRef = useRef<HTMLDivElement>(null);
-  const focusFilterLaterRef = useRef(false);
-  useEffect(() => {
-    if (!focusFilterLaterRef.current) return;
-    focusFilterLaterRef.current = false;
-    filterBarRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-  });
+  // 絞り込みのバー。フォーカスの行き先のセクションが無くなったときは、選んでいる絞り込みのボタンへ移す
+  let filterBar: HTMLDivElement | undefined;
 
   // 削除した場所 (index) の前後のセクションへフォーカスを移す (#112)。後ろが無ければ前へ。
   // 空のセクション (常にエディタ) と編集中のものはエディタへ、それ以外は Markdown 表示へ (Esc で抜けたときと同じ)。
-  // どちらも描画後に移す (削除や通知を閉じた描画の後。表示から消える要素にフォーカスを置かないように)
+  // どちらも削除や通知を閉じたことを反映してから移す (表示から消える要素にフォーカスを置かないように)
   const focusSectionNear = (index: number) => {
     // 絞り込みで画面に出ていないセクションは飛ばす
     const s = nearestInFilter(latestRef.current, index, isVisible);
     // 絞り込みに当てはまるセクションがもう無い: 選んでいる絞り込みのボタンへ (body に落とさない)
     if (!s) {
-      focusFilterLaterRef.current = true;
+      flush();
+      filterBar?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
       return;
     }
-    if (s.content.trim() === "" || editingKeyRef.current === s.key) {
-      focusLater(s.key, s.content.length);
+    if (s.content.trim() === "" || editingNow === s.key) {
+      focus(s.key, s.content.length);
     } else {
-      focusViewLater(s.key);
+      focusView(s.key);
     }
   };
   // 削除ボタン。フォーカスがそのセクションの中 (削除ボタン自身や編集中のエディタ) にあったときだけ前後へ移す。
   // 別のセクションを編集しながらマウスで押したときは、そのエディタにフォーカスを残す (keepEditorFocus)
   const remove = (key: string, viaKeyboard: boolean) => {
     const index = indexOf(key);
-    const hadFocus = boxesRef.current.get(key)?.contains(document.activeElement) ?? false;
+    const hadFocus = boxes.get(key)?.contains(document.activeElement) ?? false;
     removeSection(key, {
       viaKeyboard,
       returnFocus: hadFocus || viaKeyboard ? () => focusSectionNear(index) : null,
     });
+    if (viaKeyboard) {
+      flush();
+      undoButton?.focus();
+    }
   };
 
   // 入力 (配列の変換は board-ops)
@@ -230,8 +218,8 @@ export function Board({
   const merge = (i: number, focused: string) => {
     const r = mergeSections(latestRef.current, i, focused, tags.byIdNow());
     if (!r) return;
-    focusLater(r.focus.key, r.focus.offset);
     update(r.next);
+    focus(r.focus.key, r.focus.offset);
   };
 
   // 隣のセクションとの結合 / 移動。境界にいるかの判定 (選択なし・IME 変換中でない・先頭 / 末尾 / 表示上の
@@ -271,12 +259,12 @@ export function Board({
     focusView(s.key);
     return true;
   };
-  // Esc: エディタを Markdown 表示に戻し、描画後にその表示へフォーカスを移す。
-  // CodeMirror の blur 通知 (onBlur) は 10ms 遅れて届くので待たない (その間に別の描画 (自動保存の状態表示など) が
-  // 入ると、予約したフォーカス移動がその描画で使われてしまい、フォーカスが移らない)
+  // Esc: エディタを Markdown 表示に戻し、その表示へフォーカスを移す。
+  // CodeMirror の blur 通知 (onBlur) は 10ms 遅れて届くので、それを待たずにここで切り替える
+  // (待つ間、フォーカスがどこにも無い)
   const exitEditing = (key: string) => {
-    focusViewLater(key);
-    setEditingKey((k) => (k === key ? null : k));
+    stopEditing(key);
+    focusView(key);
   };
 
   // 「セクションを追加」ボタン (PC 幅ではヘッダー、狭い画面では右下固定):
@@ -286,24 +274,17 @@ export function Board({
     const cur = latestRef.current;
     const { next, focus: target } = appendSection(cur);
     // 絞り込んでいる間に作った書く場所は、その絞り込みに当てはまるタグにする (作ったそばから消えないように)
-    const fitted = fitToFilter(next ?? cur, new Set([target.key]), filter);
+    const fitted = fitToFilter(next ?? cur, new Set([target.key]), tags.filter());
+    if (fitted !== cur) update(fitted);
     // そこへは滑らかに動かす (一気に飛ぶと、どこに足されたのか分からない)。カーソルを置くときのスクロールはさせない
-    if (fitted !== cur) {
-      focusLater(target.key, target.offset, "none");
-      update(fitted);
-    } else {
-      focus(target.key, target.offset, "none");
-    }
-    // 書く場所のカード全体 (書式のツールバーまで) を、ヘッダーの下・追加ボタンの上に見せる (見切れないように)。
-    // 編集を始める描画の後で行う (ツールバーはそこで現れる)
-    revealLater(target.key);
+    focus(target.key, target.offset, "none");
+    // 書く場所のカード全体 (書式のツールバーまで) を、ヘッダーの下・追加ボタンの上に見せる (見切れないように)
+    reveal(target.key);
   };
 
-  // 絞り込みを変えたら編集をやめる (編集中のセクションが画面から消えることがある)。
-  // 予約済みのフォーカス移動も、行き先が消えているかもしれないので捨てる
+  // 絞り込みを変えたら編集をやめる (編集中のセクションが画面から消えることがある)
   const changeFilter = (next: TagFilter) => {
     setEditingKey(null);
-    cancelPending();
     tags.setFilter(next);
     retab(next);
     // 閲覧だけの板 (オフライン) は書き換えない (保存しようとして、閉じるときに未保存の確認が出てしまう)
@@ -316,19 +297,20 @@ export function Board({
   // 「元に戻す」。消した後に絞り込みを変えていて、戻すセクションが今の絞り込みに当てはまらなければ
   // 「すべて」に戻してから戻す (隠れた場所に戻ると、何も起きなかったように見える)
   const undo = () => {
-    const reveal = deleted && !isVisible(deleted.removed.section);
-    if (reveal) changeFilter(ALL_SECTIONS);
+    const removed = deleted()?.removed.section;
+    const hidden = removed !== undefined && !isVisible(removed);
+    if (hidden) changeFilter(ALL_SECTIONS);
     undoDelete();
-    // 戻したセクションのタグもタブに出す。戻してから絞り込みを変えないのは、changeFilter が戻した先へのフォーカスの予約を捨てるため
-    if (reveal) retab(ALL_SECTIONS);
+    // 戻したセクションのタグもタブに出す (戻す前に決め直すと、まだ板に無いので出ない)
+    if (hidden) retab(ALL_SECTIONS);
   };
 
   // 最後のセクションより下の空き領域 (やセクションの外枠の余白) をクリックしたら末尾にカーソルを置く
   // (画面全体が書ける場所に見えるように)。
   // mousedown を止めて、編集中のエディタがクリックの途中で blur (→ Markdown 表示) しないようにする
-  const isBlank = (e: MouseEvent<HTMLDivElement>) =>
+  const isBlank = (e: MouseEvent & { currentTarget: HTMLDivElement }) =>
     e.target === e.currentTarget || (e.target as HTMLElement).hasAttribute("data-section");
-  const focusEnd = (e: MouseEvent<HTMLDivElement>) => {
+  const focusEnd = (e: MouseEvent & { currentTarget: HTMLDivElement }) => {
     if (readOnly || !isBlank(e)) return;
     const last = latestRef.current.findLast(isVisible);
     // 末尾へ飛ぶ操作なので、セクションをタップして編集に移るときと同じ置き方にする。
@@ -336,15 +318,16 @@ export function Board({
     if (last) focus(last.key, last.content.length, "top");
     else addSection();
   };
-  const keepFocus = (e: MouseEvent<HTMLDivElement>) => {
+  const keepFocus = (e: MouseEvent & { currentTarget: HTMLDivElement }) => {
     if (isBlank(e)) e.preventDefault();
   };
 
-  // セクションを画像にする。編集中 (エディタ) なら先に Markdown 表示へ切り替え、その描画を同期的に済ませてから
-  // (flushSync) その要素を撮る。空のセクションには表示要素が無いのでボタン自体を出さない
+  // セクションを画像にする。編集中 (エディタ) なら先に Markdown 表示へ切り替え、それを反映してから
+  // その要素を撮る。空のセクションには表示要素が無いのでボタン自体を出さない
   const screenshot = (key: string) => {
-    flushSync(() => setEditingKey((k) => (k === key ? null : k)));
-    const el = viewsRef.current.get(key);
+    stopEditing(key);
+    flush();
+    const el = views.get(key);
     if (!el) throw new Error("空のセクションは画像にできません");
     return deliverImage(renderSectionImage(el));
   };
@@ -355,14 +338,14 @@ export function Board({
   const onBlur = (key: string, anchor: EditAnchor | null) => {
     if (!document.hasFocus()) return;
     // ここで本当に編集をやめる (別のセクションへ移ったのでも、Esc で既にやめたのでもない) ときだけ、
-    // 描画後にスクロールを合わせるためのカーソル位置を控える (#45)
-    if (editingKeyRef.current === key && anchor) keepAnchorLater(key, anchor);
-    setEditingKey((k) => (k === key ? null : k));
+    // 表示に戻してからスクロールを合わせる (#45)
+    const leaving = editingNow === key;
+    stopEditing(key);
+    if (leaving && anchor) keepAnchor(key, anchor);
   };
 
-  // 各セクション (SectionRow) への操作。SectionRow は memo しているので、同一性の変わらない
-  // オブジェクトにして渡す (呼ぶと最新の描画の関数が動く。入力のたびに全セクションを描き直さないため: issue #114)
-  const handlers = useStableHandlers<SectionHandlers>({
+  // 各セクション (SectionRow) への操作
+  const handlers: SectionHandlers = {
     change,
     startEditing: setEditingKey,
     blur: onBlur,
@@ -382,7 +365,7 @@ export function Board({
     maxLength: (key) => sectionMaxLength(latestRef.current, key),
     setTag: (key, tagId) => {
       const index = indexOf(key);
-      const hadFocus = boxesRef.current.get(key)?.contains(document.activeElement) ?? false;
+      const hadFocus = boxes.get(key)?.contains(document.activeElement) ?? false;
       update(latestRef.current.map((s) => (s.key === key ? { ...s, tagId } : s)));
       // 絞り込みに当てはまらなくなったセクションは画面から消える。中にあったフォーカス (タグのボタンや
       // ポップオーバー) が body に落ちないよう、消した後と同じく前後のセクションへ移す。
@@ -393,138 +376,147 @@ export function Board({
     registerTag: tags.register,
     renameTag: tags.rename,
     unregisterTag: tags.unregister,
-  });
+  };
+  const refs: SectionRefs = { boxes, views, editors };
   // 絞り込みのバーの「まとめてコピー」: いま出ているセクションを板の並びのまま 1 つのテキストにする。
-  // 描画の時点の visible でなく押した時点の内容を読む (打ってすぐ押したときに、最後の入力が抜けないように)
+  // 描いた時点の内容でなく押した時点の内容を読む (打ってすぐ押したときに、最後の入力が抜けないように)
   const copyShown = () =>
     copySectionText(joinSectionsText(latestRef.current.filter(isVisible).map((s) => s.content)));
-  // 絞り込みのバー (memo している) に渡す。描画のたびに作り直すと memo が外れる
-  const { changeFilter: stableFilterChange, copyShown: stableCopyShown } = useStableHandlers({
-    changeFilter,
-    copyShown,
-  });
-  const refs: SectionRefs = useMemo(
-    () => ({ boxes: boxesRef, views: viewsRef, editors: elementsRef }),
-    [boxesRef, viewsRef, elementsRef],
-  );
   // 絞り込みに当てはまる (画面に出す) セクション。読み上げの名前の番号 (「セクション 3」) もこの中での順番にする
   // (絞り込んでいるときに板全体の位置で数えると、2 つしか出ていないのに「セクション 9」になる)
-  const visible = sections.filter(isVisible);
-  // バー (memo) は配列が同じなら描き直さないので、板を 1 文字ごとに描き直すたびに作り直さない
-  const tabTagList = useMemo(() => tabTags(tags.tags, tabs.tagIds), [tags.tags, tabs.tagIds]);
-  const canCopyShown = visible.some((s) => s.content.trim() !== "");
+  const visible = createMemo(() =>
+    sections().filter((s) => matchesFilter(s, tags.filter(), tags.byId())),
+  );
+  /** 画面に出すタグ (付いていないか、登録に無い id なら undefined) */
+  const tagOf = (s: EditableSection) => {
+    const id = effectiveTagId(s.tagId, tags.byId());
+    return id === null ? undefined : tags.byId().get(id);
+  };
+  const tabTagList = createMemo(() => tabTags(tags.tags(), tabs().tagIds));
+  const canCopyShown = () => visible().some((s) => s.content.trim() !== "");
+  const emptyLabel = () => {
+    const filter = tags.filter();
+    return filter.kind === "tag" ? `「${tags.byId().get(filter.tagId)?.name}」` : "タグなし";
+  };
   return (
     <BoardTagsContext value={tags.tags}>
-      <div className={classes.board} data-filter-bar={tags.tags.length > 0 ? true : undefined}>
+      <div class={classes.board} data-filter-bar={tags.tags().length > 0 ? "" : undefined}>
         {/* ヘッダーに出す板の操作 (板を表示している間だけ)。追加ボタンは編集できるときだけ */}
         <HeaderSlot>
-          {!readOnly && <AddSectionButton onClick={addSection} />}
-          <SaveStatusIcon state={saveState} />
+          <Show when={!readOnly}>
+            <AddSectionButton onClick={addSection} />
+          </Show>
+          <SaveStatusIcon state={saveState()} />
         </HeaderSlot>
 
         {/* タグでの絞り込み。タグが 1 つも無ければ出さない (タグを使わない人の板は今までどおり) */}
-        {tags.tags.length > 0 && (
+        <Show when={tags.tags().length > 0}>
           <TagFilterBar
-            ref={filterBarRef}
-            tags={tabTagList}
-            untagged={tabs.untagged}
-            filter={filter}
-            onChange={stableFilterChange}
-            onCopy={stableCopyShown}
-            canCopy={canCopyShown}
+            ref={(el) => {
+              filterBar = el;
+            }}
+            tags={tabTagList()}
+            untagged={tabs().untagged}
+            filter={tags.filter()}
+            onChange={changeFilter}
+            onCopy={copyShown}
+            canCopy={canCopyShown()}
           />
-        )}
+        </Show>
         {/* 空きのクリックはマウス / タッチ向けの近道 (キーボードでは各セクションに Tab で入れる) */}
         {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
         <div
-          className={classes.timeline}
-          data-writable={readOnly ? undefined : true}
+          class={classes.timeline}
+          data-writable={readOnly ? undefined : ""}
           onClick={focusEnd}
           onMouseDown={keepFocus}
         >
-          {visible.map((s, i) => {
-            const tag = tags.tagOf(s);
-            return (
+          {/* key で対応させる: 入力のたびに板は新しい配列になるが、行 (とエディタ) は作り直さない (issue #114) */}
+          <For each={visible()} keyed={(s) => s.key}>
+            {(s, i) => (
               <SectionRow
-                key={s.key}
-                section={s}
-                index={i}
-                editing={s.key === editingKey}
+                section={s()}
+                index={i()}
+                editing={s().key === editingKey()}
                 readOnly={readOnly}
-                placeholder={sections.length === 1 ? PLACEHOLDER : undefined}
-                tagName={tag?.name}
-                tagIcon={tag?.icon}
+                placeholder={sections().length === 1 ? PLACEHOLDER : undefined}
+                tagName={tagOf(s())?.name}
+                tagIcon={tagOf(s())?.icon}
                 handlers={handlers}
                 refs={refs}
               />
-            );
-          })}
+            )}
+          </For>
           {/* 絞り込みに当てはまるセクションが無いとき (書く場所は「セクションを追加」で作れる) */}
-          {visible.length === 0 && (
-            <p className={classes.empty}>
-              {filter.kind === "tag" ? `「${tags.byId.get(filter.tagId)?.name}」` : "タグなし"}
-              のメモはまだありません。
-            </p>
-          )}
+          <Show when={visible().length === 0}>
+            <p class={classes.empty}>{emptyLabel()}のメモはまだありません。</p>
+          </Show>
         </div>
 
         {/* 右下固定の追加ボタンの下に本文が隠れないよう、スクロールの終端に余白を足しておく */}
-        <div className={classes.endSpacer} />
+        <div class={classes.endSpacer} />
 
         {/* セクションを追加 (右下固定。狭い画面のみ: PC 幅 (sm 以上) ではヘッダーの AddSectionButton)。
           固定表示なので、板が長くてもスクロールせずに押せる */}
-        {!readOnly && (
+        <Show when={!readOnly}>
           <Affix
-            className={classes.fab}
+            class={classes.fab}
             style={{
-              bottom: `calc(16px + env(safe-area-inset-bottom) + ${keyboardInset}px)`,
-              insetInlineEnd: affixInset("right"),
+              bottom: `calc(16px + env(safe-area-inset-bottom) + ${keyboardInset()}px)`,
+              "inset-inline-end": affixInset("right"),
             }}
           >
             <Tooltip label="セクションを追加" withArrow>
-              <IconButton
-                size="xl"
-                round
-                className={classes.fabButton}
-                aria-label="セクションを追加"
-                onMouseDown={keepEditorFocus}
-                onClick={addSection}
-              >
-                <PlusIcon size={22} />
-              </IconButton>
+              {(trigger) => (
+                <IconButton
+                  {...trigger}
+                  size="xl"
+                  round
+                  class={classes.fabButton}
+                  aria-label="セクションを追加"
+                  onMouseDown={keepEditorFocus}
+                  onClick={addSection}
+                >
+                  <PlusIcon size={22} />
+                </IconButton>
+              )}
             </Tooltip>
           </Affix>
-        )}
+        </Show>
 
         {/* 削除の取り消し (左下角。PwaUpdateBanner はこの上、右下は追加ボタン)。
           ホバーかフォーカスがある間は消えるまでの時間を止める (読んでいる途中や押す直前に消えないように)。
           Esc でも閉じられる (キーボードで「元に戻す」に移ってきたときの戻り道。フォーカスは削除した場所の前後へ) */}
-        {deleted && (
+        <Show when={deleted()}>
           <BottomLeftNotice
             title="セクションを削除しました"
             onClose={closeUndo}
             onMouseEnter={() => holdUndo("hover", true)}
             onMouseLeave={() => holdUndo("hover", false)}
-            onFocus={() => holdUndo("focus", true)}
-            onBlur={(e) => {
+            onFocusIn={() => holdUndo("focus", true)}
+            onFocusOut={(e) => {
               // 通知の中でのフォーカスの移動 (「元に戻す」→ ×) は離れたことにしない
-              if (!e.currentTarget.contains(e.relatedTarget)) holdUndo("focus", false);
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                holdUndo("focus", false);
+              }
             }}
             onKeyDown={(e) => {
               if (e.key === "Escape") closeUndo();
             }}
           >
             <Button
-              ref={setUndoButton}
+              ref={(el) => {
+                undoButton = el;
+              }}
               size="xs"
               variant="default"
-              className={classes.undo}
+              class={classes.undo}
               onClick={undo}
             >
               元に戻す
             </Button>
           </BottomLeftNotice>
-        )}
+        </Show>
       </div>
     </BoardTagsContext>
   );

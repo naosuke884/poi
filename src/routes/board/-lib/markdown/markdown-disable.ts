@@ -4,7 +4,7 @@ import type { PluggableList, Plugin } from "unified";
 
 /**
  * Markdown の構文を名前で無効化する remark プラグイン (ブラックリスト)。
- * micromark (react-markdown のパーサー) の disable 拡張をそのまま使う。
+ * micromark (remark-parse のパーサー) の disable 拡張をそのまま使う。
  * 無効化した記法はパースされず、書いた文字がそのまま表示される。
  *
  * 構文名は micromark の construct の name (lib/constructs.js) / micromark-extension-gfm のもの。
@@ -26,7 +26,7 @@ export const remarkDisable: Plugin<[readonly string[]]> = function (names) {
  */
 export const BOARD_MARKDOWN_DISABLED: readonly string[] = [
   // HTML は有効にしない: 描画するには sanitize が要り、無効にすれば XSS の余地が構文ごと無くなる
-  // (react-markdown は既定で HTML を捨てるが、書いた文字が消えるより文字のまま残す方が分かりやすい)
+  // (HTML を表示から捨てる手もあるが、書いた文字が消えるより文字のまま残す方が分かりやすい)
   "htmlFlow", // <div> などブロックの HTML
   "htmlText", // <span> などインラインの HTML
   // 画像は有効にしない: 外部の画像を勝手に読みに行き (読んだ人の IP が相手に渡る)、

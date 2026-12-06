@@ -1,5 +1,4 @@
-import { type CSSProperties, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { type JSX, Portal } from "@solidjs/web";
 
 import classes from "./Affix.module.css";
 
@@ -10,20 +9,12 @@ import classes from "./Affix.module.css";
  * 対して効いてしまうため。読み上げや Tab の順は DOM の末尾になる (キーボードで削除したときは Board が
  * 「元に戻す」へフォーカスを移す)
  */
-export function Affix({
-  style,
-  className,
-  children,
-}: {
-  style: CSSProperties;
-  className?: string;
-  children: ReactNode;
-}) {
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div className={[classes.affix, className].filter(Boolean).join(" ")} style={style}>
-      {children}
-    </div>,
-    document.body,
+export function Affix(props: { style: JSX.CSSProperties; class?: string; children: JSX.Element }) {
+  return (
+    <Portal>
+      <div class={[classes.affix, props.class]} style={props.style}>
+        {props.children}
+      </div>
+    </Portal>
   );
 }

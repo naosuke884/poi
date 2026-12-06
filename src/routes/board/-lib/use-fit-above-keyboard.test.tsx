@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { useRef } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { act, mount } from "@/lib/render-test";
@@ -32,8 +31,8 @@ let maxScrollY: number;
 let anchorPageTop: number;
 
 function Popover() {
-  const ref = useRef<HTMLDivElement>(null);
-  useFitAboveKeyboard(ref);
+  let ref: HTMLDivElement | undefined;
+  useFitAboveKeyboard(() => ref);
   return (
     <div data-testid="anchor">
       <div ref={ref} data-testid="popover" />

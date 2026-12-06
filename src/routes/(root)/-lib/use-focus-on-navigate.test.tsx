@@ -1,85 +1,78 @@
 // @vitest-environment jsdom
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  Outlet,
-  RouterProvider,
-} from "@tanstack/react-router";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import { createRouter, memoryHistory, type Navigator, useNavigate } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import { lazy } from "solid-js";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { act, mount } from "@/lib/render-test";
 
 import { useFocusOnNavigate } from "./use-focus-on-navigate";
 
-// __root.tsx と同じく、#main (tabIndex={-1}) の中にページを描画する最小のルーター
-function Layout() {
+// RootLayout と同じく、#main (tabindex={-1}) の中にページを描画する最小のルーター
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+let navigate: Navigator;
+function Layout(props: { children?: JSX.Element }) {
   useFocusOnNavigate();
+  navigate = useNavigate();
   return (
     <>
       <button type="button">メニュー</button>
-      <main id="main" tabIndex={-1}>
-        <Outlet />
+      <main id="main" tabindex={-1}>
+        {props.children}
       </main>
     </>
   );
 }
-const rootRoute = createRootRoute({ component: Layout });
-const pages = [
-  createRoute({
-    getParentRoute: () => rootRoute,
+const routes = [
+  {
     path: "/",
     component: () => (
-      <h1 tabIndex={-1} data-testid="top">
+      <h1 tabindex={-1} data-testid="top">
         トップ
       </h1>
     ),
-  }),
-  createRoute({
-    getParentRoute: () => rootRoute,
+  },
+  {
     path: "/terms",
     component: () => (
-      <h1 tabIndex={-1} data-testid="terms">
+      <h1 tabindex={-1} data-testid="terms">
         利用規約
       </h1>
     ),
-  }),
+  },
   // 見出しの無いページ (エラー表示など) は #main へ
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/plain",
-    component: () => <p>見出しなし</p>,
-  }),
+  { path: "/plain", component: () => <p>見出しなし</p> },
+  // アプリのページと同じく、チャンクを読んでから描くページ (読み込みに少し時間がかかる)
+  {
+    path: "/lazy",
+    component: lazy(async () => {
+      await sleep(20);
+      return {
+        default: () => (
+          <h1 tabindex={-1} data-testid="lazy">
+            あとから読むページ
+          </h1>
+        ),
+      };
+    }),
+  },
 ];
 
 let container: HTMLElement;
 let unmount: () => void;
-let router: ReturnType<typeof createPagesRouter>;
-const createPagesRouter = () =>
-  createRouter({
-    routeTree: rootRoute.addChildren(pages),
-    history: createMemoryHistory({ initialEntries: ["/"] }),
-  });
 
-beforeAll(() => {
-  // ルーターのスクロール復元が呼ぶ (jsdom には無い)
-  window.scrollTo = () => {};
-});
 beforeEach(async () => {
-  router = createPagesRouter();
-  await act(() => router.load());
-  ({ container, unmount } = mount(() => <RouterProvider router={router} />));
+  const Router = createRouter({ history: memoryHistory("/"), routes });
+  ({ container, unmount } = mount(() => (
+    <Router>{(props) => <Layout>{props.children}</Layout>}</Router>
+  )));
   await act();
 });
 afterEach(() => {
   unmount();
 });
 
-const navigate = (to: string) =>
-  act(async () => {
-    await router.navigate({ to });
-  });
+const go = (to: string) => act(() => navigate(to));
 const byTestId = (id: string) => container.querySelector(`[data-testid="${id}"]`);
 
 describe("useFocusOnNavigate", () => {
@@ -91,15 +84,21 @@ describe("useFocusOnNavigate", () => {
   it("ページを移ると、移った先の h1 にフォーカスを移す (issue #121)", async () => {
     // メニューなど、遷移で消える / 残る場所にフォーカスがあっても移す
     container.querySelector("button")?.focus();
-    await navigate("/terms");
+    await go("/terms");
     expect(document.activeElement).toBe(byTestId("terms"));
 
-    await navigate("/");
+    await go("/");
     expect(document.activeElement).toBe(byTestId("top"));
   });
 
+  it("チャンクを読んでから描くページでも、描かれた h1 にフォーカスを移す", async () => {
+    await go("/lazy");
+    await act(() => sleep(40));
+    expect(document.activeElement).toBe(byTestId("lazy"));
+  });
+
   it("h1 の無いページでは #main にフォーカスを移す (issue #121)", async () => {
-    await navigate("/plain");
+    await go("/plain");
     expect(document.activeElement?.id).toBe("main");
   });
 });

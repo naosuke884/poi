@@ -1,5 +1,3 @@
-import { Link } from "@tanstack/react-router";
-
 import { ContactLink } from "./ContactLink";
 
 import classes from "./SiteFooter.module.css";
@@ -12,17 +10,17 @@ import classes from "./SiteFooter.module.css";
  */
 export function SiteFooter() {
   return (
-    <footer className={classes.footer}>
-      <Link to="/docs/guide" className={classes.link}>
+    <footer class={classes.footer}>
+      <a href="/docs/guide" class={classes.link}>
         ドキュメント
-      </Link>
-      <Link to="/terms" className={classes.link}>
+      </a>
+      <a href="/terms" class={classes.link}>
         利用規約
-      </Link>
-      <Link to="/privacy" className={classes.link}>
+      </a>
+      <a href="/privacy" class={classes.link}>
         プライバシーポリシー
-      </Link>
-      <ContactLink className={classes.link}>問い合わせ</ContactLink>
+      </a>
+      <ContactLink class={classes.link}>問い合わせ</ContactLink>
     </footer>
   );
 }

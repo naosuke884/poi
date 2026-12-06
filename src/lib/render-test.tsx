@@ -1,25 +1,17 @@
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterContextProvider,
-} from "@tanstack/react-router";
-import { act as reactAct, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-
-// React に act の中で描いていると知らせる (知らせないと、act の外の更新だと警告が出る)
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+import { createRouter, memoryHistory, query } from "@solidjs/router";
+import { type JSX, render } from "@solidjs/web";
+import { createMemo, flush, Loading } from "solid-js";
 
 /** body に置いた container に ui を描く。返す unmount で外して後片付けする (afterEach で呼ぶ) */
-export function mount(ui: () => ReactNode) {
+export function mount(ui: () => JSX.Element) {
   const container = document.createElement("div");
   document.body.append(container);
-  const root = createRoot(container);
-  reactAct(() => root.render(ui()));
+  const dispose = render(ui, container);
+  flush();
   return {
     container,
     unmount: () => {
-      reactAct(() => root.unmount());
+      dispose();
       container.remove();
     },
   };
@@ -27,10 +19,9 @@ export function mount(ui: () => ReactNode) {
 
 /** fn を走らせ、マイクロタスクとタイマー 1 周を流してから、画面への反映を済ませる */
 export async function act(fn: () => unknown = () => {}) {
-  await reactAct(async () => {
-    await fn();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  await fn();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  flush();
 }
 
 /**
@@ -38,32 +29,45 @@ export async function act(fn: () => unknown = () => {}) {
  * 終わらないので、こちらを使う
  */
 export function actSync(fn: () => unknown = () => {}) {
-  reactAct(() => {
-    fn();
-  });
+  fn();
+  flush();
 }
 
 /**
  * テスト用の本物のルーター (メモリ上の履歴)。ページのルートは持たず、どのパスへも移れる。
- * WithRouter の中に描いた部品はルーターの文脈で動く (RouterProvider と違い、パスに関係なく children をそのまま描く)。
- * path() は今のパス、state.loads は最初の表示の後に表示中のデータを取り直した回数
+ * WithRouter の中に描いた部品はルーターの文脈で動く (パスに関係なく children をそのまま描く)。
+ * path() は今のパス、state.loads は最初の表示の後に表示中のデータを取り直した (revalidate) 回数
  */
 export function createTestRouter(initialPath = "/") {
+  const history = memoryHistory(initialPath);
   const state = { loads: 0 };
   let loaded = false;
-  const router = createRouter({
-    routeTree: createRootRoute({
-      loader: () => {
-        if (loaded) state.loads++;
-        loaded = true;
-      },
-    }),
-    history: createMemoryHistory({ initialEntries: [initialPath] }),
-  });
-  void router.load();
-  function WithRouter(props: { children: ReactNode }) {
-    return <RouterContextProvider router={router}>{props.children}</RouterContextProvider>;
+  // キャッシュはモジュールの外 (query の表) に残るので、ルーターごとに別の名前にして前のテストの値を読まない
+  const load = query(async () => {
+    if (loaded) state.loads++;
+    loaded = true;
+    return state.loads;
+  }, `test-router-${Math.random()}`);
+  const Router = createRouter({ history, routes: [{ path: "*rest" }] });
+  // 表示中のデータの代わり。読んでいる間は revalidate() で取り直される
+  function Loads() {
+    const loads = createMemo(() => load());
+    return <>{(loads(), "")}</>;
   }
-  // 移った先は router.state より先に履歴に出る (移る前の確認 (ブロッカー) を挟んだときなど)
-  return { WithRouter, path: () => router.history.location.pathname, state };
+  function WithRouter(props: { children: JSX.Element }) {
+    return (
+      <Router>
+        {() => (
+          <>
+            <Loading>
+              <Loads />
+            </Loading>
+            {props.children}
+          </>
+        )}
+      </Router>
+    );
+  }
+  // 移った先は画面より先に履歴に出る (移る前の確認 (useBeforeLeave) を挟んだときなど)
+  return { WithRouter, path: () => history.get(), state };
 }

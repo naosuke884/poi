@@ -1,5 +1,4 @@
 import { SUB_PAGES } from "@shared/site";
-import { createFileRoute } from "@tanstack/react-router";
 
 import { OPERATOR_NAME } from "@/components/contact";
 import { ContactLink } from "@/components/ContactLink";
@@ -7,11 +6,7 @@ import { ContactLink } from "@/components/ContactLink";
 import { DocPage } from "./-components/DocPage";
 
 // プライバシーポリシー (ログイン不要)。Google OAuth 同意画面に登録する URL でもある
-export const Route = createFileRoute("/(docs)/privacy")({
-  component: Privacy,
-});
-
-function Privacy() {
+export default function PrivacyPage() {
   return (
     <DocPage
       title={SUB_PAGES["/privacy"].name}

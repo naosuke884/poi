@@ -1,12 +1,12 @@
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
 
 import { CONTACT_EMAIL, CONTACT_URL } from "./contact";
 
 /** 問い合わせ先 (CONTACT_EMAIL) へのメールリンク。children を省略するとアドレスをそのまま表示する */
-export function ContactLink({ children, className }: { children?: ReactNode; className?: string }) {
+export function ContactLink(props: { children?: JSX.Element; class?: string }) {
   return (
-    <a href={CONTACT_URL} className={className}>
-      {children ?? CONTACT_EMAIL}
+    <a href={CONTACT_URL} class={props.class}>
+      {props.children ?? CONTACT_EMAIL}
     </a>
   );
 }

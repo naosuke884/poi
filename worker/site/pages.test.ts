@@ -62,14 +62,15 @@ describe("resolvePage", () => {
 
   it("src/routes のルートは、どれもページか転送先として登録してある", () => {
     // ルートを足したのに PAGE_PATHS に足し忘れると、そのページが 404 で返ってしまう
-    const routeTree = readFileSync("src/routeTree.gen.ts", "utf8");
-    // ディレクトリの index (board/index.tsx) は fullPath の末尾に / が付くが、URL には付かない
-    const fullPaths = [...routeTree.matchAll(/^\s+fullPath: '([^']+)'/gm)].map(([, p]) =>
-      p!.length > 1 ? p!.replace(/\/$/, "") : p,
-    );
-    expect(fullPaths.length).toBeGreaterThan(0);
+    // ルートの表 (src/router.tsx) は JSX と lazy() を含み、このテスト (node) からは import できないので文字として読む。
+    // "*404" は見つからないときの受け皿で、ページではない
+    const routerSource = readFileSync("src/router.tsx", "utf8");
+    const routePaths = [...routerSource.matchAll(/\bpath: "([^"]+)"/g)]
+      .map(([, p]) => p!)
+      .filter((p) => p !== "*404");
+    expect(routePaths.length).toBeGreaterThan(0);
     const known = [...PAGE_PATHS, ...Object.keys(PAGE_REDIRECTS)];
-    expect(known.toSorted()).toEqual(fullPaths.toSorted());
+    expect(known.toSorted()).toEqual(routePaths.toSorted());
   });
 });
 

@@ -1,6 +1,6 @@
 import { redo, undo } from "@codemirror/commands";
 import type { Command } from "@codemirror/view";
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
 
 import { Svg } from "@/components/TablerIcon";
 import { Tooltip } from "@/components/Tooltip";
@@ -22,41 +22,41 @@ const ORDERED_LIST = toggleList("ordered");
  * どのボタンも mousedown を止めて、エディタからフォーカスを外さない (外れると編集が終わり、キーボードも閉じる)。
  * 編集を終えるボタンは置かない (他の場所を押すか Esc で終わる)
  */
-export function SectionToolbar({
-  subject,
-  run,
-}: {
+export function SectionToolbar(props: {
   /** 読み上げ用の対象の名前 (「セクション 3」) */
   subject: string;
   /** エディタにコマンドを実行させる */
   run: (command: Command) => void;
 }) {
-  const tool = (label: string, command: Command, icon: ReactNode) => (
+  const tool = (label: string, command: Command, icon: JSX.Element) => (
     <Tooltip label={label} withArrow>
-      <button
-        type="button"
-        className={classes.tool}
-        aria-label={label}
-        onMouseDown={keepEditorFocus}
-        onClick={() => run(command)}
-      >
-        {icon}
-      </button>
+      {(trigger) => (
+        <button
+          {...trigger}
+          type="button"
+          class={classes.tool}
+          aria-label={label}
+          onMouseDown={keepEditorFocus}
+          onClick={() => props.run(command)}
+        >
+          {icon}
+        </button>
+      )}
     </Tooltip>
   );
   return (
-    <div role="toolbar" aria-label={`${subject} の書式`} className={classes.root}>
+    <div role="toolbar" aria-label={`${props.subject} の書式`} class={classes.root}>
       {/* 入りきらなければ、横にスクロールする */}
-      <div className={classes.tools}>
+      <div class={classes.tools}>
         {/* H1 / H2 は見えている文字を名前の頭に置く (音声入力でその文字を言えば押せるように。WCAG 2.5.3) */}
-        {tool("H1 見出し", HEADING_1, <span className={classes.text}>H1</span>)}
-        {tool("H2 見出し", HEADING_2, <span className={classes.text}>H2</span>)}
-        <span aria-hidden className={classes.separator} />
+        {tool("H1 見出し", HEADING_1, <span class={classes.text}>H1</span>)}
+        {tool("H2 見出し", HEADING_2, <span class={classes.text}>H2</span>)}
+        <span aria-hidden="true" class={classes.separator} />
         {tool("箇条書き", BULLET_LIST, <ListIcon />)}
         {tool("番号付きリスト", ORDERED_LIST, <ListNumbersIcon />)}
         {tool("インデントを下げる", indentMoreOrInsertTab, <IndentIncreaseIcon />)}
         {tool("インデントを戻す", indentLess, <IndentDecreaseIcon />)}
-        <span aria-hidden className={classes.separator} />
+        <span aria-hidden="true" class={classes.separator} />
         {tool("元に戻す", undo, <UndoIcon />)}
         {tool("やり直す", redo, <RedoIcon />)}
       </div>

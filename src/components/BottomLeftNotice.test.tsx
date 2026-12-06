@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { act, mount } from "@/lib/render-test";
@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 // Affix は body へのポータルに描かれる
-const render = async (ui: () => ReactNode) => {
+const render = async (ui: () => JSX.Element) => {
   ({ unmount } = mount(ui));
   await act();
 };

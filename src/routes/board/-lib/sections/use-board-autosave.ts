@@ -1,5 +1,5 @@
-import { useBlocker, useRouter } from "@tanstack/react-router";
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { revalidate, useBeforeLeave } from "@solidjs/router";
+import { type Accessor, createEffect, createSignal, onSettled } from "solid-js";
 
 import { api } from "@/lib/api";
 import { fetchOrOffline, isOffline, OfflineError } from "@/lib/offline";
@@ -21,6 +21,7 @@ import { writeCachedBoard } from "../data/board-cache";
 import type { Tag } from "../data/tags";
 import { mergeBoard } from "./board-merge";
 import type { SaveState, SaveStatus } from "./save-status";
+import type { Latest } from "./use-board-sections";
 
 // 入力停止からこの時間だけ待ってから保存する
 const AUTOSAVE_DELAY_MS = 1000;
@@ -103,107 +104,96 @@ class StaleError extends Error {
  * onTags は、取り直した板と一緒に届いた登録済みのタグを渡す先 (別の端末での登録・名前の変更・削除を反映する)。
  * registeredAsOf は、取り直した板に手元の変更を重ねるときに登録済みとして扱うタグの id (useBoardTags の registeredAsOf)。
  * requestedAt は取りに行った時刻 (performance.now())。その後に手元でタグを変えていれば、届いた一覧は古い
- * latestRef / commit は useBoardSections が持つ画面上のセクション (state は描画用、処理は ref を読む)。
- * commit は状態の差し替えだけで、保存後にサーバの id / 期限を戻すのにも使う
+ * latestRef / commit は useBoardSections が持つ画面上のセクション (signal は描画用、処理は latestRef を読む)。
+ * commit は状態の差し替えだけで、保存後にサーバの id / 期限を戻すのにも使う。
+ * 引数はどれも開いている間は変わらない (userId / readOnly が変わるときは Board ごと作り直される)
  */
-export function useBoardAutosave({
-  initial,
-  initialRevision,
-  userId,
-  readOnly,
-  latestRef,
-  commit,
-  onTags,
-  registeredAsOf,
-}: {
+export function useBoardAutosave(options: {
   initial: BoardSection[];
   initialRevision: string | null;
   userId: string;
   readOnly: boolean;
-  latestRef: RefObject<EditableSection[]>;
+  latestRef: Latest<EditableSection[]>;
   commit: (next: EditableSection[]) => void;
   onTags: (tags: Tag[], requestedAt: number) => void;
   registeredAsOf: (tags: Tag[], requestedAt: number) => ReadonlySet<string>;
-}) {
-  const onTagsRef = useRef(onTags);
-  onTagsRef.current = onTags;
-  const registeredAsOfRef = useRef(registeredAsOf);
-  registeredAsOfRef.current = registeredAsOf;
-  const router = useRouter();
+}): { update: (next: EditableSection[]) => void; saveState: Accessor<SaveState | null> } {
+  const { userId, readOnly, latestRef, commit, onTags, registeredAsOf } = options;
   // サーバに保存済みのもの (差分の有無の判定と、取り直した板に手元の変更を重ねるときの基準) とその版
-  const savedRef = useRef<DraftSection[]>(toSaved(initial));
-  const revisionRef = useRef(initialRevision);
+  let saved: DraftSection[] = toSaved(options.initial);
+  let revision = options.initialRevision;
 
-  const [status, setStatus] = useState<SaveStatus>("saved");
-  const statusRef = useRef(status);
-  statusRef.current = status;
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // 保存状態。ハンドラは書いたそばから読めるよう控え (statusNow) を読む
+  const [status, setStatusSignal] = createSignal<SaveStatus>("saved");
+  let statusNow: SaveStatus = "saved";
+  const setStatus = (next: SaveStatus) => {
+    statusNow = next;
+    setStatusSignal(next);
+  };
+  const [errorMessage, setErrorMessage] = createSignal<string | null>(null);
 
-  // 保存中 / 取り直し中 (どちらも savedRef と画面を書き換えるので、同時には走らせない)
-  const inFlightRef = useRef(false);
+  // 保存中 / 取り直し中 (どちらも saved と画面を書き換えるので、同時には走らせない)
+  let inFlight = false;
   // 最後の保存が届かずに終わった (navigator.onLine が true のままでも、通信できなかったことがある)。
   // 保存できるまで残し、離れるときの保存も届かないものとして扱う
-  const unreachableRef = useRef(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  let unreachable = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
 
   const cancelTimer = () => {
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
     }
   };
 
   // 期限を過ぎたセクションを画面から外す (pruneExpired。送り返すと新しい期限で作り直されるため: issue #74)。
   // サーバでももう見えない行なので、保存済みの控えからも除く
-  const dropExpired = useCallback(() => {
-    const pruned = pruneExpired(latestRef.current, savedRef.current, Date.now());
+  const dropExpired = () => {
+    const pruned = pruneExpired(latestRef.current, saved, Date.now());
     if (!pruned) return;
-    savedRef.current = savedRef.current.filter((s) => !pruned.expiredIds.has(s.id ?? ""));
+    saved = saved.filter((s) => !pruned.expiredIds.has(s.id ?? ""));
     commit(pruned.next);
-  }, [commit]);
+  };
 
   /** 画面の内容が保存済みのものと違うか */
-  const hasChanges = () => !sameDraft(toDraft(latestRef.current), savedRef.current);
+  const hasChanges = () => !sameDraft(toDraft(latestRef.current), saved);
 
   // 板を取り直し、版が変わっていれば画面に取り込む (手元の変更は残す。mergeBoard)。
   // 取り込んだ後に手元の変更が残っていれば、呼び出し側が続けて保存する
-  const pull = useCallback(async () => {
+  const pull = async () => {
     const requestedAt = performance.now();
     const remote = await fetchOrOffline(() => getBoard(userId));
     // タグの登録・名前の変更・削除は板の版を進めないので、版が同じでも反映する
-    onTagsRef.current(remote.tags, requestedAt);
-    if (remote.revision === revisionRef.current) return;
+    onTags(remote.tags, requestedAt);
+    if (remote.revision === revision) return;
     commit(
       mergeBoard(
         latestRef.current,
-        savedRef.current,
+        saved,
         remote.sections,
-        registeredAsOfRef.current(remote.tags, requestedAt),
+        registeredAsOf(remote.tags, requestedAt),
       ),
     );
-    savedRef.current = toSaved(remote.sections);
-    revisionRef.current = remote.revision;
-  }, [userId]);
+    saved = toSaved(remote.sections);
+    revision = remote.revision;
+  };
 
   // 別のアカウントに切り替わっていた: 保存しない。読み込み直して切り替え先の板にする
-  // (loader の userId が変わるので Board ごと作り直される)
-  const onUserMismatch = useCallback(
-    (e: UserMismatchError) => {
-      setStatus("error");
-      setErrorMessage(e.message);
-      void router.invalidate();
-    },
-    [router],
-  );
+  // (板のデータの userId が変わるので、BoardView が Board ごと作り直す)
+  const onUserMismatch = (e: UserMismatchError) => {
+    setStatus("error");
+    setErrorMessage(e.message);
+    revalidate();
+  };
 
-  const save = useCallback(async () => {
+  const save = async () => {
     cancelTimer();
     // 保存中なら何もしない (完了時に最新の内容と比べて、差分があれば続けて保存する)
-    if (inFlightRef.current) return;
+    if (inFlight) return;
 
     dropExpired();
     const draft = toDraft(latestRef.current);
-    if (sameDraft(draft, savedRef.current)) {
+    if (sameDraft(draft, saved)) {
       setStatus("saved");
       return;
     }
@@ -215,31 +205,31 @@ export function useBoardAutosave({
     }
     // 確実にオフラインなら送らずに待つ (online イベントで再試行する)
     if (isOffline()) {
-      unreachableRef.current = true;
+      unreachable = true;
       setStatus("offline");
       return;
     }
 
-    inFlightRef.current = true;
+    inFlight = true;
     setStatus("saving");
     setErrorMessage(null);
 
     let synced = false;
     try {
       try {
-        const updated = await fetchOrOffline(() => putBoard(userId, revisionRef.current, draft));
+        const updated = await fetchOrOffline(() => putBoard(userId, revision, draft));
         // レスポンスは送った順に並ぶ (サーバが送られた順に対応付けて返す) ので、画面のセクションにサーバの id と期限を戻す。
         // 保存中の入力 (content) はそのまま残す (差分があれば続けて保存される)
-        commit(applySaved(latestRef.current, draft, updated.sections, savedRef.current));
-        savedRef.current = toSaved(updated.sections.filter((u) => u !== null));
-        revisionRef.current = updated.revision;
+        commit(applySaved(latestRef.current, draft, updated.sections, saved));
+        saved = toSaved(updated.sections.filter((u) => u !== null));
+        revision = updated.revision;
       } catch (e) {
         if (!(e instanceof StaleError)) throw e;
         // 別の場所で保存されていた (何も書かれていない)。取り直して手元の変更を重ね、下で保存し直す
         await pull();
       }
       synced = true;
-      unreachableRef.current = false;
+      unreachable = false;
       // 保存中に入力があれば (取り直したときは手元の変更があれば)、まだ保存済みではない
       // (下で続けて保存する。その間もタブを閉じる前に確認を出す)
       setStatus(hasChanges() ? "dirty" : "saved");
@@ -248,56 +238,50 @@ export function useBoardAutosave({
         onUserMismatch(e);
       } else if (e instanceof OfflineError) {
         // 入力内容はそのまま保持し、オンライン復帰時に再送する
-        unreachableRef.current = true;
+        unreachable = true;
         setStatus("offline");
       } else {
         setStatus("error");
         setErrorMessage(e instanceof Error ? e.message : "保存に失敗しました");
       }
     } finally {
-      inFlightRef.current = false;
+      inFlight = false;
     }
 
     // 保存中にさらに入力があれば (取り直したときは手元の変更が残っていれば)、debounce を挟んで続けて保存する
     // (失敗時は「再試行」に任せる)。即座に保存すると入力が続く限り PUT が連発するので、通常の自動保存と同じ待ち時間を置く
-    if (synced && hasChanges()) {
-      cancelTimer();
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        void save();
-      }, AUTOSAVE_DELAY_MS);
-    }
-  }, [userId, pull, onUserMismatch, dropExpired]);
+    if (synced && hasChanges()) scheduleSave();
+  };
 
-  const scheduleSave = useCallback(() => {
+  const scheduleSave = () => {
     cancelTimer();
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
+    timer = setTimeout(() => {
+      timer = null;
       void save();
     }, AUTOSAVE_DELAY_MS);
-  }, [save]);
+  };
 
   // 編集操作はすべてここを通す (状態を更新し、自動保存を予約する)
   const update = (next: EditableSection[]) => {
     commit(next);
-    if (sameDraft(toDraft(next), savedRef.current)) {
+    if (sameDraft(toDraft(next), saved)) {
       cancelTimer();
       // 保存中なら、完了後に保存済みになるのは送った別の内容なので「保存中…」のまま
       // (完了時に今の内容との差分を見て、続けて保存される)
-      if (!inFlightRef.current) setStatus("saved");
+      if (!inFlight) setStatus("saved");
       return;
     }
     // 保存中は「保存中…」のまま (完了後に続けて保存されるので、その時点で状態が更新される)
-    if (!inFlightRef.current) setStatus("dirty");
+    if (!inFlight) setStatus("dirty");
     scheduleSave();
   };
 
   // タブに戻ってきたら (別のアプリ / タブ / ウィンドウから) 板を取り直し、別の場所で保存された内容を取り込む。
   // 保存中なら何もしない (その保存が古ければ断られて取り直す)。取り直せなければ次の保存に任せる
   // (古い版のままなら断られて取り直す)
-  const refresh = useCallback(async () => {
-    if (inFlightRef.current || isOffline()) return;
-    inFlightRef.current = true;
+  const refresh = async () => {
+    if (inFlight || isOffline()) return;
+    inFlight = true;
     let pulled = false;
     try {
       await pull();
@@ -305,112 +289,103 @@ export function useBoardAutosave({
     } catch (e) {
       if (e instanceof UserMismatchError) onUserMismatch(e);
     } finally {
-      inFlightRef.current = false;
+      inFlight = false;
     }
     if (!pulled) return;
     // 取り直している間の入力や、取り込んでも残った手元の変更を保存する
     if (hasChanges()) {
-      if (statusRef.current === "saved") setStatus("dirty");
+      if (statusNow === "saved") setStatus("dirty");
       scheduleSave();
     } else {
       cancelTimer();
       setStatus("saved");
     }
-  }, [pull, onUserMismatch, scheduleSave]);
+  };
 
-  useEffect(() => {
+  onSettled(() => {
     if (readOnly) return;
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
     };
     const onFocus = () => void refresh();
+    // オンラインに復帰したら、オフラインで保存できなかった分 (や失敗したまま残っている分) を再送する
+    const onOnline = () => {
+      const s = statusNow;
+      if (s === "offline" || s === "error" || s === "dirty") void save();
+    };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onOnline);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onOnline);
     };
-  }, [readOnly, refresh]);
+  });
 
   // アンマウント時: タイマーを片付け、debounce 待ちの編集があればその場で保存する。
   // 保存中なら完了時のフォローアップ保存 (save 内のタイマー) に任せる。
-  // オフラインなら送っても届かない (離脱前に useBlocker で確認済み) ので何もしない
-  useEffect(() => {
-    return () => {
-      cancelTimer();
-      const pruned = pruneExpired(latestRef.current, savedRef.current, Date.now());
-      const saved = pruned
-        ? savedRef.current.filter((s) => !pruned.expiredIds.has(s.id ?? ""))
-        : savedRef.current;
-      const draft = toDraft(pruned?.next ?? latestRef.current);
-      if (!inFlightRef.current && !isOffline() && !sameDraft(draft, saved)) {
-        if (overLimitMessage(draft) !== null) return;
-        const base = savedRef.current;
-        void putBoard(userId, revisionRef.current, draft)
-          .catch(async (e) => {
-            if (!(e instanceof StaleError)) throw e;
-            // 別の場所で保存されていた: 取り直して手元の変更を重ね、1 回だけ保存し直す
-            const requestedAt = performance.now();
-            const remote = await getBoard(userId);
-            const merged = toDraft(
-              mergeBoard(
-                latestRef.current,
-                base,
-                remote.sections,
-                registeredAsOfRef.current(remote.tags, requestedAt),
-              ),
-            );
-            if (overLimitMessage(merged) !== null) return;
-            await putBoard(userId, remote.revision, merged);
-          })
-          .catch(() => {
-            // 離脱後なので UI には出せない。ネットワーク断ならその編集は失われる (スコープ外)
-          });
-      }
-    };
-    // マウント時に一度だけ実行する (readOnly はマウント後に変わらない: 変わるときは key で作り直される)
-  }, []);
-
-  // オンラインに復帰したら、オフラインで保存できなかった分 (や失敗したまま残っている分) を再送する
-  useEffect(() => {
-    if (readOnly) return;
-    const onOnline = () => {
-      const s = statusRef.current;
-      if (s === "offline" || s === "error" || s === "dirty") void save();
-    };
-    window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
-  }, [readOnly, save]);
+  // オフラインなら送っても届かない (離れる前に useBeforeLeave で確認済み) ので何もしない。
+  // 読むのは signal ではなく控え (latestRef など) だけ: 片付けの最中は、書いたものが反映されるのを待てない
+  onSettled(() => () => {
+    cancelTimer();
+    const pruned = pruneExpired(latestRef.current, saved, Date.now());
+    const base = pruned ? saved.filter((s) => !pruned.expiredIds.has(s.id ?? "")) : saved;
+    const draft = toDraft(pruned?.next ?? latestRef.current);
+    if (inFlight || isOffline() || sameDraft(draft, base)) return;
+    if (overLimitMessage(draft) !== null) return;
+    const before = saved;
+    void putBoard(userId, revision, draft)
+      .catch(async (e) => {
+        if (!(e instanceof StaleError)) throw e;
+        // 別の場所で保存されていた: 取り直して手元の変更を重ね、1 回だけ保存し直す
+        const requestedAt = performance.now();
+        const remote = await getBoard(userId);
+        const merged = toDraft(
+          mergeBoard(
+            latestRef.current,
+            before,
+            remote.sections,
+            registeredAsOf(remote.tags, requestedAt),
+          ),
+        );
+        if (overLimitMessage(merged) !== null) return;
+        await putBoard(userId, remote.revision, merged);
+      })
+      .catch(() => {
+        // 離脱後なので UI には出せない。ネットワーク断ならその編集は失われる (スコープ外)
+      });
+  });
 
   // ヘッダーのアイコン (SaveStatusIcon) に出す保存状態 (編集中のときだけ。閲覧のみなら null)
-  const saveState: SaveState | null = readOnly
-    ? null
-    : { status, errorMessage, retry: () => void save() };
+  const retry = () => void save();
+  const saveState = () =>
+    readOnly ? null : { status: status(), errorMessage: errorMessage(), retry };
 
   // 未保存の内容がある間はタブを閉じる / リロード前に確認を出す
-  const unsaved = status !== "saved";
-  useEffect(() => {
-    if (!unsaved) return;
-    const handler = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [unsaved]);
+  createEffect(
+    () => status() !== "saved",
+    (unsaved) => {
+      if (!unsaved) return;
+      const handler = (e: BeforeUnloadEvent) => e.preventDefault();
+      window.addEventListener("beforeunload", handler);
+      return () => window.removeEventListener("beforeunload", handler);
+    },
+  );
 
   // オフラインで保存できていない変更がある間は、SPA 内の遷移も確認してから (アンマウント時の
   // 保存が届かず、入力内容が失われるため)。オンラインなら unmount 時にその場で保存するので確認しない。
   // 確認するかは描画時の status ではなく移る時点で決める: オフラインになっても描画は起きず、
-  // 通信できなかった後の入力で status は dirty に戻るので、描画時に決めると自動保存の前の移動を止められない (HAY-54)
-  const confirmLeave = useCallback(() => {
-    if (!hasChanges() || !(isOffline() || unreachableRef.current)) return false;
+  // 通信できなかった後の入力で status は dirty に戻るので、描画時に決めると自動保存の前の移動を止められない (HAY-54)。
+  // タブを閉じる / リロードは上の beforeunload で扱う (ルーターはそこまでは見ない)
+  const confirmLeave = () => {
+    if (!hasChanges() || !(isOffline() || unreachable)) return false;
     return !window.confirm(
       "オフラインのため未保存の変更を保存できません。このページを離れると変更は失われます。移動しますか?",
     );
-  }, []);
-  useBlocker({
-    shouldBlockFn: confirmLeave,
-    disabled: readOnly,
-    // beforeunload は上の useEffect で扱う
-    enableBeforeUnload: false,
+  };
+  useBeforeLeave((e) => {
+    if (!readOnly && !e.defaultPrevented && confirmLeave()) e.preventDefault();
   });
 
   return { update, saveState };

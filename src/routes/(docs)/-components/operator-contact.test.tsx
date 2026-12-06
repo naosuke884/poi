@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { CONTACT_EMAIL, CONTACT_URL, OPERATOR_NAME } from "@/components/contact";
 import { createTestRouter, mount } from "@/lib/render-test";
 
-import { Route as PrivacyRoute } from "../privacy";
-import { Route as TermsRoute } from "../terms";
+import PrivacyPage from "../privacy";
+import TermsPage from "../terms";
 
 let container: HTMLElement;
 let unmount = () => {};
@@ -14,13 +14,12 @@ afterEach(() => {
 });
 
 const pages = [
-  ["プライバシーポリシー", PrivacyRoute.options.component],
-  ["利用規約", TermsRoute.options.component],
+  ["プライバシーポリシー", PrivacyPage],
+  ["利用規約", TermsPage],
 ] as const;
 
 describe("運営者と問い合わせ先", () => {
   it.each(pages)("%sに運営者の名前と問い合わせ先が書いてある (HAY-222)", (_name, Page) => {
-    if (!Page) throw new Error("ページが無い");
     const { WithRouter } = createTestRouter();
     ({ container, unmount } = mount(() => (
       <WithRouter>

@@ -2,14 +2,14 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import react from "@vitejs/plugin-react";
+import solid from "@solidjs/vite-plugin";
 import { build, type Plugin } from "vite";
 
 /** ランディングを HTML にしたファイル。Worker が / で返し (worker/site/pages.ts)、Service Worker も / で返す */
 export const LANDING_HTML = "landing.html";
 
 /** src/prerender.tsx の renderPages が返すページ (型は tsconfig.node の外なので import せず同じ形を書く) */
-type PrerenderedPage = { file: string; markup: string; routeId: string };
+type PrerenderedPage = { file: string; markup: string; source: string };
 
 /** client のビルドのチャンクのうち、ページの CSS を集めるのに要るところ */
 type ChunkInfo = { moduleIds: string[]; imports: string[]; css: string[] };
@@ -51,7 +51,7 @@ export function prerenderPages(): Plugin {
       const index = await readFile(path.join(outDir, "index.html"), "utf8");
       if (!index.includes('<div id="root"></div>')) this.error("index.html に空の #root が無い");
       for (const page of pages) {
-        const pageCss = routeCss(chunks, page.routeId);
+        const pageCss = routeCss(chunks, page.source);
         if (pageCss.length === 0)
           this.error(`${page.file} のルートのチャンクの CSS が見つからない`);
         const links = pageCss
@@ -71,11 +71,11 @@ export function prerenderPages(): Plugin {
 
 /**
  * ルートのファイルのモジュールを含むチャンクから、静的に読み込むチャンクをたどって CSS を集める。
- * ルートの id が / で終わるもの ("/(landing)/") はディレクトリ全体、それ以外 ("/(docs)/docs/guide") は
- * guide.tsx (分割されたものを含む) か guide/ の下をそのルートのファイルとみなす
+ * source (src/router.tsx の info.source) が / で終わるもの ("src/routes/(landing)/") はディレクトリ全体、
+ * それ以外 ("src/routes/(docs)/docs/guide") は guide.tsx か guide/ の下をそのルートのファイルとみなす
  */
-function routeCss(chunks: Map<string, ChunkInfo>, routeId: string): string[] {
-  const base = `/src/routes${routeId}`;
+function routeCss(chunks: Map<string, ChunkInfo>, source: string): string[] {
+  const base = `/${source}`;
   const isRouteModule = (id: string) =>
     base.endsWith("/") ? id.includes(base) : id.includes(`${base}.`) || id.includes(`${base}/`);
   const css = new Set<string>();
@@ -131,7 +131,8 @@ async function renderPages(root: string): Promise<PrerenderedPage[]> {
       // CSS Modules のクラス名は、postcss.config.cjs を含め client のビルドと同じ設定で作られる
       // (食い違っていないかは writeBundle の assertCssModuleClasses で確かめる)
       resolve: { tsconfigPaths: true },
-      plugins: [react(), pwaRegisterStub()],
+      // Solid のプラグインは build.ssr のモジュールをハイドレーションしない SSR の形にコンパイルする (ssr オプションは既定の false のまま)
+      plugins: [solid(), pwaRegisterStub()],
       build: {
         ssr: "src/prerender.tsx",
         outDir,
@@ -151,18 +152,18 @@ async function renderPages(root: string): Promise<PrerenderedPage[]> {
 }
 
 /**
- * VitePWA の virtual:pwa-register/react の代わり (Node では Service Worker を登録しない)。
- * 更新の知らせは出ていない状態 = ブラウザの最初の描画と同じ
+ * VitePWA の virtual:pwa-register/solid の代わり (Node では Service Worker を登録しない)。
+ * 更新の知らせは出ていない状態 = ブラウザの最初の描画と同じ。needRefresh などは本物と同じく [読む関数, 書く関数]
  */
 function pwaRegisterStub(): Plugin {
-  const id = "virtual:pwa-register/react";
+  const id = "virtual:pwa-register/solid";
   return {
     name: "poi:pwa-register-stub",
     resolveId: (source) => (source === id ? `\0${id}` : undefined),
     load: (resolved) =>
       resolved === `\0${id}`
         ? `export function useRegisterSW() {
-  return { needRefresh: [false, () => {}], offlineReady: [false, () => {}], updateServiceWorker: async () => {} };
+  return { needRefresh: [() => false, () => {}], offlineReady: [() => false, () => {}], updateServiceWorker: async () => {} };
 }`
         : undefined,
   };

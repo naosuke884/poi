@@ -6,18 +6,13 @@ import {
   TAG_MAX_REGISTERED,
 } from "@shared/constants";
 import { SUB_PAGES } from "@shared/site";
-import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { DocPage } from "../-components/DocPage";
 
 // 使い方とよくある質問 (ログイン不要)。検索の入口にもなるよう、できることを画面の言葉で説明する (issue #152)。
 // よくある質問は、質問の形の検索や AI 検索の回答に引用されやすいよう、質問を見出しにして答えを本文に書く。
 // 答えは折りたたまない (読み込んだだけで本文が読めるように。issue #151)
-export const Route = createFileRoute("/(docs)/docs/guide")({
-  component: Guide,
-});
-
-function Guide() {
+export default function GuidePage() {
   return (
     <DocPage title={SUB_PAGES["/docs/guide"].name}>
       <p>
@@ -139,7 +134,7 @@ function Guide() {
       <h2>アカウントを削除する</h2>
       <p>
         ユーザーメニューの「アカウント削除」で、アカウントと書いたメモをすべて削除できます。詳しくは
-        <Link to="/terms">利用規約</Link>と<Link to="/privacy">プライバシーポリシー</Link>
+        <a href="/terms">利用規約</a>と<a href="/privacy">プライバシーポリシー</a>
         をご覧ください。
       </p>
 
@@ -201,7 +196,7 @@ function Guide() {
         (送るのはタグの名前だけです)。また、リンクの題名を表示するために、poi
         のサーバーがリンク先のページを読み込みます (リンク先に送るのは URL
         だけです)。どちらも、利用者を特定する情報は送りません。取得する情報とその扱いは
-        <Link to="/privacy">プライバシーポリシー</Link>をご覧ください。
+        <a href="/privacy">プライバシーポリシー</a>をご覧ください。
       </p>
 
       <h3>どれくらいの量を書けますか？</h3>

@@ -11,7 +11,7 @@ import classes from "./Landing.module.css";
  */
 export function Landing() {
   return (
-    <div className={classes.page}>
+    <div class={classes.page}>
       <LandingHero />
       <FeatureSections />
       <SiteFooter />

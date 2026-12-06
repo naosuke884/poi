@@ -1,26 +1,28 @@
 // @vitest-environment jsdom
-import { createRoot, type Root } from "react-dom/client";
+import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { act, actSync } from "@/lib/render-test";
+import { act, actSync, mount } from "@/lib/render-test";
 
 import type { RunningAction } from "../../../-lib/use-account-actions";
 import { RunningStatus } from "./RunningStatus";
 
-let root: Root;
-let container: HTMLDivElement;
+// 描いた部品に渡す値。書き換えると同じ部品のまま中身が変わる
+const [action, setAction] = createSignal<RunningAction | null>(null);
+
+let container: HTMLElement;
+let unmount: () => void;
 
 beforeEach(() => {
-  container = document.createElement("div");
-  root = createRoot(container);
+  actSync(() => setAction(null));
+  ({ container, unmount } = mount(() => <RunningStatus action={action()} />));
 });
 
 afterEach(() => {
-  actSync(() => root.unmount());
+  unmount();
 });
 
-const render = (action: RunningAction | null) =>
-  act(async () => root.render(<RunningStatus action={action} />));
+const render = (next: RunningAction | null) => act(() => setAction(next));
 
 describe("RunningStatus", () => {
   it("ライブリージョンは実行前から置いておき、実行中の文言だけを入れ替える (issue #125)", async () => {

@@ -3,11 +3,10 @@
 import { EditorSelection } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { BOARD_MAX_LENGTH } from "@shared/constants";
-import { useNavigate } from "@tanstack/react-router";
-import { createRoot, type Root } from "react-dom/client";
+import { useNavigate } from "@solidjs/router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { act, createTestRouter } from "@/lib/render-test";
+import { act, createTestRouter, mount as mountUi } from "@/lib/render-test";
 
 import type { BoardSection } from "../../-lib/data/board";
 
@@ -234,7 +233,8 @@ beforeAll(() => {
 });
 
 let container: HTMLElement;
-let root: Root;
+/** 描いた板を外す (外した後や、まだ描いていないときは何もしない) */
+let unmount = () => {};
 /** ヘッダー (HeaderSlot) に出た「セクションを追加」ボタンを押す */
 async function addSection() {
   const button = [...container.querySelectorAll("[data-header-slot] button")].find(
@@ -250,15 +250,12 @@ let router: ReturnType<typeof createTestRouter>;
 let navigate: (to: string) => Promise<void>;
 function NavigateProbe() {
   const go = useNavigate();
-  navigate = (to) => go({ to });
+  navigate = async (to) => go(to);
   return null;
 }
 
 /** sections の板を userId (既定はログイン中のユーザー u) の板として開く */
 async function mount(sections: Partial<BoardSection>[], userId = "u") {
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
   const initial = sections.map((s, position) => ({
     id: `id-${position}`,
     userId: "u",
@@ -276,17 +273,31 @@ async function mount(sections: Partial<BoardSection>[], userId = "u") {
   await render(userId);
 }
 
-async function render(userId = "u") {
+/** 板を描き直す (前の板は外す)。Board は props を最初に一度だけ読むので、閲覧だけに変えるときも描き直す */
+async function render(userId = "u", readOnly = false) {
+  const tags = registered;
   await act(async () => {
-    root.render(
+    unmount();
+    const ui = mountUi(() => (
       <router.WithRouter>
         <NavigateProbe />
         <HeaderSlotProvider>
           <HeaderSlotTarget />
-          <Board sections={initialSections} revision="r0" tags={registered} userId={userId} />
+          <Board
+            sections={initialSections}
+            revision="r0"
+            tags={tags}
+            userId={userId}
+            readOnly={readOnly}
+          />
         </HeaderSlotProvider>
-      </router.WithRouter>,
-    );
+      </router.WithRouter>
+    ));
+    container = ui.container;
+    unmount = () => {
+      ui.unmount();
+      unmount = () => {};
+    };
   });
 }
 
@@ -314,8 +325,7 @@ beforeEach(() => {
   writeCachedUser({ id: "u", name: "U" });
 });
 afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
+  await act(async () => unmount());
 });
 
 /** 「元に戻す」のボタン (通知は body へのポータルに出る)。出ていなければ undefined */
@@ -541,7 +551,7 @@ describe("Board", () => {
     await mount([{ content: "- a" }]);
     await addSection();
     await type("- b");
-    await act(async () => root.unmount());
+    await act(async () => unmount());
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
@@ -552,8 +562,6 @@ describe("Board", () => {
       ],
     ]);
     expect(readCachedBoard("u")?.sections.map((s) => s.content)).toEqual(["- a", "- b"]);
-    // afterEach の unmount 用に空の root を用意し直す
-    root = createRoot(container);
   });
 
   it("別のセクションで文字を選択していても、クリックしたセクションの編集に切り替わる", async () => {
@@ -729,16 +737,7 @@ describe("Board", () => {
 
     it("閲覧だけの板 (オフライン) では押せない", async () => {
       await mount([{ content: "- [ ] a" }]);
-      await act(async () => {
-        root.render(
-          <router.WithRouter>
-            <HeaderSlotProvider>
-              <HeaderSlotTarget />
-              <Board sections={initialSections} revision="r0" userId="u" readOnly />
-            </HeaderSlotProvider>
-          </router.WithRouter>,
-        );
-      });
+      await render("u", true);
       expect(checkbox(0).disabled).toBe(true);
     });
   });
@@ -1745,8 +1744,7 @@ describe("Board: タグでの絞り込み", () => {
     register("仕事");
     await mount([{ content: "- a", tagId: idOf("仕事") }, { content: "- b" }]);
     await filterBy("仕事");
-    await act(async () => root.unmount());
-    container.remove();
+    await act(async () => unmount());
     await mount([{ content: "- c", tagId: idOf("仕事") }, { content: "- d" }], "v");
     expect(filterButton("すべて").getAttribute("aria-pressed")).toBe("true");
     expect(shown()).toEqual(["c", "d"]);

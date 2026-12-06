@@ -27,7 +27,7 @@ import { HEADING_RE } from "../markdown/markdown-syntax";
  * ソースはそのまま (記号を隠さない) で、見出し・箇条書きの記号・URL だけ見た目を MarkdownView に近づける
  * (iA Writer 風)。装飾は見た目を変えるだけで doc の文字は一切変えない (replace decoration は使わない)。
  *
- * React に依存しないモジュールにしてあるのは、jsdom + node でパーサーと装飾を単体で動かして確かめるため
+ * UI のフレームワークに依存しないモジュールにしてあるのは、jsdom + node でパーサーと装飾を単体で動かして確かめるため
  * (SectionEditor は sectionMarkdown() しか使わないが、部品を個別に export しているのもそのため)。
  *
  * `@codemirror/lang-markdown` は使わない: `@codemirror/lang-html` 一式を引き込んでバンドルが大きくなる。
@@ -260,7 +260,7 @@ export const sectionMarkdownDecorations = ViewPlugin.fromClass(
  * GFM の Autolink は `www.example.com` やメールアドレスもスキーム無しで URL にするので補う
  * (micromark の gfm-autolink-literal と同じ: www. は http://、メールアドレスは mailto:)。
  * [text](<url>) の `<>` は外す。スキーム付きは http(s): / mailto: だけ開く (javascript: などは null。
- * 表示側の react-markdown も href を空にする)。[text](/path) のような相対の URL も、開く先が無いので null
+ * 表示 (pipeline.ts の toSafeHast) も href を空にする)。[text](/path) のような相対の URL も、開く先が無いので null
  */
 export function urlHref(written: string): string | null {
   const text = written.replace(/^<(.*)>$/, "$1");

@@ -1,16 +1,13 @@
-import { Link, type LinkProps } from "@tanstack/react-router";
+import type { JSX } from "@solidjs/web";
 import {
+  children,
   createContext,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-  use,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+  createSignal,
+  createUniqueId,
+  onSettled,
+  Show,
+  useContext,
+} from "solid-js";
 
 import classes from "./Menu.module.css";
 
@@ -36,57 +33,108 @@ const MenuContext = createContext<MenuContextValue | null>(null);
  * 位置は CSS でボタンの下の中央に置き、画面からはみ出す分だけ JS で横にずらす。
  * popover 属性 + アンカー位置指定にしないのは、アンカー位置指定が Safari 26 からで、iPhone の古い Safari で位置が崩れるため
  */
-export function Menu({
-  label,
-  trigger,
-  onOpen,
-  children,
-}: {
+export function Menu(props: {
   /** ボタンの名前 (読み上げ用。中身の文字は狭い画面で隠すので aria-label にする) */
   label: string;
   /** ボタンの中身 (アイコンや名前) */
-  trigger: ReactNode;
+  trigger: JSX.Element;
   /** 開くたびに呼ぶ */
   onOpen?: () => void;
-  children: ReactNode;
+  children: JSX.Element;
 }) {
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = createSignal(false);
   // ポインターで開いたあいだ true。最初の項目 (アカウントを追加) の強調を消す (Menu.module.css の .flat)。
   // Safari は子要素のあるボタンをタップすると、その後の focus() を :focus-visible とみなす
   // (WebKit 241408)。iPhone ではホーム画面から開いた直後のタップがこれに当たり、
   // 一度テキストを編集すると以降は当たらなくなる。:focus-visible では判定できない (HAY-15)
-  const [pointerOpened, setPointerOpened] = useState(false);
+  const [pointerOpened, setPointerOpened] = createSignal(false);
   // 開く click の前に、ポインターかキーかを pointerdown / keydown で覚えておく
-  const openedByPointer = useRef(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const triggerId = useId();
-  const menuId = useId();
+  let openedByPointer = false;
+  let root!: HTMLDivElement;
+  let trigger!: HTMLButtonElement;
+  const triggerId = createUniqueId();
+  const menuId = createUniqueId();
 
   const open = () => {
     setOpened(true);
-    setPointerOpened(openedByPointer.current);
-    openedByPointer.current = false;
-    onOpen?.();
+    setPointerOpened(openedByPointer);
+    openedByPointer = false;
+    props.onOpen?.();
   };
-  const close = ({ returnFocus }: { returnFocus: boolean }) => {
+  const close = (options: { returnFocus: boolean }) => {
     setOpened(false);
     // 閉じる前に移す: 項目にフォーカスがあるまま消すと、フォーカスが body に落ちる
-    if (returnFocus) triggerRef.current?.focus();
+    if (options.returnFocus) trigger.focus();
   };
 
-  // 開いたら最初の (使える) 項目へフォーカスを移す。描画の直後 (画面に出る前) に移し、
-  // 最初の矢印キーの前にフォーカスが項目にあるようにする
-  useLayoutEffect(() => {
-    if (!opened) return;
-    menuRef.current?.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus();
-  }, [opened]);
+  return (
+    <div ref={root} class={classes.root}>
+      {/* button にしてキーボード (Tab → Enter / Space) でも開けるようにする */}
+      <button
+        ref={trigger}
+        id={triggerId}
+        type="button"
+        class={classes.trigger}
+        aria-label={props.label}
+        aria-haspopup="menu"
+        aria-expanded={opened() ? "true" : "false"}
+        aria-controls={opened() ? menuId : undefined}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          openedByPointer = true;
+        }}
+        onKeyDown={(event) => {
+          // Enter / Space は続けて click が来る。ポインターのあとでも、キーで開いた扱いにする
+          if (event.key === "Enter" || event.key === " ") openedByPointer = false;
+        }}
+        onClick={() => (opened() ? close({ returnFocus: false }) : open())}
+      >
+        <span class={classes.triggerContent}>{props.trigger}</span>
+      </button>
+      <Show when={opened()}>
+        <MenuContext value={{ closeAfterSelect: () => close({ returnFocus: true }) }}>
+          <Dropdown
+            id={menuId}
+            labelledBy={triggerId}
+            flat={pointerOpened()}
+            root={root}
+            onClose={() => setOpened(false)}
+            onEscapeOrTab={() => close({ returnFocus: true })}
+            onKeyMove={() => setPointerOpened(false)}
+          >
+            {props.children}
+          </Dropdown>
+        </MenuContext>
+      </Show>
+    </div>
+  );
+}
+
+/** 開いている間だけ描く一覧。描いた直後に最初の項目へフォーカスを移し、はみ出す分だけ横にずらす */
+function Dropdown(props: {
+  id: string;
+  labelledBy: string;
+  /** 最初の項目の強調を消す (ポインターで開いたとき) */
+  flat: boolean;
+  /** メニュー全体 (ボタンを含む)。この外を押したら閉じる */
+  root: HTMLDivElement;
+  /** 外側を押したとき (フォーカスは押した先に任せる) */
+  onClose: () => void;
+  /** Esc / Tab。閉じてボタンへフォーカスを戻す */
+  onEscapeOrTab: () => void;
+  /** 修飾キー以外のキーを押したとき */
+  onKeyMove: () => void;
+  children: JSX.Element;
+}) {
+  let menu!: HTMLDivElement;
+
+  // 開いたら最初の (使える) 項目へフォーカスを移す。最初の矢印キーの前にフォーカスが項目にあるようにする
+  onSettled(() => {
+    menu.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus();
+  });
 
   // ボタンの中央の下に置いた一覧が画面からはみ出すなら、その分だけ横にずらす
-  useLayoutEffect(() => {
-    const menu = menuRef.current;
-    if (!opened || !menu) return;
+  onSettled(() => {
     const place = () => {
       menu.style.setProperty("--menu-shift", "0px");
       const rect = menu.getBoundingClientRect();
@@ -99,23 +147,20 @@ export function Menu({
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
-  }, [opened]);
+  });
 
   // 外側を押したら閉じる (フォーカスは押した先に任せる)。ボタンも内側に数える。
   // 外側に数えると、押した pointerdown で閉じ、続く click でまた開いてしまう
-  useEffect(() => {
-    if (!opened) return;
+  onSettled(() => {
     const onPointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && rootRef.current?.contains(event.target)) return;
-      setOpened(false);
+      if (event.target instanceof Node && props.root.contains(event.target)) return;
+      props.onClose();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [opened]);
+  });
 
-  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const menu = menuRef.current;
-    if (!menu) return;
+  const onKeyDown = (event: KeyboardEvent) => {
     const items = [...menu.querySelectorAll<HTMLElement>(ITEM_SELECTOR)];
     const current = items.findIndex((item) => item === document.activeElement);
     const focusAt = (index: number) => {
@@ -137,58 +182,30 @@ export function Menu({
         break;
       case "Escape":
         event.preventDefault();
-        close({ returnFocus: true });
+        props.onEscapeOrTab();
         return;
       case "Tab":
         // preventDefault しない: ボタンへ戻したフォーカスから、ブラウザが次 (前) の要素へ進める
-        close({ returnFocus: true });
+        props.onEscapeOrTab();
         return;
     }
     // ポインターで開いたあとでも、キーで項目を動かし始めたら強調を戻す (修飾キーだけでは戻さない)
-    if (!["Shift", "Control", "Alt", "Meta"].includes(event.key)) setPointerOpened(false);
+    if (!["Shift", "Control", "Alt", "Meta"].includes(event.key)) props.onKeyMove();
   };
 
   return (
-    <div ref={rootRef} className={classes.root}>
-      {/* button にしてキーボード (Tab → Enter / Space) でも開けるようにする */}
-      <button
-        ref={triggerRef}
-        id={triggerId}
-        type="button"
-        className={classes.trigger}
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={opened}
-        aria-controls={opened ? menuId : undefined}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          openedByPointer.current = true;
-        }}
-        onKeyDown={(event) => {
-          // Enter / Space は続けて click が来る。ポインターのあとでも、キーで開いた扱いにする
-          if (event.key === "Enter" || event.key === " ") openedByPointer.current = false;
-        }}
-        onClick={() => (opened ? close({ returnFocus: false }) : open())}
-      >
-        <span className={classes.triggerContent}>{trigger}</span>
-      </button>
-      {opened && (
-        <MenuContext value={{ closeAfterSelect: () => close({ returnFocus: true }) }}>
-          {/* 子は menuitem と見出し・区切りだけにする。menu の子に他の役割の要素があると支援技術が構造を取り違える */}
-          <div
-            ref={menuRef}
-            id={menuId}
-            role="menu"
-            aria-labelledby={triggerId}
-            aria-orientation="vertical"
-            tabIndex={-1}
-            className={[classes.dropdown, pointerOpened && classes.flat].filter(Boolean).join(" ")}
-            onKeyDown={onMenuKeyDown}
-          >
-            {children}
-          </div>
-        </MenuContext>
-      )}
+    // 子は menuitem と見出し・区切りだけにする。menu の子に他の役割の要素があると支援技術が構造を取り違える
+    <div
+      ref={menu}
+      id={props.id}
+      role="menu"
+      aria-labelledby={props.labelledBy}
+      aria-orientation="vertical"
+      tabindex={-1}
+      class={[classes.dropdown, props.flat && classes.flat]}
+      onKeyDown={onKeyDown}
+    >
+      {props.children}
     </div>
   );
 }
@@ -196,67 +213,70 @@ export function Menu({
 type ItemOptions = {
   /** 赤い文字にする (ログアウトやアカウント削除) */
   danger?: boolean;
-  onClick?: (event: MouseEvent<HTMLElement>) => void;
+  onClick?: (event: MouseEvent) => void;
 };
 
-function useItemProps({ danger, onClick }: ItemOptions) {
-  const ctx = use(MenuContext);
+/** 項目に共通の属性。button / a に展開する */
+function useItemProps(options: ItemOptions) {
+  const ctx = useContext(MenuContext);
   return {
     role: "menuitem",
     // 項目は Tab では辿らず、矢印キーで移る
-    tabIndex: -1,
+    tabindex: -1,
     "data-menu-item": "",
-    className: [classes.item, danger && classes.danger].filter(Boolean).join(" "),
+    get class() {
+      return [classes.item, options.danger && classes.danger];
+    },
     // 押してもフォーカスを動かさない (ボタンへ戻すのは閉じるときにまとめて行う)
     onMouseDown: (event: MouseEvent) => event.preventDefault(),
-    onClick: (event: MouseEvent<HTMLElement>) => {
-      onClick?.(event);
+    onClick: (event: MouseEvent) => {
+      options.onClick?.(event);
       ctx?.closeAfterSelect();
     },
   } as const;
 }
 
 /** 押すと処理を行う項目 */
-export function MenuItem({
-  disabled,
-  leftSection,
-  children,
-  ...options
-}: ItemOptions & { disabled?: boolean; leftSection?: ReactNode; children: ReactNode }) {
-  const props = useItemProps(options);
+export function MenuItem(
+  props: ItemOptions & { disabled?: boolean; leftSection?: JSX.Element; children: JSX.Element },
+) {
+  const item = useItemProps(props);
+  const leftSection = children(() => props.leftSection);
   return (
-    <button type="button" disabled={disabled} {...props}>
-      {leftSection && <span className={classes.itemSection}>{leftSection}</span>}
-      <span className={classes.itemLabel}>{children}</span>
+    <button type="button" disabled={props.disabled} {...item}>
+      <Show when={leftSection()}>
+        <span class={classes.itemSection}>{leftSection()}</span>
+      </Show>
+      <span class={classes.itemLabel}>{props.children}</span>
     </button>
   );
 }
 
-/** アプリ内のページへの項目 */
-export function MenuLink({ to, children }: { to: LinkProps["to"]; children: ReactNode }) {
-  const props = useItemProps({});
+/** アプリ内のページへの項目 (ルーターが移る) */
+export function MenuLink(props: { href: string; children: JSX.Element }) {
+  const item = useItemProps({});
   return (
-    <Link to={to} {...props}>
-      <span className={classes.itemLabel}>{children}</span>
-    </Link>
+    <a href={props.href} {...item}>
+      <span class={classes.itemLabel}>{props.children}</span>
+    </a>
   );
 }
 
 /** アプリの外 (mailto: など) への項目 */
-export function MenuAnchor({ href, children }: { href: string; children: ReactNode }) {
-  const props = useItemProps({});
+export function MenuAnchor(props: { href: string; children: JSX.Element }) {
+  const item = useItemProps({});
   return (
-    <a href={href} {...props}>
-      <span className={classes.itemLabel}>{children}</span>
+    <a href={props.href} {...item}>
+      <span class={classes.itemLabel}>{props.children}</span>
     </a>
   );
 }
 
 /** 項目の上に出す小さな見出し (操作できない) */
-export function MenuLabel({ children }: { children: ReactNode }) {
-  return <div className={classes.label}>{children}</div>;
+export function MenuLabel(props: { children: JSX.Element }) {
+  return <div class={classes.label}>{props.children}</div>;
 }
 
 export function MenuDivider() {
-  return <div className={classes.divider} />;
+  return <div class={classes.divider} />;
 }

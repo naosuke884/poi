@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createSignal } from "solid-js";
 
 import { Button } from "@/components/Button";
 
@@ -10,7 +10,7 @@ import typography from "@/components/typography.module.css";
  * アプリ内ブラウザから Safari / Chrome を直接開く方法は OS やアプリごとに違って確実ではないので、URL のコピーにとどめる
  */
 export function OpenInBrowserNotice() {
-  const [copyResult, setCopyResult] = useState<string>("");
+  const [copyResult, setCopyResult] = createSignal("");
   const copyUrl = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}/`);
@@ -20,17 +20,17 @@ export function OpenInBrowserNotice() {
     }
   };
   return (
-    <div className={classes.notice}>
-      <p className={`${classes.text} ${classes.inAppNote}`}>
+    <div class={classes.notice}>
+      <p class={[classes.text, classes.inAppNote]}>
         アプリ内のブラウザでは Google でログインできません。Safari や Chrome
         などのブラウザで開いてください。
       </p>
-      <Button size="md" className={classes.copyButton} onClick={() => void copyUrl()}>
+      <Button size="md" class={classes.copyButton} onClick={() => void copyUrl()}>
         URL をコピー
       </Button>
       {/* 結果を読み上げるため、空のときも置いておく */}
-      <p className={`${typography.sm} ${classes.text}`} role="status">
-        {copyResult}
+      <p class={[typography.sm, classes.text]} role="status">
+        {copyResult()}
       </p>
     </div>
   );
