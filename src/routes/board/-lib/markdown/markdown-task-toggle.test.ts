@@ -49,6 +49,11 @@ describe("表示のチェックボックスを押したときの元テキスト"
     expect(check("> - [ ] a\n> - [ ] b", 1, true)).toBe("> - [ ] a\n> - [x] b");
   });
 
+  it("記号だけの行の次の行に [ ] を書いた項目でも書き換える", () => {
+    expect(check("-\n  [ ] a", 0, true)).toBe("-\n  [x] a");
+    expect(check("> -\n>   [ ] a", 0, true)).toBe("> -\n>   [x] a");
+  });
+
   it("コードブロックの中の - [ ] は数えず、その後ろの項目を書き換える", () => {
     expect(check("```\n- [ ] x\n```\n\n- [ ] a", 0, true)).toBe("```\n- [ ] x\n```\n\n- [x] a");
   });

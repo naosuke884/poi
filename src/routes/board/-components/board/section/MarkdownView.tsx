@@ -178,12 +178,19 @@ export function MarkdownView({
       onKeyDown={
         editable
           ? (e: KeyboardEvent<HTMLDivElement>) => {
-              // 中のリンクにフォーカスがあるときは何もしない (リンクの操作に任せる)
-              if (e.target !== e.currentTarget) return;
-              if (e.key === "Enter") {
+              // 中のリンクにフォーカスがあるときは何もしない (リンクの操作に任せる)。
+              // チェックボックスは ↑↓ を使わないので、そこからも隣のセクションへ移れるようにする
+              // (止めると、チェックボックスのあるセクションでキーボードの移動が引っかかる)
+              const self = e.target === e.currentTarget;
+              const fromCheckbox = (e.target as HTMLElement).matches('input[type="checkbox"]');
+              if (self && e.key === "Enter") {
                 e.preventDefault();
                 onEdit(content.length);
-              } else if (onNavigate && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+              } else if (
+                (self || fromCheckbox) &&
+                onNavigate &&
+                (e.key === "ArrowUp" || e.key === "ArrowDown")
+              ) {
                 if (onNavigate(e.key === "ArrowUp" ? -1 : 1)) e.preventDefault();
               }
             }

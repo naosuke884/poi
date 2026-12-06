@@ -6,8 +6,11 @@ import { LIST_MARKER_SOURCE } from "./markdown-syntax";
  * それを含む項目 (li) の data-pos (rehypeSourcePositions) の先頭、つまり記号の位置から `[ ]` を探す
  */
 
-// 項目の先頭: インデント + 記号 + 空白 + [ ] / [x] / [X]。[1] が括弧の中の 1 文字
-const TASK_ITEM_RE = new RegExp(String.raw`^[ \t]*(?:${LIST_MARKER_SOURCE})[ \t]+\[([ xX])\]`);
+// 項目の先頭: インデント + 記号 + 空白 (または改行と次の行の字下げ・引用の >) + [ ] / [x] / [X]。
+// [1] が括弧の中の 1 文字
+const TASK_ITEM_RE = new RegExp(
+  String.raw`^[ \t]*(?:${LIST_MARKER_SOURCE})(?:[ \t]+|[ \t]*\r?\n[ \t>]*)\[([ xX])\]`,
+);
 
 /** チェックボックスの項目が始まる元テキストの位置 (項目の data-pos が無い・壊れているときは null) */
 export function taskItemStart(checkbox: Element): number | null {
