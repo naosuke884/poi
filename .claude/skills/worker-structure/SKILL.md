@@ -150,7 +150,7 @@ When adding a route under `src/routes`, add its path to `PAGE_PATHS` (the sitema
 - Values from worker must not reach src: a value import would bundle Worker code (Drizzle, Better Auth) into the browser. Nothing lints this; `import type` is the guard, so keep it.
   If src needs a worker value (a constant, a limit, a pure function), move it to `shared/` instead.
 - `shared/` is its own TS project (`tsconfig.shared.json`, `lib: ES2023`, no DOM or Workers types), so code there must run in both runtimes. Keep it free of `c.env`, D1, `window`, etc.; typecheck fails if you use them.
-- Nothing prevents worker from importing src; don't.
+- Nothing prevents worker from importing src; don't. The one exception is `worker/board/concurrent-saves.test.ts`, which drives the real board routes with the client's save and merge functions. It is excluded from `tsconfig.worker.json`, typechecked by `tsconfig.worker-src-test.json`, and exempted from the import lint rules in `vite.config.ts`.
 
 ## After changing worker/ or shared/
 

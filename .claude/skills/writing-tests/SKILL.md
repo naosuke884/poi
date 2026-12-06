@@ -127,6 +127,9 @@ Nothing carries over between tests, so there is no `beforeEach` cleanup. Each D1
 5. `it.each` can't receive fixtures. Use `it.for([...])("%s …", async ([a, b], { request }) => …)`.
 
 The route test covers what only a real DB shows: batching, limits, concurrency (`Promise.all` of two PUTs gives one 200 and one 409), JSON round-trips. Edge cases of the decision itself belong in the pure test (`board-sync.test.ts`).
+
+`worker/board/concurrent-saves.test.ts` is a fast-check model-based test (`fc.commands`): several tabs edit, save, take a 409 Stale and merge (`mergeBoard`), while the clock moves (`vi.useFakeTimers({ toFake: ["Date"] })`) and the Cron sweep runs. It uses one D1 for all runs and empties the tables at the start of each run. When a save or merge rule changes, add the new step as a command there, and check that the properties still fail when the rule is broken. Each run uses a new random seed; to replay a failure from CI, pass the `seed` and `path` printed with the counterexample to `fc.assert` (`{ seed, path, endOnFailure: true }`). Tags, the save on unmount and edits made while a save is in flight are not modelled yet.
+
 Backend layout rules are in the `worker-structure` skill.
 
 ## Boundary tests
