@@ -58,23 +58,46 @@ export function nearestInFilter<T>(
   return sections.slice(index).find(fits) ?? sections.slice(0, index).findLast(fits);
 }
 
+/** 絞り込みのバーに出すタブ: タグ (id を並べる順) と、「タグなし」を出すか。「すべて」は常に出す */
+export type FilterTabs = { tagIds: string[]; untagged: boolean };
+
 /**
- * 絞り込みのバーに並べるタグの順: 付いているメモ (書いてあるセクション) の多いものから。同じ数なら tags の順のまま。
+ * いまのメモで決める絞り込みのバーのタブ: 付いているメモ (書いてあるセクション) のあるタグを多いものから
+ * (同じ数なら tags の順のまま)、「タグなし」はタグの無いメモがあるときだけ。選んでいるタブ (filter) はメモが無くても出す
+ * (押したタブが消えると、何で絞り込んでいるか見えない)。
  * 書いていないセクション (書く場所) は数えない: 絞り込み中に「セクションを追加」すると絞り込みのタグが付く (fitToFilter) ので、
- * 数えると、「セクションを追加」を押しただけで (まだ何も書いていないのに) 並びが変わる
+ * 数えると、何も書いていないのにタブが出る
  */
-export function byMemoCount<T extends { id: string }>(
-  tags: T[],
+export function filterTabs(
+  tags: { id: string }[],
   sections: { content: string; tagId: string | null }[],
-): T[] {
+  filter: TagFilter,
+): FilterTabs {
   const registered = new Set(tags.map((t) => t.id));
-  const counts = new Map<string, number>();
+  const counts = new Map<string | null, number>();
   for (const s of sections) {
+    if (isBlank(s)) continue;
     const tagId = effectiveTagId(s.tagId, registered);
-    if (tagId !== null && !isBlank(s)) counts.set(tagId, (counts.get(tagId) ?? 0) + 1);
+    counts.set(tagId, (counts.get(tagId) ?? 0) + 1);
   }
-  const count = (t: T) => counts.get(t.id) ?? 0;
-  return tags.toSorted((a, b) => count(b) - count(a));
+  const count = (id: string) => counts.get(id) ?? 0;
+  const selected = (id: string) => filter.kind === "tag" && filter.tagId === id;
+  return {
+    tagIds: tags
+      .filter((t) => count(t.id) > 0 || selected(t.id))
+      .toSorted((a, b) => count(b.id) - count(a.id))
+      .map((t) => t.id),
+    untagged: counts.has(null) || filter.kind === "untagged",
+  };
+}
+
+/**
+ * tagIds (filterTabs で決めた並び) のタグを、今の登録の一覧 (tags) から取り出して並べる。登録を消したタグは除く。
+ * 並びをタグそのものでなく id で持つのは、名前やアイコンの変更を次に並べ直すまで待たずに出すため
+ */
+export function tabTags<T extends { id: string }>(tags: T[], tagIds: readonly string[]): T[] {
+  const byId = new Map(tags.map((t) => [t.id, t]));
+  return tagIds.flatMap((id) => byId.get(id) ?? []);
 }
 
 export function sameFilter(a: TagFilter, b: TagFilter): boolean {
