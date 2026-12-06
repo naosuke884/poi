@@ -136,12 +136,12 @@ describe("loadBoard", () => {
   });
 });
 
-describe("loadBoardPage: 未ログインなら null を返し、ページがランディングへ転送する (issue #156)", () => {
+describe("loadBoardPage: 未ログインなら null (ページがランディングへ移す。issue #156)", () => {
   it("ログイン済みなら板を返す", async () => {
     expect(await loadBoardPage()).toMatchObject({ sections, userId: "me" });
   });
 
-  it("サーバが未ログインと答えたら、ユーザー情報のキャッシュを消して / へ", async () => {
+  it("サーバが未ログインと答えたら、ユーザー情報のキャッシュを消して null", async () => {
     writeCachedUser(session.user);
     server.session = null;
     expect(await loadBoardPage()).toBeNull();
@@ -149,7 +149,7 @@ describe("loadBoardPage: 未ログインなら null を返し、ページがラ�
     expect(readCachedUser()).toBeNull();
   });
 
-  it("板の取得でセッション切れ (401) が分かったときも / へ", async () => {
+  it("板の取得でセッション切れ (401) が分かったときも、ユーザー情報のキャッシュを消して null", async () => {
     writeCachedUser(session.user);
     // ログイン状態を確かめた後、板の GET の間にセッションが切れた
     server.onBoardGet = () => {
