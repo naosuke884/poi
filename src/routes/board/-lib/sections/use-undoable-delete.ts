@@ -1,4 +1,4 @@
-import { type Accessor, createSignal, onCleanup } from "solid-js";
+import { type Accessor, createSignal, onSettled } from "solid-js";
 
 import type { EditableSection } from "../data/board";
 import { type RemovedSection, removeSection as removeSectionAt, restoreSection } from "./board-ops";
@@ -83,7 +83,7 @@ export function useUndoableDelete(options: {
     returnFocus = null;
     setDeleted(null);
   };
-  onCleanup(stopTimer);
+  onSettled(() => stopTimer);
   const removeSection = (key: string, deleteFocus: DeleteFocus) => {
     const r = removeSectionAt(latestRef.current, key);
     if (!r) return;

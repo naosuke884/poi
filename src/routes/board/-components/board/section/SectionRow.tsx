@@ -79,6 +79,7 @@ export type SectionRefs = {
  */
 function useRegister<T>(map: Map<string, T>, key: string) {
   let registered: T | undefined;
+  // onSettled の返す片付けにはしない: 登録は ref (落ち着く前) で行うので、落ち着く前に消えたときも外せるように
   onCleanup(() => {
     if (registered !== undefined && map.get(key) === registered) map.delete(key);
   });
