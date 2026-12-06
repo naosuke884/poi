@@ -7,7 +7,7 @@ import { readCachedBoard, writeCachedBoard } from "./board-cache";
 import { getLoginState, type LoginContext } from "./login-state";
 import type { Tag } from "./tags";
 
-/** 板 (/board) の loader が返すもの */
+/** 板 (/board) のページのデータ (boardQuery) */
 export type BoardData = {
   sections: BoardSection[];
   /** sections の時点の板の版 (保存時に送る。一度も保存されていない / オフラインのキャッシュ表示では null) */
@@ -69,7 +69,7 @@ export async function loadBoard(session: LoginContext["session"]): Promise<Board
   if (!res.ok) throw new Error("板の取得に失敗しました");
   const { sections, revision, tags } = await res.json();
   // 登録済みのタグはここでは書かない: 開いた板 (useBoardTags) が、開いたときと一覧を変えたときに書く。
-  // 板を開いたまま loader がもう一度動いたとき (オンライン復帰など)、その一覧は板の持つ一覧より古いことがある
+  // 板を開いたままデータを取り直したとき (revalidate。オンライン復帰など)、その一覧は板の持つ一覧より古いことがある
   writeCachedBoard(userId, { sections }, requestedAt);
   return { sections, revision, tags, offline: false, cachedAt: null, userId };
 }

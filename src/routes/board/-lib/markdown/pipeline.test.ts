@@ -23,7 +23,7 @@ const elements = (tree: Root) => {
   return names;
 };
 
-describe("表示用の hast にするときの安全のための既定 (react-markdown 10 と同じ)", () => {
+describe("表示用の hast にするときの安全のための既定", () => {
   it("javascript: などのリンク先は空にする", () => {
     expect(hrefOf("[a](javascript:alert(1))")).toBe("");
     expect(hrefOf("[a](JavaScript:alert(1))")).toBe("");

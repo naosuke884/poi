@@ -6,7 +6,7 @@ import type { BoardSection } from "./board";
 import type { Tag } from "./tags";
 
 // オフライン閲覧用の板のキャッシュ (localStorage)。
-// - 取得 / 保存が成功するたびに上書きし、loader が fetch に失敗したときだけ読む。
+// - 取得 / 保存が成功するたびに上書きし、板のデータの取得 (board-loader) が fetch に失敗したときだけ読む。
 //   ただし今のキャッシュより古い内容では上書きしない (writeCachedBoard の asOf)
 // - キーはユーザー id ごとに分ける (別アカウントでログインし直しても混ざらない)
 // - ログアウト時などは clearOfflineCaches (src/lib/offline-caches.ts) 経由で消す。
