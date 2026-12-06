@@ -30,9 +30,11 @@ export function BoardView(props: { data: BoardData }) {
   // アカウント切り替えでは userId (板のデータ由来。上記) が変わるので、作り直して切り替え先の板にする (issue #52)
   const boardKey = () => `${props.data.userId}-${readOnly() ? "offline" : "online"}`;
   // 板を開いたら先頭から見せる (スクロールしたページから移ってくると、その高さのまま出ることがある)。
-  // 取り直し (オンライン復帰など) ではこのコンポーネントは作り直されないので、そのときは動かさない
+  // 取り直し (オンライン復帰など) ではこのコンポーネントは作り直されないので、そのときは動かさない。
+  // ブラウザの「戻る」ではルーターが同じ settle の後で前の高さへ戻すので、その後に回す
+  // (ルーター全体の scrollRestoration を切ると、文書のページの「戻る」まで先頭に戻ってしまう)
   onSettled(() => {
-    window.scrollTo({ top: 0 });
+    queueMicrotask(() => window.scrollTo({ top: 0 }));
   });
   return (
     // 並びの間隔 (gap) は付けず、注意書きとの間隔は Alert の下の余白で取る (常在の空のライブリージョンに間隔が付かないように)
