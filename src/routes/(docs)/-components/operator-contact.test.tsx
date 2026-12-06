@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { CONTACT_EMAIL, CONTACT_URL, OPERATOR_NAME } from "@/components/contact";

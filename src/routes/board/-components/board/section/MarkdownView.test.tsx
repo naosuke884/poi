@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { type ComponentProps, createSignal } from "solid-js";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 

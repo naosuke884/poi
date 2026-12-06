@@ -1,5 +1,3 @@
-// @vitest-environment jsdom
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { act, actSync, mount as mountUi } from "@/lib/render-test";

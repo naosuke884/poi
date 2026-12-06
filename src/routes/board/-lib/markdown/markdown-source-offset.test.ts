@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import remarkGfm from "remark-gfm";
 import { describe, expect, it } from "vite-plus/test";
 

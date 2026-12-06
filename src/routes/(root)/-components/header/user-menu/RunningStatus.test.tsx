@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 

@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { useBeforeLeave } from "@solidjs/router";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
