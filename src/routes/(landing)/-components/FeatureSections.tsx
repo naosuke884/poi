@@ -21,14 +21,16 @@ const FEATURES = [
 /** 特徴を一つずつ節にする。見出しの下に、それが起きるところを見せる図を置く (図は上から順に動く) */
 export function FeatureSections() {
   const turns = useFigureSequence(FEATURES.length);
+  // 番は描く前に図と組にしておく: <For> の index() から引くと、図の effect がそれを追わずに読むことになる (開発時に警告が出る)
+  const features = FEATURES.map((feature, index) => ({ ...feature, turn: turns[index]! }));
   return (
-    <For each={FEATURES}>
-      {(feature, index) => (
+    <For each={features}>
+      {(feature) => (
         <section aria-labelledby={feature.id} class={classes.feature}>
           <h2 id={feature.id} class={classes.sectionTitle}>
             {feature.title}
           </h2>
-          <Dynamic component={feature.Figure} turn={turns[index()]} />
+          <Dynamic component={feature.Figure} turn={feature.turn} />
         </section>
       )}
     </For>
