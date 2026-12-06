@@ -12,7 +12,8 @@ import { LIST_MARKER_SOURCE } from "./markdown-syntax";
  * 1. rehypeSourcePositions で各要素に元テキストの範囲 (data-pos="start-end") を付けておく
  * 2. クリックしたテキストノードとその中のオフセット (caretPositionFromPoint) から、その要素の範囲の中で
  *    テキストノードの文字列を順に探して位置を確定する (sourceOffsetAt)
- * 表示上のテキストはたいてい元テキストにそのまま含まれているのでこれで足りる。
+ * 表示上のテキストはたいてい元テキストにそのまま含まれている。箇条書きの続き行のインデントと引用の `>` だけは
+ * 元テキストにしか無いので、改行の直後に限って飛ばして合わせる (locateDisplayedText)。
  * 表示を縮めたリンク (markdown-link-labels.ts) は、その中をリンク全体を 1 つとして扱う。
  * エスケープ (`\*`) や文字参照 (`&amp;`) は表示の文字が元テキストに無いので対応が取れず、null になる
  * (呼び出し側が末尾などにフォールバックする。表示の文字から元の書き方を逆算するほどの価値は無い)
@@ -66,10 +67,10 @@ export function sourceOffsetAt(node: Node, offset: number, source: string): numb
       cursor = link[1] - start;
       continue;
     }
-    const i = region.indexOf(t.data, cursor);
-    if (i < 0) return null;
-    if (t === node) return start + i + Math.min(offset, t.data.length);
-    cursor = i + t.data.length;
+    const map = locateDisplayedText(region, t.data, cursor);
+    if (!map) return null;
+    if (t === node) return start + indexInMap(map, offset, cursor);
+    cursor = endOfMap(map, cursor);
   }
   return null;
 }
@@ -91,6 +92,89 @@ function markerLength(el: HTMLElement, region: string): number {
         ? HEADING_MARKER_RE
         : null;
   return re?.exec(region)?.[0].length ?? 0;
+}
+
+// 表示から省かれる行頭。引用の `>` (前の空白は何個でも、後ろの空白は 1 つ。入れ子は繰り返し) と、その後のインデント。
+// 箇条書きの続き行はインデントだけ。最短で飛ばす (linePrefixLength) ので、コードの中身として残る空白や
+// 引用符の直後に残る `>` は、飛ばす側ではなく表示の側に入る。
+// 行の途中は飛ばさない。飛ばすと、同じ文字が後ろにもう一度あるときそちらに当たる
+const LINE_PREFIX_RE = /^(?:[ \t]*>[ \t]?)*[ \t]*$/;
+
+/**
+ * region の cursor 以降で、表示テキスト text の各文字の位置。取れなければ null。
+ * まずは部分文字列として探す。続きの行は元テキストだけ行頭にインデントや `>` があるので、
+ * 表示が `a\nb` や ``` の中の `line1\nline2` のように改行を含むと、そのままでは見つからない。
+ * そのときは改行の直後に限って行頭を飛ばして合わせる。行頭以外 (強調の `*` やリンクの URL) は飛ばさない
+ */
+function locateDisplayedText(region: string, text: string, cursor: number): number[] | null {
+  const exact = region.indexOf(text, cursor);
+  if (exact >= 0) return Array.from({ length: text.length }, (_, k) => exact + k);
+  // 改行を含まないテキストは、行頭を飛ばさなくても indexOf で足りる (項目の 1 行目、強調の中など)。
+  // ここでも飛ばすと、記号の中の同じ文字に当たる
+  if (!text.includes("\n")) return null;
+  for (
+    let start = region.indexOf(text[0]!, cursor);
+    start >= 0;
+    start = region.indexOf(text[0]!, start + 1)
+  ) {
+    const map = alignSkippingLinePrefixes(region, text, start);
+    if (map) return map;
+  }
+  return null;
+}
+
+/** text が region[start] から始まるものとして、行頭だけ飛ばして 1 文字ずつ対応づける */
+function alignSkippingLinePrefixes(region: string, text: string, start: number): number[] | null {
+  const map: number[] = [];
+  let i = start;
+  for (let j = 0; j < text.length; j++) {
+    if (i < region.length && region[i] === text[j]) {
+      map[j] = i;
+      i++;
+      continue;
+    }
+    // 飛ばしてよいのは、表示側でも改行を消費した直後 (続きの行の行頭) だけ
+    if (j === 0 || text[j - 1] !== "\n") return null;
+    const lineEnd = region.indexOf("\n", i);
+    const sourceLine = region.slice(i, lineEnd < 0 ? region.length : lineEnd);
+    const dispNl = text.indexOf("\n", j);
+    const displayLine = text.slice(j, dispNl < 0 ? text.length : dispNl);
+    const skip = linePrefixLength(sourceLine, displayLine);
+    if (skip === null || skip === 0) return null;
+    i += skip;
+    if (i >= region.length || region[i] !== text[j]) return null;
+    map[j] = i;
+    i++;
+  }
+  return map;
+}
+
+/** displayLine が sourceLine の行頭記号の直後にあるときの、その記号の長さ。無ければ null */
+function linePrefixLength(sourceLine: string, displayLine: string): number | null {
+  // 空行は、行全体が行頭記号 (引用の `>` だけ、など) のときだけ対応する
+  if (displayLine === "") return LINE_PREFIX_RE.test(sourceLine) ? sourceLine.length : null;
+  let from = 0;
+  while (from <= sourceLine.length) {
+    const at = sourceLine.indexOf(displayLine, from);
+    if (at < 0) return null;
+    if (LINE_PREFIX_RE.test(sourceLine.slice(0, at))) return at;
+    from = at + 1;
+  }
+  return null;
+}
+
+/** map 上の offset 文字目 (text の末尾ならその直後) の、region 上の位置 */
+function indexInMap(map: number[], offset: number, fallback: number): number {
+  if (map.length === 0) return fallback;
+  if (offset <= 0) return map[0]!;
+  if (offset >= map.length) return map[map.length - 1]! + 1;
+  return map[offset]!;
+}
+
+/** map の最後の文字の直後。空なら fallback (カーソルを進めない) */
+function endOfMap(map: number[], fallback: number): number {
+  const last = map.at(-1);
+  return last === undefined ? fallback : last + 1;
 }
 
 /**
@@ -231,15 +315,24 @@ export function clientTopAtSourceOffset(
       cursor = link[1] - owner.start;
       continue;
     }
-    const i = region.indexOf(t.data, cursor);
-    if (i < 0) break;
-    const from = owner.start + i;
-    if (pos <= from + t.data.length) {
-      found = { node: t, offset: Math.max(0, pos - from) };
+    const map = locateDisplayedText(region, t.data, cursor);
+    if (!map) break;
+    const last = map.at(-1);
+    if (last === undefined) continue;
+    const rel = pos - owner.start;
+    if (rel <= last + 1) {
+      let at = map.length;
+      for (let k = 0; k < map.length; k++) {
+        if (map[k]! >= rel) {
+          at = k;
+          break;
+        }
+      }
+      found = { node: t, offset: at };
       break;
     }
     found = { node: t, offset: t.data.length };
-    cursor = i + t.data.length;
+    cursor = last + 1;
   }
   return (found && charTop(found.node, found.offset)) ?? owner.el.getBoundingClientRect().top;
 }
