@@ -69,7 +69,8 @@ export function sourceOffsetAt(node: Node, offset: number, source: string): numb
     }
     const map = locateDisplayedText(region, t.data, cursor);
     if (!map) return null;
-    if (t === node) return start + indexInMap(map, offset, cursor);
+    // 閉じていないコードブロックの末尾の改行 (元テキストに無い) の後ろは、範囲の外に出さない
+    if (t === node) return Math.min(start + indexInMap(map, offset, cursor), end);
     cursor = endOfMap(map, cursor);
   }
   return null;
@@ -124,6 +125,11 @@ function alignSkippingLinePrefixes(region: string, text: string, start: number):
       const skip = linePrefixLength(lineFrom(region, i), lineFrom(text, j));
       if (skip === null) return null;
       i += skip;
+    }
+    // 閉じていないコードブロックは、表示だけが中身の末尾に改行を足している
+    if (i === region.length && j === text.length - 1 && text[j] === "\n") {
+      map[j] = i;
+      break;
     }
     if (region[i] !== text[j]) return null;
     map[j] = i++;

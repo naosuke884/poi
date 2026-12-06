@@ -212,6 +212,37 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
   });
 });
 
+describe("閉じていないコードブロック (HAY-244)", () => {
+  const unclosed: [string, string][] = [
+    ["文書の末尾で", "```\nPq\nRs"],
+    ["箇条書きの中で", "- a\n\n  ```\n  Pq\n  Rs"],
+    ["次の項目の前で", "- a\n\n  ```\n  Pq\n  Rs\n- b"],
+    ["引用の中で", "> ```\n> Pq\n> Rs\n\nx"],
+  ];
+  for (const [name, source] of unclosed) {
+    it(`${name}閉じていないコードブロックも、どの行の文字もその位置に戻る`, async () => {
+      const node = textContaining(await renderLive(source), "Pq");
+      for (const glyph of ["P", "q", "R", "s"]) {
+        expect(sourceOffsetAt(node, node.data.indexOf(glyph), source)).toBe(source.indexOf(glyph));
+      }
+    });
+  }
+
+  it("閉じていないコードブロックの末尾は、最後の文字の直後に戻る", async () => {
+    const source = "> ```\n> Pq\n> Rs\n\nx";
+    const node = textContaining(await renderLive(source), "Pq");
+    const afterLast = source.indexOf("s") + 1;
+    expect(sourceOffsetAt(node, node.data.length - 1, source)).toBe(afterLast);
+    expect(sourceOffsetAt(node, node.data.length, source)).toBe(afterLast);
+  });
+
+  it("1 行だけの閉じていないコードブロックも、その文字の位置に戻る", async () => {
+    const source = "```\nPq";
+    const node = textContaining(await renderLive(source), "Pq");
+    expect(sourceOffsetAt(node, 1, source)).toBe(source.indexOf("q"));
+  });
+});
+
 const mounted: { unmount: () => void; host: HTMLElement }[] = [];
 afterEach(async () => {
   await act(async () => {
