@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+
+import { act, actSync } from "@/lib/render-test";
 
 import type { SaveState, SaveStatus } from "../../../-lib/sections/save-status";
 import { SaveStatusIcon } from "./SaveStatusIcon";
@@ -9,17 +10,13 @@ import { SaveStatusIcon } from "./SaveStatusIcon";
 let root: Root;
 let container: HTMLDivElement;
 
-beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
-
 beforeEach(() => {
   container = document.createElement("div");
   root = createRoot(container);
 });
 
 afterEach(() => {
-  act(() => root.unmount());
+  actSync(() => root.unmount());
 });
 
 const show = (status: SaveStatus | null, errorMessage: string | null = null) => {

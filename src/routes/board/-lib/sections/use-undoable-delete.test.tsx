@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import { act, useRef } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { useRef } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { actSync, mount } from "@/lib/render-test";
 
 import type { EditableSection } from "../data/board";
 import { UNDO_DELETE_MS, useUndoableDelete } from "./use-undoable-delete";
@@ -28,74 +29,69 @@ function Probe() {
   return null;
 }
 
-let root: Root;
-beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
-beforeEach(async () => {
+let unmount: () => void;
+beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  root = createRoot(document.createElement("div"));
-  await act(async () => root.render(<Probe />));
+  ({ unmount } = mount(() => <Probe />));
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
+afterEach(() => {
+  unmount();
   vi.useRealTimers();
 });
 
-const advance = (ms: number) => act(async () => vi.advanceTimersByTime(ms));
+const advance = (ms: number) => actSync(() => vi.advanceTimersByTime(ms));
 const remove = (returnFocus: (() => void) | null = null, viaKeyboard = false) =>
-  act(async () => hook.removeSection("b", { viaKeyboard, returnFocus }));
+  actSync(() => hook.removeSection("b", { viaKeyboard, returnFocus }));
 
 describe("useUndoableDelete (issue #112)", () => {
-  it("何もしなければ UNDO_DELETE_MS で消える", async () => {
-    await remove();
-    await advance(UNDO_DELETE_MS - 1);
+  it("何もしなければ UNDO_DELETE_MS で消える", () => {
+    remove();
+    advance(UNDO_DELETE_MS - 1);
     expect(hook.deleted?.removed.section.key).toBe("b");
-    await advance(1);
+    advance(1);
     expect(hook.deleted).toBeNull();
   });
 
-  it("ホバーやフォーカスがある間は消えず、両方離れてから数え直す", async () => {
-    await remove();
-    await act(async () => hook.holdUndo("hover", true));
-    await act(async () => hook.holdUndo("focus", true));
-    await advance(UNDO_DELETE_MS * 3);
+  it("ホバーやフォーカスがある間は消えず、両方離れてから数え直す", () => {
+    remove();
+    actSync(() => hook.holdUndo("hover", true));
+    actSync(() => hook.holdUndo("focus", true));
+    advance(UNDO_DELETE_MS * 3);
     expect(hook.deleted).not.toBeNull();
     // ホバーが外れても、フォーカスが残っていれば止めたまま
-    await act(async () => hook.holdUndo("hover", false));
-    await advance(UNDO_DELETE_MS * 3);
+    actSync(() => hook.holdUndo("hover", false));
+    advance(UNDO_DELETE_MS * 3);
     expect(hook.deleted).not.toBeNull();
-    await act(async () => hook.holdUndo("focus", false));
-    await advance(UNDO_DELETE_MS - 1);
+    actSync(() => hook.holdUndo("focus", false));
+    advance(UNDO_DELETE_MS - 1);
     expect(hook.deleted).not.toBeNull();
-    await advance(1);
+    advance(1);
     expect(hook.deleted).toBeNull();
   });
 
-  it("マウスで消したときは削除の直後に前後へフォーカスを戻し、キーボードでは閉じたときに戻す", async () => {
+  it("マウスで消したときは削除の直後に前後へフォーカスを戻し、キーボードでは閉じたときに戻す", () => {
     const back = vi.fn();
-    await remove(back, false);
+    remove(back, false);
     expect(back).toHaveBeenCalledTimes(1);
 
-    await act(async () => root.unmount());
-    root = createRoot(document.createElement("div"));
-    await act(async () => root.render(<Probe />));
+    unmount();
+    ({ unmount } = mount(() => <Probe />));
     back.mockClear();
-    await remove(back, true);
+    remove(back, true);
     expect(hook.deleted?.focusUndo).toBe(true);
     expect(back).not.toHaveBeenCalled();
-    await act(async () => hook.holdUndo("focus", true));
-    await act(async () => hook.closeUndo());
+    actSync(() => hook.holdUndo("focus", true));
+    actSync(() => hook.closeUndo());
     expect(hook.deleted).toBeNull();
     expect(back).toHaveBeenCalledTimes(1);
   });
 
-  it("通知の外にフォーカスがあるときに閉じても、フォーカスは動かさない", async () => {
+  it("通知の外にフォーカスがあるときに閉じても、フォーカスは動かさない", () => {
     const back = vi.fn();
-    await remove(back, true);
-    await act(async () => hook.holdUndo("focus", true));
-    await act(async () => hook.holdUndo("focus", false));
-    await act(async () => hook.closeUndo());
+    remove(back, true);
+    actSync(() => hook.holdUndo("focus", true));
+    actSync(() => hook.holdUndo("focus", false));
+    actSync(() => hook.closeUndo());
     expect(back).not.toHaveBeenCalled();
   });
 });

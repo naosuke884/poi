@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+
+import { act, mount } from "@/lib/render-test";
 
 import { LandingHero } from "./LandingHero";
 
@@ -13,8 +13,8 @@ const SAFARI_UA =
 const IOS_HOME_SCREEN_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 
-let root: Root;
-let container: HTMLDivElement;
+let container: HTMLElement;
+let unmount = () => {};
 
 beforeAll(() => {
   window.matchMedia ??= ((query: string) => ({
@@ -27,21 +27,16 @@ beforeAll(() => {
     removeListener: () => {},
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
-beforeEach(() => {
-  container = document.createElement("div");
-  root = createRoot(container);
 });
 afterEach(() => {
-  act(() => root.unmount());
+  unmount();
   vi.restoreAllMocks();
   delete (navigator as Navigator & { standalone?: boolean }).standalone;
 });
 
 function renderWithUserAgent(userAgent: string) {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
-  act(() => root.render(<LandingHero />));
+  ({ container, unmount } = mount(() => <LandingHero />));
 }
 
 const buttonLabels = () => [...container.querySelectorAll("button")].map((b) => b.textContent);

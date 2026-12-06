@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { EditorView } from "@codemirror/view";
-import { act, createRef } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+
+import { act, mount } from "@/lib/render-test";
 
 import { SectionEditor, type SectionEditorHandle } from "./SectionEditor";
 
@@ -21,7 +21,7 @@ class FakeVisualViewport extends EventTarget {
 
 let vv: FakeVisualViewport;
 let container: HTMLElement;
-let root: Root;
+let unmount: () => void;
 let scrolls: number;
 
 beforeAll(() => {
@@ -34,35 +34,32 @@ beforeAll(() => {
   Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
   Range.prototype.getBoundingClientRect ??= () => new DOMRect();
   window.scrollBy = () => {};
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 beforeEach(async () => {
   vv = new FakeVisualViewport();
   Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
   scrolls = 0;
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  const ref = createRef<SectionEditorHandle>();
-  await act(async () => {
-    root.render(
-      <SectionEditor
-        ref={ref}
-        value={"一行目\n二行目"}
-        onChange={() => {}}
-        onFocus={() => {}}
-        onBlur={() => {}}
-        onBackspaceAtStart={() => {}}
-        onDeleteAtEnd={() => {}}
-        onArrowUpAtFirstLine={() => false}
-        onArrowDownAtLastLine={() => false}
-        onEscape={() => {}}
-        getMaxLength={() => 1000}
-        aria-label="セクション 1"
-      />,
-    );
-  });
+  let handle: SectionEditorHandle | null = null;
+  ({ container, unmount } = mount(() => (
+    <SectionEditor
+      ref={(h) => {
+        handle = h;
+      }}
+      value={"一行目\n二行目"}
+      onChange={() => {}}
+      onFocus={() => {}}
+      onBlur={() => {}}
+      onBackspaceAtStart={() => {}}
+      onDeleteAtEnd={() => {}}
+      onArrowUpAtFirstLine={() => false}
+      onArrowDownAtLastLine={() => false}
+      onEscape={() => {}}
+      getMaxLength={() => 1000}
+      aria-label="セクション 1"
+    />
+  )));
+  await act();
   // カーソルへのスクロールを頼んだ dispatch を数える
   const view = editor();
   const dispatch = view.dispatch.bind(view) as (...specs: unknown[]) => void;
@@ -70,13 +67,12 @@ beforeEach(async () => {
     if (specs.some((s) => (s as { scrollIntoView?: boolean } | null)?.scrollIntoView)) scrolls++;
     dispatch(...specs);
   }) as EditorView["dispatch"];
-  await act(async () => ref.current?.focus(0));
+  await act(() => handle?.focus(0));
   scrolls = 0;
 });
 
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
+afterEach(() => {
+  unmount();
 });
 
 function editor(): EditorView {

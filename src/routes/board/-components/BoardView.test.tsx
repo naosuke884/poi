@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
-import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createTestRouter, WithRouter } from "@/lib/router-test";
+import { act, actSync, createTestRouter } from "@/lib/render-test";
 
 import type { BoardSection } from "../-lib/data/board";
 import type { BoardData } from "../-lib/data/board-loader";
@@ -58,7 +57,6 @@ beforeAll(() => {
   Range.prototype.getBoundingClientRect ??= () => new DOMRect();
   window.scrollBy = () => {};
   window.scrollTo = () => {};
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 beforeEach(() => {
@@ -82,11 +80,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => root.unmount());
+  actSync(() => root.unmount());
   container.remove();
 });
 
-const router = createTestRouter({ initialPath: "/board" });
+const { WithRouter } = createTestRouter("/board");
 
 /** loader が返す形の板データで描く (offline ならキャッシュから読んだときの形) */
 const render = (offline: boolean) => {
@@ -100,7 +98,7 @@ const render = (offline: boolean) => {
   };
   return act(async () =>
     root.render(
-      <WithRouter router={router}>
+      <WithRouter>
         <HeaderSlotProvider>
           <HeaderSlotTarget />
           <BoardView data={data} />

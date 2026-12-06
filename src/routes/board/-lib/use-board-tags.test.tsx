@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { act, actSync, mount as mountUi } from "@/lib/render-test";
 
 import type { Tag } from "./data/tags";
 
@@ -80,10 +80,7 @@ function Probe(props: { initial: Tag[]; userId: string; readOnly: boolean }) {
   return null;
 }
 
-let root: Root;
-beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
+let unmount = () => {};
 beforeEach(() => {
   resetTagFilterForTest();
   server.tags = [];
@@ -92,24 +89,24 @@ beforeEach(() => {
   localStorage.clear();
   writeCachedUser({ id: "u", name: "U" });
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
+afterEach(() => {
+  unmount();
+  unmount = () => {};
 });
 
 /** サーバに names のタグを登録した状態で、その一覧から始める */
 async function mount(names: string[] = [], { readOnly = false } = {}) {
   server.tags = names.map((name) => ({ id: `t${++server.seq}`, name, icon: "home" }));
-  root = createRoot(document.createElement("div"));
-  await act(async () =>
-    root.render(<Probe initial={server.tags} userId="u" readOnly={readOnly} />),
-  );
+  const initial = server.tags;
+  ({ unmount } = mountUi(() => <Probe initial={initial} userId="u" readOnly={readOnly} />));
+  await act();
 }
 const names = () => hook.tags.map((t) => t.name);
 const idOf = (name: string) => server.tags.find((t) => t.name === name)!.id;
 /** 終わるのを待たずに始める (返事を待たせている間に別の操作をするため) */
 const start = <T,>(run: () => Promise<T>) => {
   let done!: Promise<T>;
-  act(() => {
+  actSync(() => {
     done = run();
   });
   return done;
@@ -147,10 +144,10 @@ describe("useBoardTags", () => {
     const requestedAt = performance.now();
     const stale = [...server.tags];
     await act(() => hook.rename(hook.tags[0]!, "作業"));
-    act(() => void hook.setFetched(stale, requestedAt));
+    actSync(() => void hook.setFetched(stale, requestedAt));
     expect(names()).toEqual(["作業"]);
     // 変えた後に取りに行った一覧は使う (別の端末での登録)
-    act(
+    actSync(
       () =>
         void hook.setFetched(
           [...server.tags, { id: "x", name: "旅行", icon: "home" }],
@@ -181,14 +178,14 @@ describe("useBoardTags", () => {
 
   it("名前を変えても、そのタグで絞り込んだまま", async () => {
     await mount(["買い物"]);
-    act(() => hook.setFilter({ kind: "tag", tagId: idOf("買い物") }));
+    actSync(() => hook.setFilter({ kind: "tag", tagId: idOf("買い物") }));
     await act(() => hook.rename(hook.tags[0]!, "買うもの"));
     expect(hook.filter).toEqual({ kind: "tag", tagId: idOf("買うもの") });
   });
 
   it("絞り込んでいるタグの登録が消えたら「すべて」に戻し、同じ名前で作り直しても戻らない", async () => {
     await mount(["買い物", "家"]);
-    act(() => hook.setFilter({ kind: "tag", tagId: idOf("買い物") }));
+    actSync(() => hook.setFilter({ kind: "tag", tagId: idOf("買い物") }));
     await act(() => hook.unregister(idOf("買い物")));
     expect(hook.filter).toEqual({ kind: "all" });
     await act(() => hook.register("買い物"));
@@ -197,7 +194,7 @@ describe("useBoardTags", () => {
 
   it("タグを全部消したら (絞り込みのバーが消える)、「タグなし」の絞り込みも「すべて」に戻す", async () => {
     await mount(["家"]);
-    act(() => hook.setFilter({ kind: "untagged" }));
+    actSync(() => hook.setFilter({ kind: "untagged" }));
     await act(() => hook.unregister(idOf("家")));
     expect(hook.filter).toEqual({ kind: "all" });
     await act(() => hook.register("買い物"));
@@ -210,7 +207,7 @@ describe("useBoardTags", () => {
     const renameReply = holdNext();
     const renaming = start(() => hook.rename(hook.tags[0]!, "住まい"));
     await act(() => hook.register("旅行"));
-    act(() => hook.setFilter({ kind: "tag", tagId: idOf("旅行") }));
+    actSync(() => hook.setFilter({ kind: "tag", tagId: idOf("旅行") }));
     // 名前の変更は登録より前に書かれたので、その返事の一覧に「旅行」は無い。それが届いて一覧を取り直している間
     const listed = holdNext();
     await renameReply();
@@ -225,14 +222,12 @@ describe("useBoardTags", () => {
     const home = { id: "t-home", name: "家", icon: "home" as const };
     const trip = { id: "t-trip", name: "旅行", icon: "home" as const };
     const open = async (initial: Tag[], readOnly: boolean) => {
-      if (root) await act(async () => root.unmount());
-      root = createRoot(document.createElement("div"));
-      await act(async () =>
-        root.render(<Probe initial={initial} userId="u" readOnly={readOnly} />),
-      );
+      unmount();
+      ({ unmount } = mountUi(() => <Probe initial={initial} userId="u" readOnly={readOnly} />));
+      await act();
     };
     await open([home, trip], false);
-    act(() => hook.setFilter({ kind: "tag", tagId: "t-trip" }));
+    actSync(() => hook.setFilter({ kind: "tag", tagId: "t-trip" }));
     // キャッシュの一覧は「旅行」を登録する前のもの
     await open([home], true);
     expect(hook.filter).toEqual({ kind: "all" });
@@ -254,7 +249,7 @@ describe("useBoardTags", () => {
 
   it("登録に無い id のタグ (別の場所で登録を消された) の付いたセクションは、タグなしとして絞り込む", async () => {
     await mount(["家"]);
-    act(() => hook.setFilter({ kind: "untagged" }));
+    actSync(() => hook.setFilter({ kind: "untagged" }));
     expect(hook.isShown({ tagId: "gone" })).toBe(true);
     expect(hook.isShown({ tagId: idOf("家") })).toBe(false);
     expect(hook.tagOf({ tagId: "gone" })).toBeUndefined();
@@ -262,7 +257,7 @@ describe("useBoardTags", () => {
 
   it("変更の返事で増えたタグは、描き直す前から絞り込みと表示に使う (付けたそばに隠れるかを決められるように)", async () => {
     await mount(["家"]);
-    act(() => hook.setFilter({ kind: "untagged" }));
+    actSync(() => hook.setFilter({ kind: "untagged" }));
     let shown: boolean | undefined;
     let name: string | undefined;
     // act の中では描き直さない: 返事を受けた直後 (ブラウザでも描き直す前) の答えを見る
@@ -280,7 +275,7 @@ describe("useBoardTags", () => {
     writeCachedBoard("u", { sections: [] });
     await mount(["家"], { readOnly: true });
     expect(readCachedBoard("u")?.tags).toEqual([]);
-    await act(async () => root.unmount());
+    unmount();
     await mount(["家"]);
     expect(readCachedBoard("u")?.tags.map((t) => t.name)).toEqual(["家"]);
   });

@@ -3,11 +3,11 @@
 import { EditorSelection } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { BOARD_MAX_LENGTH } from "@shared/constants";
-import { act } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createTestRouter, WithRouter } from "@/lib/router-test";
+import { act, createTestRouter } from "@/lib/render-test";
 
 import type { BoardSection } from "../../-lib/data/board";
 
@@ -231,7 +231,6 @@ beforeAll(() => {
   window.scrollBy = () => {};
   window.scrollTo = () => {};
   Object.defineProperty(navigator, "onLine", { configurable: true, get: () => onLine });
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 let container: HTMLElement;
@@ -247,8 +246,13 @@ async function addSection() {
 
 let initialSections: BoardSection[] = [];
 let router: ReturnType<typeof createTestRouter>;
-// 表示中のページのデータを (読み込み直しで) 取得した回数
-let loads = 0;
+/** ページを移る (板を描いたルーターの中で取った navigate) */
+let navigate: (to: string) => Promise<void>;
+function NavigateProbe() {
+  const go = useNavigate();
+  navigate = (to) => go({ to });
+  return null;
+}
 
 /** sections の板を userId (既定はログイン中のユーザー u) の板として開く */
 async function mount(sections: Partial<BoardSection>[], userId = "u") {
@@ -268,21 +272,20 @@ async function mount(sections: Partial<BoardSection>[], userId = "u") {
   })) as BoardSection[];
   initialSections = initial;
   server = { revision: "r0", sections: initial };
-  router = createTestRouter({ loader: () => void loads++ });
-  await router.load();
-  loads = 0;
+  router = createTestRouter();
   await render(userId);
 }
 
 async function render(userId = "u") {
   await act(async () => {
     root.render(
-      <WithRouter router={router}>
+      <router.WithRouter>
+        <NavigateProbe />
         <HeaderSlotProvider>
           <HeaderSlotTarget />
           <Board sections={initialSections} revision="r0" tags={registered} userId={userId} />
         </HeaderSlotProvider>
-      </WithRouter>,
+      </router.WithRouter>,
     );
   });
 }
@@ -625,7 +628,7 @@ describe("Board", () => {
     await type("- b");
     await waitForSave();
     expect(puts).toEqual([]);
-    expect(loads).toBe(1);
+    expect(router.state.loads).toBe(1);
     expect(readCachedBoard("u")).toBeNull();
   });
 
@@ -728,12 +731,12 @@ describe("Board", () => {
       await mount([{ content: "- [ ] a" }]);
       await act(async () => {
         root.render(
-          <WithRouter router={router}>
+          <router.WithRouter>
             <HeaderSlotProvider>
               <HeaderSlotTarget />
               <Board sections={initialSections} revision="r0" userId="u" readOnly />
             </HeaderSlotProvider>
-          </WithRouter>,
+          </router.WithRouter>,
         );
       });
       expect(checkbox(0).disabled).toBe(true);
@@ -2107,14 +2110,11 @@ describe("Board: 保存できないとき (HAY-54)", () => {
     await settle();
   }
   async function navigateAway() {
-    await act(async () => {
-      await router.navigate({ to: "/docs/guide" });
-    });
+    await act(() => navigate("/docs/guide"));
     await settle();
   }
-  // 今いる場所 (URL)。WithRouter はルーターの文脈だけを渡すので、ブロッカーの確認を挟んで移った先は
-  // router.state にはまだ反映されず、履歴のほうに出る
-  const currentPath = () => router.history.location.pathname;
+  // 今いる場所 (URL)
+  const currentPath = () => router.path();
   const savedContents = () => server.sections.map((s) => s.content);
 
   it("端末がオフラインなら送らずに入力を残し、オンラインに戻ったら保存する", async () => {

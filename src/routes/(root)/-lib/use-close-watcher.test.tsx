@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { actSync } from "@/lib/render-test";
 
 import { useCloseWatcher } from "./use-close-watcher";
 
@@ -30,19 +31,16 @@ function Probe({ opened, onClose }: { opened: boolean; onClose: () => void }) {
 
 let root: Root;
 const render = (opened: boolean, onClose: () => void) =>
-  act(() => root.render(<Probe opened={opened} onClose={onClose} />));
+  actSync(() => root.render(<Probe opened={opened} onClose={onClose} />));
 const win = window as { CloseWatcher?: unknown };
 
-beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
 beforeEach(() => {
   FakeCloseWatcher.instances = [];
   win.CloseWatcher = FakeCloseWatcher;
   root = createRoot(document.createElement("div"));
 });
 afterEach(() => {
-  act(() => root.unmount());
+  actSync(() => root.unmount());
   delete win.CloseWatcher;
 });
 
@@ -51,7 +49,7 @@ describe("useCloseWatcher", () => {
     const onClose = vi.fn();
     render(true, onClose);
     expect(FakeCloseWatcher.instances).toHaveLength(1);
-    act(() => FakeCloseWatcher.instances[0].requestClose());
+    actSync(() => FakeCloseWatcher.instances[0].requestClose());
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -75,14 +73,14 @@ describe("useCloseWatcher", () => {
     render(true, first);
     render(true, second);
     expect(FakeCloseWatcher.instances).toHaveLength(1);
-    act(() => FakeCloseWatcher.instances[0].requestClose());
+    actSync(() => FakeCloseWatcher.instances[0].requestClose());
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
   });
 
   it("アンマウントで外す", () => {
     render(true, vi.fn());
-    act(() => root.unmount());
+    actSync(() => root.unmount());
     expect(FakeCloseWatcher.instances[0].destroyed).toBe(true);
     root = createRoot(document.createElement("div"));
   });

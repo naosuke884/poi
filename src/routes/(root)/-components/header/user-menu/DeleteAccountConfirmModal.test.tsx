@@ -1,34 +1,29 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { act, mount } from "@/lib/render-test";
 
 import { installDialogPolyfill } from "../../dialog-test";
 import { DeleteAccountConfirmModal } from "./DeleteAccountConfirmModal";
 
-let root: Root;
-let container: HTMLDivElement;
+let unmount: () => void;
 const onClose = vi.fn();
 const onConfirm = vi.fn();
 
 beforeAll(() => {
   installDialogPolyfill();
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-  await act(async () =>
-    root.render(<DeleteAccountConfirmModal opened onClose={onClose} onConfirm={onConfirm} />),
-  );
+  ({ unmount } = mount(() => (
+    <DeleteAccountConfirmModal opened onClose={onClose} onConfirm={onConfirm} />
+  )));
+  await act();
 });
 
 afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
+  unmount();
 });
 
 const button = (name: string) =>

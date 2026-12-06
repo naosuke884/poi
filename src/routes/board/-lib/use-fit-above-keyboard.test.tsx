@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, useRef } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { useRef } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+
+import { act, mount } from "@/lib/render-test";
 
 import { useFitAboveKeyboard } from "./use-fit-above-keyboard";
 
@@ -24,7 +25,7 @@ class FakeVisualViewport extends EventTarget {
 
 let vv: FakeVisualViewport;
 let container: HTMLElement;
-let root: Root;
+let unmount = () => {};
 let scrollY: number;
 let maxScrollY: number;
 /** 位置の基準 (親) の上端の、ページの先頭からの位置 */
@@ -46,7 +47,6 @@ const visibleHeight = () => popover().style.getPropertyValue("--visible-height")
 const originalRect = HTMLElement.prototype.getBoundingClientRect;
 
 beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   Object.defineProperty(window, "innerHeight", { value: INNER_HEIGHT, configurable: true });
 });
 
@@ -62,20 +62,17 @@ beforeEach(() => {
     if (this.dataset.testid !== "anchor") return new DOMRect();
     return new DOMRect(0, anchorPageTop - scrollY, 300, ANCHOR_HEIGHT);
   };
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
 });
 
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
+afterEach(() => {
+  unmount();
   HTMLElement.prototype.getBoundingClientRect = originalRect;
 });
 
-const render = (pageTop: number) => {
+const render = async (pageTop: number) => {
   anchorPageTop = pageTop;
-  return act(async () => root.render(<Popover />));
+  ({ container, unmount } = mount(() => <Popover />));
+  await act();
 };
 
 describe("useFitAboveKeyboard", () => {
