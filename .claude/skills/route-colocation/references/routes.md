@@ -10,6 +10,7 @@ To add a page:
    Keep `path` a plain string literal (`path: "/x"`): `worker/site/pages.test.ts` reads the paths out of the file with a regex and matches them against `PAGE_PATHS`.
 3. Add the path to `shared/site.ts` (`SUB_PAGES` for a public page, `APP_PATHS` for one behind login). The Worker answers 404 for any path not in `PAGE_PATHS`.
 4. If the page is prerendered (`PRERENDERED_PAGES` in `shared/site.ts`), give its row `info: { source, preload }` like `/` and `/docs/guide`: `source` is the page's directory (ending in `/`) or file stem, where the prerender collects the page's CSS; `preload` loads the page's chunk before `main.tsx` replaces the prerendered HTML, so no blank frame shows.
+   A prerendered page must not call router hooks (`useNavigate`, `useLocation`, ...) while it renders on the server (`isServer`): inside a lazy page they throw there. The build fails when a prerendered page throws (`renderPages` in `src/prerender.tsx`).
 
 `src/router.tsx` is the one file allowed to import from inside every route (the `overrides` entry for it in the `lint` block of `vite.config.ts` turns off `no-restricted-imports` and `poi/no-cross-route-import`). It only wires pages and their data into the table; build the pages' pieces in the routes themselves.
 
