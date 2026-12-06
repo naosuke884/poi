@@ -71,7 +71,9 @@ export async function openPage({
   const page = await context.newPage();
   page.on("pageerror", (err) => console.error(`[pageerror] ${err.message}`));
   page.on("console", (msg) => {
-    if (msg.type() === "error") console.error(`[console.error] ${msg.text()}`);
+    // Solid's dev diagnostics ([STRICT_READ_UNTRACKED] ...) are console.warn, so forward warnings too
+    const type = msg.type();
+    if (type === "error" || type === "warning") console.error(`[console.${type}] ${msg.text()}`);
   });
   return { browser, context, page };
 }

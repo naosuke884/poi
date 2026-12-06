@@ -77,7 +77,7 @@ node <skill>/scripts/pw.mjs http://localhost:5173/ "$TMP/landing-mobile.png" --w
 ```
 
 Then look at it with the Read tool. Check the changed area, not just that something rendered.
-Page errors and `console.error`s are printed to stderr; treat them as failures too.
+Page errors, `console.error`s and `console.warn`s are printed to stderr. Treat page errors, `console.error`s and Solid's dev diagnostics (a warning that starts with a code such as `[STRICT_READ_UNTRACKED]`) as failures: fix the cause as `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md` describes for that code, never silence it.
 
 Interaction: write a small script in `$TMP` and run it with `node`. `openPage` returns a Playwright `page` (locale `ja-JP`, 1280x800 unless you pass `viewport`):
 
