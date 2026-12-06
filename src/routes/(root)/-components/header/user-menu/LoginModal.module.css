@@ -3,9 +3,12 @@
 /*
  * 同意する文書 2 行と同意の行をまとめる枠。チェックを入れると枠の線を藍にして、枠の中身に同意したことを見せる。
  * 角の丸みで行の地 (ホバー・同意の行) がはみ出さないよう overflow: hidden。
- * そのため中の行のフォーカスリングは外側に出さず、内側に描く (outline-offset を負に)
+ * そのため中の行のフォーカスリングは外側に出さず、内側に描く (outline-offset を負に)。
+ * 同意したときの線は --poi-color-primary にしない: ダークの藍は暗く、背景との差が 2:1 に届かず変わったことが見えない
  */
 .agreement {
+  --agreement-agreed: var(--poi-color-link);
+
   overflow: hidden;
   border: 1px solid var(--poi-color-border);
   border-radius: var(--poi-radius-md);
@@ -13,7 +16,7 @@
 }
 
 .agreement:has(.checkbox:checked) {
-  border-color: var(--poi-color-primary);
+  border-color: var(--agreement-agreed);
 }
 
 .documents {
@@ -42,10 +45,13 @@
   outline-offset: -0.125rem;
 }
 
-/* ホバーはマウスのときだけ (タッチではタップ後も色が残る)。タッチでは押している間だけ */
+/*
+ * ホバーはマウスのときだけ (タッチではタップ後も色が残る)。タッチでは押している間だけ。
+ * 地は --poi-color-surface-hover にしない: ダークでは明るくなり、リンクの色の名前が 4.5:1 に届かない
+ */
 @media (hover: hover) {
   .document:hover {
-    background: var(--poi-color-surface-hover);
+    background: var(--poi-color-desk);
   }
   .document:hover .documentName {
     text-decoration: underline;
@@ -53,7 +59,7 @@
 }
 @media (hover: none) {
   .document:active {
-    background: var(--poi-color-surface-hover);
+    background: var(--poi-color-desk);
   }
 }
 
@@ -97,12 +103,14 @@
 }
 
 .consent:has(.checkbox:checked) {
-  border-top-color: var(--poi-color-primary);
+  border-top-color: var(--agreement-agreed);
   background: var(--poi-color-primary-subtle);
   color: var(--poi-color-text-strong);
 }
 
+/* ログインを始めている間はチェックを切り替えられないので、行ごと退いて見せる */
 .consent:has(.checkbox:disabled) {
+  color: var(--poi-color-text-muted);
   cursor: default;
 }
 
