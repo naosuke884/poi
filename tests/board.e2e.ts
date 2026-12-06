@@ -1,21 +1,11 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect, unique } from "e2e";
 
+import { boardApi } from "./board-api";
+
 describe("板", { session: "user" }, () => {
-  // 前の実行の内容に左右されないよう、板を空にしておく (e2e/production.spec.ts と同じやり方)
   beforeEach(async ({ app, browser }) => {
-    const cookie = (await browser.cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
-    const board = new URL("/api/board", app.baseUrl);
-    const before = (await (await fetch(board, { headers: { cookie } })).json()) as {
-      userId: string;
-      revision: number;
-    };
-    const reset = await fetch(board, {
-      method: "PUT",
-      headers: { cookie, "content-type": "application/json" },
-      body: JSON.stringify({ userId: before.userId, revision: before.revision, sections: [] }),
-    });
-    expect(reset.ok).toBe(true);
+    await boardApi(app, browser).reset();
   });
 
   test("セクションを追加して書いたメモは、開き直しても残っている", async ({
