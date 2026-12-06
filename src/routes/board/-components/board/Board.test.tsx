@@ -664,6 +664,17 @@ describe("Board", () => {
       expect(puts.at(-1)).toEqual([{ id: "id-0", content: "- [ ] a\n- [ ] b" }]);
     });
 
+    it("切り替えた後の状態を checked 属性にも出す", async () => {
+      await mount([{ content: "- [x] a\n- [ ] b" }]);
+      await act(async () => checkbox(1).click());
+      await act(async () => checkbox(0).click());
+      const attrs = () =>
+        [...container.querySelectorAll('input[type="checkbox"]')].map((b) =>
+          b.hasAttribute("checked"),
+        );
+      expect(attrs()).toEqual([false, true]);
+    });
+
     it("項目の文字を押すと、今までどおり編集に入る", async () => {
       await mount([{ content: "- [ ] a" }]);
       await act(async () => container.querySelector<HTMLElement>("li")!.click());
