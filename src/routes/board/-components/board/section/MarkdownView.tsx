@@ -93,8 +93,11 @@ function BoardLink(props: JSX.AnchorHTMLAttributes<HTMLAnchorElement>) {
  */
 function MarkdownBody(props: { content: string }) {
   let root: HTMLDivElement | undefined;
+  // props.content を直に読むと、文字列ではなくセクションのオブジェクトの入れ替わりを追ってしまう (保存のたびに
+  // 全セクションが新しいオブジェクトになる)。文字列の memo を挟み、同じ文字列なら下の解析まで届かせない
+  const content = createMemo(() => props.content);
   const view = createMemo(() =>
-    toJsxRuntime(toSafeHast(props.content), {
+    toJsxRuntime(toSafeHast(content()), {
       Fragment,
       jsx,
       jsxs,
