@@ -36,6 +36,7 @@ import {
   fitToFilter,
   nearestInFilter,
   neighborInFilter,
+  sameTabs,
   tabTags,
   type TagFilter,
   untagBlankSections,
@@ -116,6 +117,10 @@ export function Board({
   // 絞り込みのバーに出すタブとその並び。開いたときとタブを押したときにだけ決め直す。
   // 描くたびに決めないのは、書いている最中やタグを付け替えたときにタブが動いたり消えたりするため
   const [tabs, setTabs] = useState(() => filterTabs(tags.tags, sections, filter));
+  const retab = (next: TagFilter) => {
+    const nextTabs = filterTabs(tags.tags, latestRef.current, next);
+    setTabs((prev) => (sameTabs(prev, nextTabs) ? prev : nextTabs));
+  };
 
   // 編集中 (エディタで表示する) セクション。それ以外は Markdown 表示。null はどれも編集していない。
   // 開いた直後はどれも編集していない (全部 Markdown 表示。タップ / クリックでエディタに切り替わる)
@@ -300,7 +305,7 @@ export function Board({
     setEditingKey(null);
     cancelPending();
     tags.setFilter(next);
-    setTabs(filterTabs(tags.tags, latestRef.current, next));
+    retab(next);
     // 閲覧だけの板 (オフライン) は書き換えない (保存しようとして、閉じるときに未保存の確認が出てしまう)
     const untagged = readOnly ? latestRef.current : untagBlankSections(latestRef.current);
     if (untagged !== latestRef.current) update(untagged);
@@ -311,10 +316,11 @@ export function Board({
   // 「元に戻す」。消した後に絞り込みを変えていて、戻すセクションが今の絞り込みに当てはまらなければ
   // 「すべて」に戻してから戻す (隠れた場所に戻ると、何も起きなかったように見える)
   const undo = () => {
-    if (deleted && !isVisible(deleted.removed.section)) {
-      changeFilter(ALL_SECTIONS);
-    }
+    const reveal = deleted && !isVisible(deleted.removed.section);
+    if (reveal) changeFilter(ALL_SECTIONS);
     undoDelete();
+    // 戻したセクションのタグもタブに出す。戻してから絞り込みを変えないのは、changeFilter が戻した先へのフォーカスの予約を捨てるため
+    if (reveal) retab(ALL_SECTIONS);
   };
 
   // 最後のセクションより下の空き領域 (やセクションの外枠の余白) をクリックしたら末尾にカーソルを置く
