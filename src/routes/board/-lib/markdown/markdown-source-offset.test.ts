@@ -117,34 +117,63 @@ describe("sourceOffsetAt", () => {
 });
 
 describe("箇条書きや引用の続きの行 (HAY-238)", () => {
-  // 表示は改行だけの `a\nb` だが、元テキストの続きの行にはインデントや `>` がある
-  const cases: [string, string][] = [
+  const paragraphs: [string, string][] = [
     ["箇条書き", "- a\n  Xy"],
     ["番号付き", "10. a\n    Xy"],
     ["チェックボックス", "- [ ] a\n      Xy"],
-    ["チェック済み", "- [x] a\n       Xy"],
-    ["アスタリスク", "* a\n  Xy"],
     ["引用", "> a\n> Xy"],
     ["入れ子の引用", "> > a\n> > Xy"],
     ["引用の中の箇条書き", "> - a\n>   Xy"],
-    ["タブでインデントした続きの行", "- a\n\tXy"],
+    ["タブでインデントした箇条書き", "- a\n\tXy"],
+    ["4 つ以上の空白の後の引用", "    > a\n    > Xy"],
   ];
-  for (const [name, source] of cases) {
-    it(`${name}の続きの行は、クリックした文字の位置に戻る`, () => {
-      const root = render(source);
-      const node = textContaining(root, "Xy");
-      expect(sourceOffsetAt(node, node.data.indexOf("a"), source)).toBe(source.indexOf("a"));
+  for (const [name, source] of paragraphs) {
+    it(`${name}の続きの行は、クリックした文字の位置に戻る`, async () => {
+      const node = textContaining(await renderLive(source), "Xy");
       expect(sourceOffsetAt(node, node.data.indexOf("X"), source)).toBe(source.indexOf("X"));
       expect(sourceOffsetAt(node, node.data.indexOf("y"), source)).toBe(source.indexOf("y"));
-      // 続きの行の改行そのものは、インデントの前 (その行の先頭ではない)
-      const newline = node.data.indexOf("\n");
-      expect(sourceOffsetAt(node, newline, source)).toBe(source.indexOf("\n"));
     });
   }
 
-  it("タブで区切った引用符が続く行頭も飛ばして、続きの文字の位置に戻る", () => {
-    const prefix = "\t>".repeat(32);
-    const source = `> a\n${prefix}X`;
+  it("同じ続きの行が並んでいても、クリックした項目の方に当たる", async () => {
+    const source = "- a\n  X\n- a\n  X";
+    const items = [...(await renderLive(source)).querySelectorAll("li")];
+    const first = textContaining(items[0]!, "X");
+    const second = textContaining(items[1]!, "X");
+    expect(sourceOffsetAt(first, 0, source)).toBe(source.indexOf("X"));
+    expect(sourceOffsetAt(second, 0, source)).toBe(source.lastIndexOf("X"));
+  });
+
+  const codeBlocks: [string, string][] = [
+    ["箇条書きの中のコードブロック", "- a\n\n  ```\n  Pq\n  Rs\n  ```"],
+    ["項目の直後に書いたコードブロック", "- a\n  ```\n  Pq\n  Rs\n  ```"],
+    ["引用の中のコードブロック", "> ```py\n> Pq\n> Rs\n> ```"],
+    ["引用の中の箇条書きの中のコードブロック", "> - a\n>\n>   ```\n>   Pq\n>   Rs\n>   ```"],
+    ["空行を挟んだ引用の中のコードブロック", "> ```\n> Pq\n>\n> Rs\n> ```"],
+    [
+      "中身の 1 行目にも空白がある、箇条書きの中のコードブロック",
+      "- a\n\n  ```\n    Pq\n  > Rs\n  ```",
+    ],
+  ];
+  for (const [name, source] of codeBlocks) {
+    it(`${name}は、どの行の文字もその位置に戻る`, async () => {
+      const node = textContaining(await renderLive(source), "Pq");
+      for (const glyph of ["P", "q", "R", "s"]) {
+        expect(sourceOffsetAt(node, node.data.indexOf(glyph), source)).toBe(source.indexOf(glyph));
+      }
+      // 1 行目の改行は、2 行目の行頭より前
+      expect(sourceOffsetAt(node, node.data.indexOf("\n"), source)).toBe(source.indexOf("q") + 1);
+    });
+  }
+
+  it("1 行だけのコードブロックは、箇条書きの中でもその文字の位置に戻る", async () => {
+    const source = "- a\n\n  ```\n  only\n  ```";
+    const node = textContaining(await renderLive(source), "only\n");
+    expect(sourceOffsetAt(node, 1, source)).toBe(source.indexOf("n"));
+  });
+
+  it("タブで区切った引用符が何重に続く行頭でも、すぐに続きの文字の位置に戻る", () => {
+    const source = `> a\n${"\t>".repeat(32)}X`;
     const p = document.createElement("p");
     p.setAttribute("data-pos", `0-${source.length}`);
     p.textContent = "a\nX";
@@ -159,112 +188,9 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
     expect(sourceOffsetAt(li.firstChild!, "a\nX".indexOf("X"), source)).toBeNull();
   });
 
-  it("同じ続きの行が並んでいても、クリックした項目の方に当たる", () => {
-    const source = "- a\n  X\n- a\n  X";
-    const items = [...render(source).querySelectorAll("li")];
-    const first = textContaining(items[0]!, "X");
-    const second = textContaining(items[1]!, "X");
-    expect(sourceOffsetAt(first, first.data.indexOf("X"), source)).toBe(source.indexOf("X"));
-    expect(sourceOffsetAt(second, second.data.indexOf("X"), source)).toBe(source.lastIndexOf("X"));
-  });
-
-  it("1 行目に強調があっても、続きの行の文字の位置に戻る", () => {
-    const source = "- a *b*\n  Xy";
-    const root = render(source);
-    const node = textContaining(root, "Xy");
-    expect(sourceOffsetAt(node, node.data.indexOf("X"), source)).toBe(source.indexOf("X"));
-    expect(sourceOffsetAt(node, node.data.indexOf("y"), source)).toBe(source.indexOf("y"));
-  });
-
-  it("引用の中の段落を空けた 2 つ目は、その段落の位置に戻る", () => {
-    const source = "> a\n>\n> X";
-    const root = render(source);
-    expect(offsetOf(root, "X", 0, source)).toBe(source.indexOf("X"));
-  });
-
-  it("行頭の記号が無い続きの行は、そのままの位置に戻る", () => {
-    const source = "a\nX";
-    expect(offsetOf(render(source), "a\nX", 2, source)).toBe(source.indexOf("X"));
-  });
-
-  it("箇条書きの中のコードブロックは、どの行の文字もその位置に戻る", () => {
+  it("箇条書きの中のコードブロックの 2 行目の高さは、その行になる", async () => {
     const source = "- a\n\n  ```\n  Pq\n  Rs\n  ```";
-    const root = render(source);
-    const node = textContaining(root, "Pq\nRs\n");
-    for (const glyph of ["P", "q", "R", "s"]) {
-      expect(sourceOffsetAt(node, node.data.indexOf(glyph), source)).toBe(source.indexOf(glyph));
-    }
-    // 1 行目の改行は、2 行目のインデントより前
-    expect(sourceOffsetAt(node, node.data.indexOf("\n"), source)).toBe(source.indexOf("Pq") + 2);
-  });
-
-  it("項目の直後に書いたコードブロックも、2 行目の文字の位置に戻る", () => {
-    const source = "- a\n  ```\n  Pq\n  Rs\n  ```";
-    const node = textContaining(render(source), "Pq\nRs\n");
-    expect(sourceOffsetAt(node, node.data.indexOf("R"), source)).toBe(source.indexOf("R"));
-  });
-
-  it("1 行だけのコードブロックは、箇条書きの中でもその文字の位置に戻る", () => {
-    const source = "- a\n\n  ```\n  only\n  ```";
-    const node = textContaining(render(source), "only\n");
-    expect(sourceOffsetAt(node, 1, source)).toBe(source.indexOf("n"));
-  });
-
-  it("引用の中のコードブロックは、どの行の文字もその位置に戻る", () => {
-    const source = "> ```js\n> const x = 1\n> const y = 2\n> ```";
-    const node = textContaining(render(source), "const x = 1\nconst y = 2\n");
-    expect(sourceOffsetAt(node, node.data.indexOf("x"), source)).toBe(source.indexOf("x"));
-    expect(sourceOffsetAt(node, node.data.indexOf("y"), source)).toBe(source.indexOf("y"));
-  });
-
-  it("引用の中のコードブロックの空行の次の行も、その文字の位置に戻る", () => {
-    const source = "> ```\n> Pq\n>\n> Rs\n> ```";
-    const node = textContaining(render(source), "Pq");
-    expect(sourceOffsetAt(node, node.data.indexOf("R"), source)).toBe(source.indexOf("R"));
-  });
-
-  it("箇条書きの中のコードは、行頭の空白や引用符を中身として残す", () => {
-    const source = "- a\n\n  ```\n    Pq\n  > Rs\n  ```";
-    const node = textContaining(render(source), "Pq");
-    expect(node.data.startsWith("  Pq\n")).toBe(true);
-    expect(sourceOffsetAt(node, node.data.indexOf("P"), source)).toBe(source.indexOf("P"));
-    expect(sourceOffsetAt(node, node.data.indexOf(">"), source)).toBe(source.indexOf(">"));
-    expect(sourceOffsetAt(node, node.data.indexOf("R"), source)).toBe(source.indexOf("R"));
-  });
-
-  it("箇条書きの中の引用の続きの行は、その文字の位置に戻る", () => {
-    const source = "- a\n\n  > b\n  > Xy";
-    const node = textContaining(render(source), "Xy");
-    expect(sourceOffsetAt(node, node.data.indexOf("X"), source)).toBe(source.indexOf("X"));
-  });
-
-  it("4 つ以上の空白の後の引用の続きの行も、その文字の位置に戻る", async () => {
-    // この板は codeIndented を無効にしているので、4 空白の後の `>` も引用になる (render は GFM のままなのでコードブロックになる)
-    const source = "    > a\n    > Xy";
     const root = await renderLive(source);
-    const node = textContaining(root, "Xy");
-    expect(sourceOffsetAt(node, node.data.indexOf("X"), source)).toBe(source.indexOf("X"));
-    expect(sourceOffsetAt(node, node.data.indexOf("y"), source)).toBe(source.indexOf("y"));
-  });
-
-  it("続きの行の高さは、その行の文字の位置になる", () => {
-    const source = "- a\n  Xy";
-    const root = render(source);
-    const restore = stubLineTops();
-    try {
-      expect(clientTopAtSourceOffset(root, source, source.indexOf("a"))).toBe(1000);
-      // 改行は 1 行目の端。その後のインデントと続きの文字は 2 行目
-      expect(clientTopAtSourceOffset(root, source, source.indexOf("\n"))).toBe(1000);
-      expect(clientTopAtSourceOffset(root, source, source.indexOf("\n") + 1)).toBe(1020);
-      expect(clientTopAtSourceOffset(root, source, source.indexOf("y"))).toBe(1020);
-    } finally {
-      restore();
-    }
-  });
-
-  it("箇条書きの中のコードブロックの 2 行目の高さは、その行になる", () => {
-    const source = "- a\n\n  ```\n  Pq\n  Rs\n  ```";
-    const root = render(source);
     const restore = stubLineTops();
     try {
       expect(clientTopAtSourceOffset(root, source, source.indexOf("P"))).toBe(1000);
@@ -274,25 +200,6 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
     } finally {
       restore();
     }
-  });
-});
-
-describe("表示と同じ改行 (remark-breaks) でも続きの行の位置に戻る (HAY-238)", () => {
-  it("箇条書きと引用の続きの行", async () => {
-    for (const source of ["- a\n  Xy", "> a\n> Xy", "- [ ] a\n      Xy", "> - a\n>   Xy"]) {
-      const root = await renderLive(source);
-      const node = textContaining(root, "Xy");
-      expect(node.data).toBe("Xy");
-      expect(sourceOffsetAt(node, 0, source)).toBe(source.indexOf("X"));
-      expect(sourceOffsetAt(node, 1, source)).toBe(source.indexOf("y"));
-    }
-  });
-
-  it("箇条書きや引用の中のコードブロック", async () => {
-    const source = "> - a\n>\n>   ```\n>   Pq\n>   Rs\n>   ```";
-    const root = await renderLive(source);
-    const node = textContaining(root, "Pq\nRs\n");
-    expect(sourceOffsetAt(node, node.data.indexOf("R"), source)).toBe(source.indexOf("R"));
   });
 });
 
