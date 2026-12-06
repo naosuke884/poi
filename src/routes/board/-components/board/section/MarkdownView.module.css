@@ -155,7 +155,9 @@
   box-sizing: border-box;
   width: 1em;
   height: 1em;
-  border: 1px solid var(--poi-color-text-muted);
+  /* ほかの部品と同じ 1px にしないのは、この小ささでは角の弧だけがぼかして描かれ、辺より細く見えるため
+     (高解像度の画面で 2 物理ピクセルの辺に対して弧が薄くなる)。1.5px なら弧も辺と同じ太さに見える */
+  border: 1.5px solid var(--poi-color-text-muted);
   border-radius: var(--poi-radius-sm);
   background: var(--poi-color-surface) center / 100% no-repeat;
   /* 背景を省いて印刷すると (ブラウザの既定)、済みの印が消える */
