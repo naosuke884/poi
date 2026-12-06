@@ -6,7 +6,8 @@
 //
 // Checks:
 //   1. Each piece's placement matches where the files importing it live (the table in SKILL.md)
-//   2. No non-route .ts / .tsx sits in src/routes outside -components / -lib (it would add a URL)
+//   2. Every .ts / .tsx in src/routes outside -components / -lib is a page: a module with a default export
+//      that src/router.tsx imports (the route table)
 //   3. Relative / @/ imports, import() and vi.mock point to existing files
 //   4. src/... paths written in comments etc. exist (src, worker, shared, config files)
 // Imports are resolved from how the path is written (./ ../ @/ only; extensions and index are filled in).
@@ -27,7 +28,9 @@ function walk(dir, out = []) {
   return out;
 }
 
-const SKIP = new Set(["src/routeTree.gen.ts", "src/vite-env.d.ts"]);
+const SKIP = new Set(["src/vite-env.d.ts"]);
+// The route table: it imports every page and the root layout, and wires route pieces into routes
+const ROUTER = "src/router.tsx";
 const srcFiles = walk(join(ROOT, "src")).filter((f) => /\.(tsx?|css)$/.test(f) && !SKIP.has(f));
 // テスト用の部品 (`*-test.ts(x)`。worker/d1-test.ts と同じ名付け) もテスト側として扱う
 const isTest = (f) => /(\.test|-test)\.tsx?$/.test(f);
@@ -88,16 +91,15 @@ const isRouteFile = (f) => {
 
 // The place of a file seen as a user
 function userPlace(f) {
-  if (f === "src/routes/__root.tsx") return { kind: "route", dir: "src/routes/(root)" };
   if (f.startsWith("src/components/") || f.startsWith("src/lib/")) return { kind: "shared" };
   if (f.startsWith("src/routes/")) {
     const segs = f.split("/");
     const dash = segs.findIndex((s) => s.startsWith("-"));
     if (dash >= 0) return { kind: "route", dir: segs.slice(0, dash).join("/") };
-    // Route files: index / route map to their directory, <name>.tsx to <name>/ (it becomes <name>/index.tsx once it has pieces)
+    // Pages: index maps to its directory, <name>.tsx to <name>/ (it becomes <name>/index.tsx once it has pieces)
     const name = segs.at(-1).replace(/\.tsx?$/, "");
     const dir = segs.slice(0, -1).join("/");
-    return { kind: "route", dir: name === "index" || name === "route" ? dir : `${dir}/${name}` };
+    return { kind: "route", dir: name === "index" ? dir : `${dir}/${name}` };
   }
   return { kind: "entry" };
 }
@@ -124,9 +126,18 @@ function commonDir(dirs) {
   return out.join("/");
 }
 
+// The place of user u as seen from piece f. The route table wires a route's pieces into that route
+// (RootLayout / NotFound for (root), the board's data for /board), so for a piece inside a route it
+// counts as that route; it never pulls the piece out into src/components / src/lib
+function userPlaceFor(u, f) {
+  const home = homeOf(f);
+  if (u === ROUTER && home?.kind === "route") return { kind: "route", dir: home.dir };
+  return userPlace(u);
+}
+
 // Decide where a piece belongs from its set of users
-function expectedPlace(users) {
-  const places = users.map(userPlace);
+function expectedPlace(users, f) {
+  const places = users.map((u) => userPlaceFor(u, f));
   if (places.some((p) => p.kind === "shared")) return { kind: "shared" }; // src/components / src/lib cannot import from routes
   const routes = places.filter((p) => p.kind === "route");
   if (routes.length === 0) return { kind: "entry" };
@@ -174,7 +185,7 @@ function check(f) {
       problem: all.length ? "used only from tests" : "not imported anywhere",
     };
   }
-  const want = expectedPlace(users);
+  const want = expectedPlace(users, f);
   if (samePlace(home, want) || (SHARED_BY_DESIGN.has(f) && home.kind === "shared")) {
     return { f, users };
   }
@@ -199,12 +210,12 @@ if (args.length > 0) {
     console.log(f);
     console.log(r.users.length ? "  users:" : "  users: none");
     for (const u of r.users)
-      console.log(`    ${u}  (${describe(userPlace(u)).replace(/-components or -lib\/$/, "")})`);
+      console.log(
+        `    ${u}  (${describe(userPlaceFor(u, f)).replace(/-components or -lib\/$/, "")})`,
+      );
     if (r.users.length)
-      console.log(`  belongs in: ${describe(expectedPlace(r.users), homeOf(f)?.sub)}`);
-    console.log(
-      `  verdict: ${r.skip ? "not checked (route / test / entry)" : (r.problem ?? "OK")}`,
-    );
+      console.log(`  belongs in: ${describe(expectedPlace(r.users, f), homeOf(f)?.sub)}`);
+    console.log(`  verdict: ${r.skip ? "not checked (page / test / entry)" : (r.problem ?? "OK")}`);
   }
   process.exit(0);
 }
@@ -219,10 +230,12 @@ for (const f of srcFiles) {
 }
 
 for (const f of srcFiles.filter(isRouteFile)) {
-  if (f === "src/routes/__root.tsx") continue;
   const text = readFileSync(join(ROOT, f), "utf8");
-  if (!/createFileRoute|createLazyFileRoute/.test(text))
-    problems.stray.push(`${f}: non-route file outside -components / -lib`);
+  const isPage = importers.get(f)?.has(ROUTER) && /^export default\b/m.test(text);
+  if (!isPage)
+    problems.stray.push(
+      `${f}: not a page (a default export imported by ${ROUTER}) outside -components / -lib`,
+    );
 }
 
 // src/... paths written in comments etc.
@@ -256,7 +269,7 @@ for (const f of textFiles) {
 /** @type {[string, string[]][]} */
 const sections = [
   ["Placement does not match users", problems.placement],
-  ["Pieces directly in a route directory (generated as routes)", problems.stray],
+  ["Pieces directly in a route directory (only pages go there)", problems.stray],
   ["Unresolved import / import() / vi.mock", problems.unresolved],
   ["Paths that do not exist (in comments etc.)", problems.stale],
 ];

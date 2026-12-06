@@ -23,6 +23,6 @@ You should get a first reply within 7 days. Once the problem is confirmed, it wi
 
 ## Scope
 
-In scope: the poi application in this repository (the React frontend and the Cloudflare Worker API) as served at poinote.app.
+In scope: the poi application in this repository (the SolidJS frontend and the Cloudflare Worker API) as served at poinote.app.
 
 Out of scope: vulnerabilities in third-party services poi relies on (Cloudflare, Google sign-in) — report those to their vendors — and denial-of-service or automated scanning against the production site.

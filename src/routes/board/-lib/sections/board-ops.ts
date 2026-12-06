@@ -4,8 +4,8 @@ import { type EditableSection, newSection } from "../data/board";
 import { effectiveTagId } from "../tag-filter";
 
 /**
- * 板のセクション配列の編集操作 (React や DOM に触らない純粋関数)。
- * Board / useUndoableDelete はここで次の配列とカーソルの行き先を求め、フォーカスの予約と
+ * 板のセクション配列の編集操作 (画面や DOM に触らない純粋関数)。
+ * Board / useUndoableDelete はここで次の配列とカーソルの行き先を求め、フォーカスの移動と
  * update (状態の更新 + 自動保存の予約) だけを行う。
  *
  * key と id の引き継ぎ規則: 結合では key (= 画面上のエディタの DOM) はフォーカスのある方に、

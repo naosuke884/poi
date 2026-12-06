@@ -83,8 +83,8 @@ export default defineConfig({
     },
     overrides: [
       {
-        // ルートの表はすべてのページと外枠を集める唯一の場所 (TanStack の routeTree.gen.ts の代わり)。
-        // 生成ファイルではなくなったので lint の対象には残し、routes の中を import する規則だけ外す
+        // ルートの表はすべてのページと外枠を集める唯一の場所。
+        // 手で書くファイルなので lint の対象には残し、routes の中を import する規則だけ外す
         files: ["src/router.tsx"],
         rules: { "no-restricted-imports": "off", "poi/no-cross-route-import": "off" },
       },

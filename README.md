@@ -25,7 +25,7 @@ Sign in with Google at [poinote.app](https://poinote.app/) and start right away.
 | API       | [Hono](https://hono.dev/) with typed RPC client, [Zod](https://zod.dev/) validation |
 | Auth      | [Better Auth](https://www.better-auth.com/) (Google OAuth)                  |
 | DB        | [Drizzle ORM](https://orm.drizzle.team/) + drizzle-kit migrations           |
-| Frontend  | React 19, [TanStack Router](https://tanstack.com/router), plain CSS Modules with design tokens (CSS custom properties), [react-markdown](https://github.com/remarkjs/react-markdown), [CodeMirror 6](https://codemirror.net/) (editor) |
+| Frontend  | [SolidJS](https://www.solidjs.com/) 2, [@solidjs/router](https://github.com/solidjs/solid-router), plain CSS Modules with design tokens (CSS custom properties), [unified](https://unifiedjs.com/) / [remark](https://github.com/remarkjs/remark) (Markdown), [CodeMirror 6](https://codemirror.net/) (editor) |
 | Build     | [Vite+](https://viteplus.dev/) + `@cloudflare/vite-plugin` + `vite-plugin-pwa` |
 | Test      | [Vitest](https://vitest.dev/) via Vite+ (+ jsdom)                           |
 | Lint      | [Oxlint](https://oxc.rs/) + Oxfmt via `vp check`                            |
