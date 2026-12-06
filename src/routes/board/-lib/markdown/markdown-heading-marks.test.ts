@@ -1,23 +1,10 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import ReactMarkdown from "react-markdown";
 import { describe, expect, it } from "vite-plus/test";
 
-import { BOARD_REMARK_PLUGINS } from "./markdown-disable";
 import { rehypeHeadingMarks } from "./markdown-heading-marks";
+import { markdownHtml } from "./markdown-test";
 
 /** MarkdownView と同じ設定で描画した HTML (改行は比べやすいように除く) */
-const render = (source: string) =>
-  renderToStaticMarkup(
-    createElement(
-      ReactMarkdown,
-      {
-        remarkPlugins: BOARD_REMARK_PLUGINS,
-        rehypePlugins: [rehypeHeadingMarks],
-      },
-      source,
-    ),
-  ).replaceAll("\n", "");
+const render = (source: string) => markdownHtml(source, [rehypeHeadingMarks]).replaceAll("\n", "");
 
 describe("rehypeHeadingMarks (見出しの 1 行目の折り返し幅をエディタの記号のぶん狭める)", () => {
   it("各レベルの見出しに、エディタで行頭に見える記号をそのまま付ける", () => {

@@ -9,27 +9,15 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import ReactMarkdown, { type Components, type Options } from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 
-import { rehypeBlankLines } from "../../../-lib/markdown/markdown-blank-lines";
-import { BOARD_REMARK_PLUGINS } from "../../../-lib/markdown/markdown-disable";
-import { rehypeHeadingMarks } from "../../../-lib/markdown/markdown-heading-marks";
-import { rehypeLinkLabels } from "../../../-lib/markdown/markdown-link-labels";
-import {
-  rehypeSourcePositions,
-  sourceOffsetAtPoint,
-} from "../../../-lib/markdown/markdown-source-offset";
+import { sourceOffsetAtPoint } from "../../../-lib/markdown/markdown-source-offset";
 import { taskItemStart } from "../../../-lib/markdown/markdown-task-toggle";
+import { BOARD_MARKDOWN_PLUGINS } from "../../../-lib/markdown/pipeline";
 import { useLinkTitle } from "../../../-lib/use-link-title";
 
 import classes from "./MarkdownView.module.css";
 
-const REHYPE_PLUGINS: Options["rehypePlugins"] = [
-  rehypeSourcePositions,
-  rehypeBlankLines,
-  rehypeHeadingMarks,
-  rehypeLinkLabels,
-];
 const COMPONENTS: Components = {
   a: ({ node: _node, ...props }) => <BoardLink {...props} />,
   input: ({ node: _node, ...props }) => <TaskCheckbox {...props} />,
@@ -97,8 +85,8 @@ function BoardLink({ children, ...props }: ComponentProps<"a">) {
 const MarkdownBody = memo(function MarkdownBody({ content }: { content: string }) {
   return (
     <ReactMarkdown
-      remarkPlugins={BOARD_REMARK_PLUGINS}
-      rehypePlugins={REHYPE_PLUGINS}
+      remarkPlugins={BOARD_MARKDOWN_PLUGINS.remark}
+      rehypePlugins={BOARD_MARKDOWN_PLUGINS.rehype}
       components={COMPONENTS}
     >
       {content}

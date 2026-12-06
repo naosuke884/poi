@@ -1,5 +1,3 @@
-import { redirect } from "@tanstack/react-router";
-
 import { api } from "@/lib/api";
 import { fetchOrOffline, OfflineError } from "@/lib/offline";
 import { clearOfflineCaches } from "@/lib/offline-caches";
@@ -25,14 +23,12 @@ export type BoardData = {
 };
 
 /**
- * 板 (/board) の loader。ログイン状態を確かめて板を取る。
- * 未ログイン (セッション切れを含む) ならランディング (/) へ転送する (issue #156)
+ * 板 (/board) のページのデータ。ログイン状態を確かめて板を取る。
+ * 未ログイン (セッション切れを含む) なら null。ページはランディング (/) へ転送する (issue #156)
  */
-export async function loadBoardPage(): Promise<BoardData> {
+export async function loadBoardPage(): Promise<BoardData | null> {
   const { session } = await getLoginState();
-  const board = await loadBoard(session);
-  if (!board) throw redirect({ to: "/", replace: true });
-  return board;
+  return loadBoard(session);
 }
 
 /**

@@ -53,7 +53,6 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 
 const { loadBoard, loadBoardPage } = await import("./board-loader");
-const { isRedirect } = await import("@tanstack/react-router");
 const { readCachedUser, writeCachedUser } = await import("@/lib/session-cache");
 const { readCachedBoard, writeCachedBoard } = await import("./board-cache");
 const { OfflineError } = await import("@/lib/offline");
@@ -137,17 +136,7 @@ describe("loadBoard", () => {
   });
 });
 
-/** loader が投げた転送を受け取る (転送しなければ失敗させる) */
-async function redirectOf(p: Promise<unknown>) {
-  const thrown = await p.then(
-    () => expect.unreachable("転送しなかった"),
-    (e: unknown) => e,
-  );
-  if (!isRedirect(thrown)) throw thrown;
-  return thrown.options;
-}
-
-describe("loadBoardPage: 未ログインならランディングへ転送する (issue #156)", () => {
+describe("loadBoardPage: 未ログインなら null を返し、ページがランディングへ転送する (issue #156)", () => {
   it("ログイン済みなら板を返す", async () => {
     expect(await loadBoardPage()).toMatchObject({ sections, userId: "me" });
   });
@@ -155,7 +144,7 @@ describe("loadBoardPage: 未ログインならランディングへ転送する 
   it("サーバが未ログインと答えたら、ユーザー情報のキャッシュを消して / へ", async () => {
     writeCachedUser(session.user);
     server.session = null;
-    expect(await redirectOf(loadBoardPage())).toMatchObject({ to: "/" });
+    expect(await loadBoardPage()).toBeNull();
     // 残っているとランディングがまた板へ転送してしまう
     expect(readCachedUser()).toBeNull();
   });
@@ -166,7 +155,7 @@ describe("loadBoardPage: 未ログインならランディングへ転送する 
     server.onBoardGet = () => {
       server.session = null;
     };
-    expect(await redirectOf(loadBoardPage())).toMatchObject({ to: "/" });
+    expect(await loadBoardPage()).toBeNull();
     expect(readCachedUser()).toBeNull();
   });
 

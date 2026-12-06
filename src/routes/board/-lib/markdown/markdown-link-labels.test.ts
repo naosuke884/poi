@@ -1,23 +1,10 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import ReactMarkdown from "react-markdown";
 import { describe, expect, it } from "vite-plus/test";
 
-import { BOARD_REMARK_PLUGINS } from "./markdown-disable";
 import { rehypeLinkLabels } from "./markdown-link-labels";
+import { markdownHtml } from "./markdown-test";
 
 /** MarkdownView と同じ設定で描画した HTML (改行は比べやすいように除く) */
-const render = (source: string) =>
-  renderToStaticMarkup(
-    createElement(
-      ReactMarkdown,
-      {
-        remarkPlugins: BOARD_REMARK_PLUGINS,
-        rehypePlugins: [rehypeLinkLabels],
-      },
-      source,
-    ),
-  ).replaceAll("\n", "");
+const render = (source: string) => markdownHtml(source, [rehypeLinkLabels]).replaceAll("\n", "");
 
 /** 1 つ目のリンクの [ドメイン, 残り] の表示 (縮めていなければリンクの文字だけ) */
 const label = (source: string) => {
