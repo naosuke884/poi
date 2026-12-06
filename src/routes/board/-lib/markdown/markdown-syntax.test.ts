@@ -1,14 +1,10 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import ReactMarkdown from "react-markdown";
 import { describe, expect, it } from "vite-plus/test";
 
-import { BOARD_REMARK_PLUGINS } from "./markdown-disable";
 import { HEADING_RE, LIST_ITEM_RE } from "./markdown-syntax";
+import { markdownHtml } from "./markdown-test";
 
 /** MarkdownView と同じ設定で 1 行を描画した HTML */
-const render = (line: string) =>
-  renderToStaticMarkup(createElement(ReactMarkdown, { remarkPlugins: BOARD_REMARK_PLUGINS }, line));
+const render = (line: string) => markdownHtml(line);
 
 describe("見出しの判定は表示 (micromark) と一致する", () => {
   const lines = [
@@ -79,7 +75,7 @@ describe("使える記法", () => {
     expect(html).toContain('<a href="https://example.com">t</a>');
     expect(html).toContain("<blockquote><p>q</p></blockquote>");
     expect(html).toContain("<hr/>");
-    expect(html).toContain('<input type="checkbox" disabled="" checked=""/>');
+    expect(html).toContain('<input type="checkbox" checked disabled />');
   });
 });
 
@@ -88,8 +84,8 @@ describe("無効にした記法 (書いた文字のまま表示する)", () => {
     const html = renderBlock('<script>alert(1)</script>\n\na <img src=x onerror="alert(1)"> b');
     expect(html).not.toContain("<script");
     expect(html).not.toContain("<img");
-    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
-    expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    expect(html).toContain("&lt;script>alert(1)&lt;/script>");
+    expect(html).toContain('&lt;img src=x onerror="alert(1)">');
   });
 
   it("画像は読み込まず、! とリンクにする", () => {

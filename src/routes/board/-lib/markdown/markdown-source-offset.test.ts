@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
-import { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
-import { renderToStaticMarkup } from "react-dom/server";
-import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { rehypeBlankLines } from "./markdown-blank-lines";
-import { BOARD_REMARK_PLUGINS } from "./markdown-disable";
 import { rehypeLinkLabels } from "./markdown-link-labels";
 import {
   clientTopAtSourceOffset,
@@ -15,21 +10,15 @@ import {
   sourceOffsetAt,
   sourceOffsetAtPoint,
 } from "./markdown-source-offset";
+import { markdownDom } from "./markdown-test";
 
-/** source を react-markdown で描画し (data-pos 付き)、DOM にして返す */
+/** source を GFM だけで描画し (data-pos 付き)、DOM にして返す */
 function render(source: string): HTMLElement {
-  const root = document.createElement("div");
-  root.innerHTML = renderToStaticMarkup(
-    createElement(
-      Markdown,
-      {
-        remarkPlugins: [remarkGfm],
-        rehypePlugins: [rehypeSourcePositions, rehypeBlankLines, rehypeLinkLabels],
-      },
-      source,
-    ),
+  return markdownDom(
+    source,
+    [rehypeSourcePositions, rehypeBlankLines, rehypeLinkLabels],
+    [remarkGfm],
   );
-  return root;
 }
 
 /** 表示上の文字列 text の中の offset 文字目 (を含むテキストノード) から元テキストの位置を引く */
@@ -128,16 +117,16 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
     ["4 つ以上の空白の後の引用", "    > a\n    > Xy"],
   ];
   for (const [name, source] of paragraphs) {
-    it(`${name}の続きの行は、クリックした文字の位置に戻る`, async () => {
-      const node = textContaining(await renderLive(source), "Xy");
+    it(`${name}の続きの行は、クリックした文字の位置に戻る`, () => {
+      const node = textContaining(renderLive(source), "Xy");
       expect(sourceOffsetAt(node, node.data.indexOf("X"), source)).toBe(source.indexOf("X"));
       expect(sourceOffsetAt(node, node.data.indexOf("y"), source)).toBe(source.indexOf("y"));
     });
   }
 
-  it("同じ続きの行が並んでいても、クリックした項目の方に当たる", async () => {
+  it("同じ続きの行が並んでいても、クリックした項目の方に当たる", () => {
     const source = "- a\n  X\n- a\n  X";
-    const items = [...(await renderLive(source)).querySelectorAll("li")];
+    const items = [...renderLive(source).querySelectorAll("li")];
     const first = textContaining(items[0]!, "X");
     const second = textContaining(items[1]!, "X");
     expect(sourceOffsetAt(first, 0, source)).toBe(source.indexOf("X"));
@@ -158,8 +147,8 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
     ["中身の行頭に `>` がある、引用の中のコードブロック", "> ```\n> Pq\n> > Rs\n> ```"],
   ];
   for (const [name, source] of codeBlocks) {
-    it(`${name}は、どの行の文字もその位置に戻る`, async () => {
-      const node = textContaining(await renderLive(source), "Pq");
+    it(`${name}は、どの行の文字もその位置に戻る`, () => {
+      const node = textContaining(renderLive(source), "Pq");
       for (const glyph of ["P", "q", "R", "s"]) {
         expect(sourceOffsetAt(node, node.data.indexOf(glyph), source)).toBe(source.indexOf(glyph));
       }
@@ -168,16 +157,16 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
     });
   }
 
-  it("中身の行頭に箇条書きのインデントより深い空白があっても、その文字の位置に戻る", async () => {
+  it("中身の行頭に箇条書きのインデントより深い空白があっても、その文字の位置に戻る", () => {
     const source = "- a\n\n  ```\n  if x:\n      Rs\n  ```";
-    const node = textContaining(await renderLive(source), "if x:");
+    const node = textContaining(renderLive(source), "if x:");
     expect(sourceOffsetAt(node, node.data.indexOf("i"), source)).toBe(source.indexOf("i"));
     expect(sourceOffsetAt(node, node.data.indexOf("R"), source)).toBe(source.indexOf("R"));
   });
 
-  it("1 行だけのコードブロックは、箇条書きの中でもその文字の位置に戻る", async () => {
+  it("1 行だけのコードブロックは、箇条書きの中でもその文字の位置に戻る", () => {
     const source = "- a\n\n  ```\n  only\n  ```";
-    const node = textContaining(await renderLive(source), "only\n");
+    const node = textContaining(renderLive(source), "only\n");
     expect(sourceOffsetAt(node, 1, source)).toBe(source.indexOf("n"));
   });
 
@@ -197,9 +186,9 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
     expect(sourceOffsetAt(li.firstChild!, "a\nX".indexOf("X"), source)).toBeNull();
   });
 
-  it("箇条書きの中のコードブロックの 2 行目の高さは、その行になる", async () => {
+  it("箇条書きの中のコードブロックの 2 行目の高さは、その行になる", () => {
     const source = "- a\n\n  ```\n  Pq\n  Rs\n  ```";
-    const root = await renderLive(source);
+    const root = renderLive(source);
     const restore = stubLineTops();
     try {
       expect(clientTopAtSourceOffset(root, source, source.indexOf("P"))).toBe(1000);
@@ -220,25 +209,25 @@ describe("閉じていないコードブロック (HAY-244)", () => {
     ["引用の中で", "> ```\n> Pq\n> Rs\n\nx"],
   ];
   for (const [name, source] of unclosed) {
-    it(`${name}閉じていないコードブロックも、どの行の文字もその位置に戻る`, async () => {
-      const node = textContaining(await renderLive(source), "Pq");
+    it(`${name}閉じていないコードブロックも、どの行の文字もその位置に戻る`, () => {
+      const node = textContaining(renderLive(source), "Pq");
       for (const glyph of ["P", "q", "R", "s"]) {
         expect(sourceOffsetAt(node, node.data.indexOf(glyph), source)).toBe(source.indexOf(glyph));
       }
     });
   }
 
-  it("閉じていないコードブロックの末尾は、最後の文字の直後に戻る", async () => {
+  it("閉じていないコードブロックの末尾は、最後の文字の直後に戻る", () => {
     const source = "> ```\n> Pq\n> Rs\n\nx";
-    const node = textContaining(await renderLive(source), "Pq");
+    const node = textContaining(renderLive(source), "Pq");
     const afterLast = source.indexOf("s") + 1;
     expect(sourceOffsetAt(node, node.data.length - 1, source)).toBe(afterLast);
     expect(sourceOffsetAt(node, node.data.length, source)).toBe(afterLast);
   });
 
-  it("1 行だけの閉じていないコードブロックも、その文字の位置に戻る", async () => {
+  it("1 行だけの閉じていないコードブロックも、その文字の位置に戻る", () => {
     const source = "```\nPq";
-    const node = textContaining(await renderLive(source), "Pq");
+    const node = textContaining(renderLive(source), "Pq");
     expect(sourceOffsetAt(node, 1, source)).toBe(source.indexOf("q"));
   });
 });
@@ -252,30 +241,21 @@ describe("タブでインデントしたコードの行 (HAY-245)", () => {
     ["引用の中", "> ```\n>\tPq\n> Rs\n> ```"],
   ];
   for (const [name, source] of tabbed) {
-    it(`${name}でタブでインデントしたコードの行も、その文字の位置に戻る`, async () => {
-      const node = textContaining(await renderLive(source), "Pq");
+    it(`${name}でタブでインデントしたコードの行も、その文字の位置に戻る`, () => {
+      const node = textContaining(renderLive(source), "Pq");
       for (const glyph of ["P", "q", "R", "s"]) {
         expect(sourceOffsetAt(node, node.data.indexOf(glyph), source)).toBe(source.indexOf(glyph));
       }
     });
   }
 
-  it("タブの残りの幅として表示された空白は、そのタブの位置に戻る", async () => {
+  it("タブの残りの幅として表示された空白は、そのタブの位置に戻る", () => {
     const source = "- a\n\n  ```\n\tPq\n  Rs\n  ```";
-    const node = textContaining(await renderLive(source), "Pq");
+    const node = textContaining(renderLive(source), "Pq");
     expect(node.data.startsWith("  Pq")).toBe(true);
     expect(sourceOffsetAt(node, 0, source)).toBe(source.indexOf("\t"));
     expect(sourceOffsetAt(node, 1, source)).toBe(source.indexOf("\t"));
   });
-});
-
-const mounted: { unmount: () => void; host: HTMLElement }[] = [];
-afterEach(async () => {
-  await act(async () => {
-    for (const m of mounted) m.unmount();
-  });
-  for (const m of mounted) m.host.remove();
-  mounted.length = 0;
 });
 
 /** needle を含むテキストノード */
@@ -314,24 +294,8 @@ function stubLineTops(): () => void {
 }
 
 /** MarkdownView と同じプラグインで描画した DOM (remark-breaks は改行を br に分ける) */
-async function renderLive(source: string): Promise<HTMLElement> {
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  await act(async () => {
-    root.render(
-      createElement(
-        Markdown,
-        {
-          remarkPlugins: BOARD_REMARK_PLUGINS,
-          rehypePlugins: [rehypeSourcePositions, rehypeBlankLines, rehypeLinkLabels],
-        },
-        source,
-      ),
-    );
-  });
-  mounted.push({ unmount: () => root.unmount(), host });
-  return host;
+function renderLive(source: string): HTMLElement {
+  return markdownDom(source, [rehypeSourcePositions, rehypeBlankLines, rehypeLinkLabels]);
 }
 
 describe("末尾の空行 (rehypeBlankLines が最後に足す空き)", () => {

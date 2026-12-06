@@ -1,5 +1,5 @@
 import { BOARD_TITLE } from "@shared/site";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { useTitle } from "@/lib/use-document-title";
 
@@ -12,7 +12,11 @@ export const Route = createFileRoute("/board/")({
   // 戻ってきたときに古いキャッシュを一瞬でも表示しないよう、離れたら即キャッシュを捨てる
   gcTime: 0,
   // セッション確認も loader で行う (beforeLoad だと、それが済むまでこのルートのチャンクの取得が始まらない。issue #110)
-  loader: loadBoardPage,
+  loader: async () => {
+    const board = await loadBoardPage();
+    if (!board) throw redirect({ to: "/", replace: true });
+    return board;
+  },
   component: BoardPage,
 });
 

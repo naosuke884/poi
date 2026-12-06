@@ -1,23 +1,13 @@
 // @vitest-environment jsdom
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import Markdown from "react-markdown";
 import { describe, expect, it } from "vite-plus/test";
 
-import { BOARD_REMARK_PLUGINS } from "./markdown-disable";
 import { rehypeSourcePositions } from "./markdown-source-offset";
 import { setTaskChecked, taskItemStart } from "./markdown-task-toggle";
+import { markdownDom } from "./markdown-test";
 
 /** source を表示と同じ設定で描画し、n 番目 (0 始まり) のチェックボックスを checked にした元テキスト */
 function check(source: string, n: number, checked: boolean): string | null {
-  const root = document.createElement("div");
-  root.innerHTML = renderToStaticMarkup(
-    createElement(
-      Markdown,
-      { remarkPlugins: BOARD_REMARK_PLUGINS, rehypePlugins: [rehypeSourcePositions] },
-      source,
-    ),
-  );
+  const root = markdownDom(source, [rehypeSourcePositions]);
   const box = root.querySelectorAll('input[type="checkbox"]')[n];
   if (!box) throw new Error(`checkbox ${n} not found`);
   const start = taskItemStart(box);
