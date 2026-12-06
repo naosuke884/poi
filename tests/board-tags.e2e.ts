@@ -20,7 +20,7 @@ describe("板: タグ", { session: "user" }, () => {
         .toEqual([true, false]);
       await expectSaved(api, screen, ["仕事のメモ", "買い物のメモ"]);
 
-      // 絞り込みのボタンは開いたときに決まるので、開き直す (付けたタグが保存されていることも確かめる)
+      // 開き直しても、付けたタグで絞り込める (付けたタグが保存されていることを確かめる)
       await app.open("/board");
       const filters = screen.getByRole("group", "タグで絞り込む");
       await expect(filters.getByRole("button", "すべて", { pressed: true })).toBeVisible();
@@ -37,6 +37,26 @@ describe("板: タグ", { session: "user" }, () => {
       await filters.getByRole("button", "すべて").tap();
       await expect(screen.getByText("仕事のメモ")).toBeVisible();
       await expect(screen.getByText("買い物のメモ")).toBeVisible();
+    },
+  );
+
+  boardTest(
+    "タグを付けたら、開き直さずにすぐそのタグのボタンで絞り込める",
+    async ({ api, app, screen }) => {
+      await api.reset([{ content: "仕事のメモ" }, { content: "買い物のメモ" }]);
+      await app.open("/board");
+
+      await screen.getByRole("button", "セクション 1 のタグを選ぶ").tap();
+      const search = screen.getByRole("textbox", "タグを探すか、新しく作る");
+      await search.fill(WORK);
+      await search.press("Enter");
+      await expect(screen.getByRole("button", `${WORK} (セクション 1 のタグを選ぶ)`)).toBeVisible();
+
+      const filters = screen.getByRole("group", "タグで絞り込む");
+      await filters.getByRole("button", WORK).tap();
+      await expect(filters.getByRole("button", WORK, { pressed: true })).toBeVisible();
+      await expect(screen.getByText("仕事のメモ")).toBeVisible();
+      await expect(screen.getByText("買い物のメモ")).toBeHidden();
     },
   );
 });

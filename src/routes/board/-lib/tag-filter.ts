@@ -89,6 +89,16 @@ export function filterTabs(
   };
 }
 
+/**
+ * タグを付けたときのタブ: そのタグのタブが無ければ末尾に足す (付けたそばから絞り込めるように)。
+ * filterTabs で決め直さないのは、並べ替えやメモの無くなったタブを隠すのは、タブを押したときだけにするため
+ * (付け替えるたびにタブが動いたり消えたりしないように)。足すものが無ければ tabs をそのまま返す
+ */
+export function withTagTab(tabs: FilterTabs, tagId: string): FilterTabs {
+  if (tabs.tagIds.includes(tagId)) return tabs;
+  return { ...tabs, tagIds: [...tabs.tagIds, tagId] };
+}
+
 export function sameTabs(a: FilterTabs, b: FilterTabs): boolean {
   return (
     a.untagged === b.untagged &&

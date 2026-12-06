@@ -1460,17 +1460,46 @@ describe("Board: タグでの絞り込み", () => {
     expect(filterLabels()).toEqual(["すべて", "タグなし", "家", "仕事"]);
   });
 
-  it("メモの無いタブは出さず、メモを書いたりタグを付けたりしても、タブを押すまで出し入れしない", async () => {
+  it("メモの無いタブは出さず、メモを書いたり付け替えてメモの無いタグができたりしても、タブを押すまで出し入れしない", async () => {
     register("買い物", "家");
-    await mount([{ content: "- 牛乳", tagId: idOf("買い物") }, { content: "- 掃除" }]);
-    expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物"]);
-    await tagUi.open(2);
-    await act(async () => tagUi.buttonText("家").click());
+    await mount([
+      { content: "- 牛乳", tagId: idOf("買い物") },
+      { content: "- 掃除", tagId: idOf("家") },
+    ]);
+    expect(filterLabels()).toEqual(["すべて", "買い物", "家"]);
+    await retag(2, "買い物");
     await addSection();
     await type("- 洗濯");
-    expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物"]);
+    expect(filterLabels()).toEqual(["すべて", "買い物", "家"]);
     await filterBy("買い物");
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物"]);
+  });
+
+  it("タブの無いタグを付けたら、並びを変えずにそのタブを末尾に足し、すぐに絞り込める", async () => {
+    register("買い物", "家");
+    await mount([
+      { content: "- 牛乳", tagId: idOf("買い物") },
+      { content: "- 卵", tagId: idOf("買い物") },
+      { content: "- 掃除" },
+    ]);
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物"]);
+    await tagUi.open(3);
+    await act(async () => tagUi.buttonText("家").click());
+    // 「タグなし」のメモは無くなったが、タブを押すまで出したまま
     expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物", "家"]);
+    await filterBy("家");
+    expect(shown()).toEqual(["掃除"]);
+  });
+
+  it("初めてタグを作って付けたら、絞り込みが出て、そのタグのタブもある", async () => {
+    await mount([{ content: "- 会議" }, { content: "- 牛乳" }]);
+    expect(container.querySelector('[aria-label="タグで絞り込む"]')).toBeNull();
+    await tagUi.open(1);
+    await tagUi.type("仕事");
+    await tagUi.press("Enter");
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "仕事"]);
+    await filterBy("仕事");
+    expect(shown()).toEqual(["会議"]);
   });
 
   it("選んでいるタブを押し直しても、出すタブを決め直す", async () => {
@@ -1478,7 +1507,7 @@ describe("Board: タグでの絞り込み", () => {
     await mount([{ content: "- 牛乳" }]);
     await tagUi.open(1);
     await act(async () => tagUi.buttonText("買い物").click());
-    expect(filterLabels()).toEqual(["すべて", "タグなし"]);
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物"]);
     await filterBy("すべて");
     expect(filterLabels()).toEqual(["すべて", "買い物"]);
   });
