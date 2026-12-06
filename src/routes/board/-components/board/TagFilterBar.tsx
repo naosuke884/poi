@@ -11,6 +11,7 @@ import classes from "./TagFilterBar.module.css";
 
 /**
  * 板の上の絞り込み: 「すべて」「タグなし」と、タグごとのボタン (タグの札と同じ形)。押したものに当てはまるセクションだけを板に出す。
+ * どのタグと「タグなし」を出すか (とその並び) は Board が決める (filterTabs)。
  * どれか 1 つが選ばれている (押してあるボタンは aria-pressed)。
  * 「タグなし」は「すべて」の隣に置く (タグの後ろに置くと、タグが多いとき行の奥まで送らないと押せない)。
  * 「すべて」「タグなし」は左に留め、区切り線の右のタグだけを横にスクロールする。その先にまだボタンがある端をぼかす
@@ -24,6 +25,7 @@ export const TagFilterBar = memo(TagFilterBarView, (prev, next) => {
   // (タグの数だけボタンとアイコンがある)。filter は選ぶたびに作り直されるので中身で比べる
   return (
     prev.tags === next.tags &&
+    prev.untagged === next.untagged &&
     sameFilter(prev.filter, next.filter) &&
     prev.onChange === next.onChange &&
     prev.onCopy === next.onCopy &&
@@ -34,14 +36,17 @@ export const TagFilterBar = memo(TagFilterBarView, (prev, next) => {
 
 function TagFilterBarView({
   tags,
+  untagged,
   filter,
   onChange,
   onCopy,
   canCopy,
   ref,
 }: {
-  /** 選べるタグ (並べる順) */
+  /** 出すタグ (並べる順) */
   tags: Tag[];
+  /** 「タグなし」を出すか */
+  untagged: boolean;
   filter: TagFilter;
   onChange: (filter: TagFilter) => void;
   /** いま出ているセクションをまとめてクリップボードへ */
@@ -78,9 +83,10 @@ function TagFilterBarView({
           {/* 「すべて」「タグなし」は送らずに左に留める (タグの奥まで送っても、すぐ全体に戻れるように) */}
           <div className={classes.fixed}>
             {item("すべて", { kind: "all" })}
-            {item("タグなし", { kind: "untagged" })}
+            {untagged && item("タグなし", { kind: "untagged" })}
           </div>
-          <div className={classes.divider} />
+          {/* 出すタグが無いとき (どのタグにもメモが無い) は、何とも区切らない線だけが残らないようにする */}
+          {tags.length > 0 && <div className={classes.divider} />}
           <div
             className={classes.tags}
             data-more-start={overflow.start ? "" : undefined}
@@ -118,7 +124,8 @@ function TagFilterBarView({
 
 /**
  * 並びが変わったとき (tags が作り直されたとき)、選んでいるタグのボタンが見えるように横に送る。
- * 送らないと、メモを足して選んでいるタグが前へ動いたときに、スクロールの外へ隠れて何で絞り込んでいるか見えなくなる。
+ * 並べ直すのはタブを押したときだけだが、送らないと、奥まで送って押したタグが先頭へ動いたときに、
+ * スクロールの外へ隠れて何で絞り込んでいるか見えなくなる。
  * scrollIntoView を使わないのは、縦 (ページ) まで動かしてしまうため
  */
 function useKeepPressedInView(ref: RefObject<HTMLDivElement | null>, tags: unknown) {

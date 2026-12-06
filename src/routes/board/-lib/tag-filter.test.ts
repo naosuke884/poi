@@ -2,11 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { EditableSection } from "./data/board";
 import {
-  byMemoCount,
+  filterTabs,
   fitToFilter,
   matchesFilter,
   nearestInFilter,
   neighborInFilter,
+  tabTags,
   type TagFilter,
   untagBlankSections,
 } from "./tag-filter";
@@ -112,32 +113,60 @@ describe("untagBlankSections", () => {
   });
 });
 
-describe("byMemoCount", () => {
+describe("filterTabs", () => {
   const tags = [
     { id: "shop", name: "買い物" },
     { id: "home", name: "家" },
     { id: "work", name: "仕事" },
   ];
-  const names = (sorted: { name: string }[]) => sorted.map((t) => t.name);
+  const all: TagFilter = { kind: "all" };
 
-  it("付いているメモの多いタグから並べ、同じ数なら元の順のまま", () => {
+  it("メモの付いているタグを多いものから並べ、同じ数なら元の順のまま", () => {
     const sections = [
       section("a", "- 掃除", "home"),
       section("b", "- 会議", "work"),
       section("c", "- 洗濯", "home"),
       section("d", "- 資料", "work"),
-      section("e", "- メモ"),
+      section("e", "- 牛乳", "shop"),
     ];
-    expect(names(byMemoCount(tags, sections))).toEqual(["家", "仕事", "買い物"]);
+    expect(filterTabs(tags, sections, all).tagIds).toEqual(["home", "work", "shop"]);
   });
 
-  it("書いていないセクションと、登録に無いタグの付いたセクションは数えない", () => {
+  it("メモの無いタグと「タグなし」は出さない", () => {
+    const sections = [section("a", "- 牛乳", "shop")];
+    expect(filterTabs(tags, sections, all)).toEqual({ tagIds: ["shop"], untagged: false });
+  });
+
+  it("タグの無いメモがあれば「タグなし」を出す", () => {
+    const sections = [section("a", "- メモ")];
+    expect(filterTabs(tags, sections, all)).toEqual({ tagIds: [], untagged: true });
+  });
+
+  it("選んでいるタブは、メモが無くても出す", () => {
+    expect(filterTabs(tags, [], shopping)).toEqual({ tagIds: ["shop"], untagged: false });
+    expect(filterTabs(tags, [], { kind: "untagged" })).toEqual({ tagIds: [], untagged: true });
+  });
+
+  it("書いていないセクションは数えず、登録に無いタグの付いたセクションはタグなしとして数える", () => {
     const sections = [
-      section("a", "- 牛乳", "shop"),
-      section("b", "", "home"),
-      section("c", "  \n", "home"),
+      section("a", "", "home"),
+      section("b", "  \n", "home"),
+      section("c", ""),
       section("d", "- 消された", "gone"),
     ];
-    expect(names(byMemoCount(tags, sections))).toEqual(["買い物", "家", "仕事"]);
+    expect(filterTabs(tags, sections, all)).toEqual({ tagIds: [], untagged: true });
+  });
+});
+
+describe("tabTags", () => {
+  it("並べた順に、今の一覧のタグ (名前を変えたものは新しい名前) を出し、登録を消したタグは除く", () => {
+    const now = [
+      { id: "shop", name: "買うもの" },
+      { id: "work", name: "仕事" },
+    ];
+    expect(tabTags(now, ["work", "home", "shop"])).toEqual([
+      { id: "work", name: "仕事" },
+      { id: "shop", name: "買うもの" },
+    ]);
   });
 });

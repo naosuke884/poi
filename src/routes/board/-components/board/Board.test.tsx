@@ -324,6 +324,18 @@ const filterLabels = () =>
   [...container.querySelectorAll<HTMLButtonElement>('[aria-label="タグで絞り込む"] button')].map(
     (b) => b.textContent,
   );
+/** セクション n (画面に出ている中での番号) のタグを name に付け替える */
+async function retag(n: number, name: string) {
+  await tagUi.open(n);
+  await act(async () => tagUi.buttonText(name).click());
+}
+/** 絞り込みの「すべて」を押す (出すタブとその並びは、タブを押したときに決め直す) */
+const pressAll = () =>
+  act(async () =>
+    [...container.querySelectorAll<HTMLButtonElement>('[aria-label="タグで絞り込む"] button')]
+      .find((b) => b.textContent === "すべて")!
+      .click(),
+  );
 
 /** 画面上の各セクションの内容 (編集中はエディタの doc、それ以外は Markdown 表示の元テキスト) */
 function sectionTexts(): string[] {
@@ -1019,15 +1031,25 @@ describe("Board: タグ", () => {
     ]);
   });
 
-  it("別の端末で登録したタグは、タブに戻ってきて取り直したときに絞り込みにも出る", async () => {
+  it("別の端末で登録して付けたタグは、タブに戻ってきて取り直した後、タブを押すと絞り込みにも出る", async () => {
     register("買い物");
-    await mount([{ content: "- a", tagId: idOf("買い物") }]);
+    await mount([
+      { content: "- a", tagId: idOf("買い物") },
+      { content: "- b", tagId: idOf("買い物") },
+    ]);
     register("買い物", "家");
+    server = {
+      revision: "elsewhere",
+      sections: server.sections.map((s, i) => (i === 1 ? { ...s, tagId: idOf("家") } : s)),
+    };
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物", "家"]);
+    expect(tagUi.of(2)).toBe("家");
+    expect(filterLabels()).toEqual(["すべて", "買い物"]);
+    await pressAll();
+    expect(filterLabels()).toEqual(["すべて", "買い物", "家"]);
   });
 
   it("名前を変える前に取りに行った板の返事が後から届いても、タグの一覧を古い名前に戻さない", async () => {
@@ -1049,7 +1071,8 @@ describe("Board: タグ", () => {
       reply();
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(filterLabels()).toEqual(["すべて", "タグなし", "作業"]);
+    await pressAll();
+    expect(filterLabels()).toEqual(["すべて", "作業"]);
   });
 
   it("登録の返事を待つ間に別のタグの名前を変えたら、後から届いた登録の返事で古い名前に戻さない", async () => {
@@ -1071,7 +1094,8 @@ describe("Board: タグ", () => {
       reply();
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(filterLabels()).toEqual(["すべて", "タグなし", "作業", "旅行"]);
+    await pressAll();
+    expect(filterLabels()).toEqual(["すべて", "作業", "旅行"]);
   });
 
   it("登録を待つ間に別のタグの登録を消しても、後から書かれた登録のタグは一覧に残る", async () => {
@@ -1093,6 +1117,7 @@ describe("Board: タグ", () => {
       reply();
       await new Promise((r) => setTimeout(r, 0));
     });
+    await pressAll();
     expect(filterLabels()).toEqual(["すべて", "タグなし", "旅行"]);
     expect(tagUi.of(2)).toBe("旅行");
   });
@@ -1402,11 +1427,15 @@ describe("Board: タグでの絞り込み", () => {
 
   it("「すべて」「タグなし」を先頭に並べ、その後ろにタグを並べる (メモの数が同じなら登録した順)", async () => {
     register("買い物", "家");
-    await mount([{ content: "- a" }]);
+    await mount([
+      { content: "- a" },
+      { content: "- b", tagId: idOf("家") },
+      { content: "- c", tagId: idOf("買い物") },
+    ]);
     expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物", "家"]);
   });
 
-  it("タグはメモの多いものから並べ (同じ数なら登録した順)、タグを付け替えると並べ直す", async () => {
+  it("開いたときはメモの多いタグから並べ、タグを付け替えても並びを変えず、タブを押したときに並べ直す", async () => {
     register("買い物", "家", "仕事");
     await mount([
       { content: "- 会議", tagId: idOf("仕事") },
@@ -1414,11 +1443,79 @@ describe("Board: タグでの絞り込み", () => {
       { content: "- 資料", tagId: idOf("仕事") },
       { content: "- メモ" },
     ]);
-    expect(filterLabels()).toEqual(["すべて", "タグなし", "仕事", "家", "買い物"]);
-    // 「家」も 2 つになり、同じ数なので登録した順 (「家」が先) に並ぶ
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "仕事", "家"]);
     await tagUi.open(4);
     await act(async () => tagUi.buttonText("家").click());
-    expect(filterLabels()).toEqual(["すべて", "タグなし", "家", "仕事", "買い物"]);
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "仕事", "家"]);
+    // 「家」も 2 つになり、同じ数なので登録した順 (「家」が先) に並ぶ
+    await filterBy("タグなし");
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "家", "仕事"]);
+  });
+
+  it("メモの無いタブは出さず、メモを書いたりタグを付けたりしても、タブを押すまで出し入れしない", async () => {
+    register("買い物", "家");
+    await mount([{ content: "- 牛乳", tagId: idOf("買い物") }, { content: "- 掃除" }]);
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物"]);
+    await tagUi.open(2);
+    await act(async () => tagUi.buttonText("家").click());
+    await addSection();
+    await type("- 洗濯");
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物"]);
+    await filterBy("買い物");
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物", "家"]);
+  });
+
+  it("選んでいるタブを押し直しても、出すタブを決め直す", async () => {
+    register("買い物");
+    await mount([{ content: "- 牛乳" }]);
+    await tagUi.open(1);
+    await act(async () => tagUi.buttonText("買い物").click());
+    expect(filterLabels()).toEqual(["すべて", "タグなし"]);
+    await filterBy("すべて");
+    expect(filterLabels()).toEqual(["すべて", "買い物"]);
+  });
+
+  it("選んでいるタブは、メモが無くなっても別のタブを押すまで出したまま", async () => {
+    register("買い物", "家");
+    await mount([
+      { content: "- 牛乳", tagId: idOf("買い物") },
+      { content: "- 掃除", tagId: idOf("家") },
+    ]);
+    await filterBy("家");
+    await retag(1, "買い物");
+    expect(filterLabels()).toEqual(["すべて", "買い物", "家"]);
+    expect(filterButton("家").getAttribute("aria-pressed")).toBe("true");
+    await filterBy("すべて");
+    expect(filterLabels()).toEqual(["すべて", "買い物"]);
+  });
+
+  it("タグの名前の変更と登録の削除は、タブを押すのを待たずに絞り込みに出す", async () => {
+    register("買い物", "家");
+    await mount([
+      { content: "- 牛乳", tagId: idOf("買い物") },
+      { content: "- 掃除", tagId: idOf("家") },
+    ]);
+    await tagUi.open(1);
+    await tagUi.edit("買い物");
+    const input = tagUi.renameInput("買い物");
+    await tagUi.type("買う物", input);
+    await tagUi.press("Enter", input);
+    await tagUi.edit("家");
+    await act(async () => tagUi.buttonText("削除").click());
+    await act(async () => tagUi.buttonText("削除する").click());
+    await tagUi.press("Escape");
+    expect(filterLabels()).toEqual(["すべて", "買う物"]);
+  });
+
+  it("タグを選ぶ欄には、絞り込みに出していないタグも並ぶ", async () => {
+    register("買い物", "家");
+    await mount([{ content: "- a" }]);
+    expect(filterLabels()).toEqual(["すべて", "タグなし"]);
+    await tagUi.open(1);
+    expect(tagUi.rows()).toEqual([
+      ["買い物", false],
+      ["家", false],
+    ]);
   });
 
   it("タグが 1 つも無ければ、絞り込みは出さない", async () => {
@@ -1460,8 +1557,12 @@ describe("Board: タグでの絞り込み", () => {
 
   it("当てはまるセクションが無ければ、そう伝える", async () => {
     register("買い物", "家");
-    await mount([{ content: "- 牛乳", tagId: idOf("買い物") }]);
+    await mount([
+      { content: "- 牛乳", tagId: idOf("買い物") },
+      { content: "- 掃除", tagId: idOf("家") },
+    ]);
     await filterBy("家");
+    await retag(1, "買い物");
     expect(shown()).toEqual([]);
     expect(container.textContent).toContain("「家」のメモはまだありません。");
   });
@@ -1574,9 +1675,13 @@ describe("Board: タグでの絞り込み", () => {
 
   it("書く場所が残っていても、メモの無いタグで絞り込めば「まだありません」と伝える", async () => {
     register("買い物", "家");
-    await mount([{ content: "- 牛乳", tagId: idOf("買い物") }]);
+    await mount([
+      { content: "- 牛乳", tagId: idOf("買い物") },
+      { content: "- 掃除", tagId: idOf("家") },
+    ]);
     await addSection();
     await filterBy("家");
+    await retag(1, "買い物");
     expect(shown()).toEqual([]);
     expect(container.textContent).toContain("「家」のメモはまだありません。");
   });
@@ -1636,7 +1741,7 @@ describe("Board: タグでの絞り込み", () => {
 
   it("重なったタグの変更で途中の古い一覧が届いても、選んでいた絞り込みを消さない", async () => {
     register("仕事");
-    await mount([{ content: "- a" }]);
+    await mount([{ content: "- a" }, { content: "- z", tagId: idOf("仕事") }]);
     await filterBy("仕事");
     // 登録はすぐに書かれるが、返事 (書いた時点の一覧) は名前の変更の返事より後に届く
     let reply!: () => void;
@@ -1649,13 +1754,12 @@ describe("Board: タグでの絞り込み", () => {
     await filterBy("仕事");
     await addSection();
     await type("- b");
-    // 絞り込みで出ているのは足したセクションだけ
-    await tagUi.open(1);
+    await tagUi.open(2);
     await tagUi.edit("仕事");
     const input = tagUi.renameInput("仕事");
     await tagUi.type("作業", input);
     await tagUi.press("Enter", input);
-    // そのセクションからタグを外す (「作業」のメモは無くなり、選択肢に残るのは登録の一覧から)
+    // 足したセクションからタグを外す
     await tagUi.press("Backspace");
     // 登録の返事 (名前を変える前の一覧) が届き、一覧を取り直している間
     let listed!: () => void;
@@ -1668,7 +1772,9 @@ describe("Board: タグでの絞り込み", () => {
       listed();
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(filterLabels()).toEqual(["すべて", "タグなし", "旅行", "作業"]);
+    expect(filterButton("作業").getAttribute("aria-pressed")).toBe("true");
+    await filterBy("作業");
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "作業", "旅行"]);
     expect(filterButton("作業").getAttribute("aria-pressed")).toBe("true");
   });
 
@@ -1756,8 +1862,12 @@ describe("Board: 絞り込んだセクションのまとめてコピー", () => 
 
   it("絞り込みに当てはまる書いたセクションが無ければ、押せない", async () => {
     register("買い物", "家");
-    await mount([{ content: "- 牛乳", tagId: idOf("買い物") }]);
+    await mount([
+      { content: "- 牛乳", tagId: idOf("買い物") },
+      { content: "- 掃除", tagId: idOf("家") },
+    ]);
     await filterBy("家");
+    await retag(1, "買い物");
     expect(copyButton().disabled).toBe(true);
     await filterBy("買い物");
     expect(copyButton().disabled).toBe(false);
@@ -1773,7 +1883,7 @@ describe("Board: 絞り込んだセクションのまとめてコピー", () => 
 
   it("まとめてコピーのボタンは、絞り込みのボタンの並びに入れない", async () => {
     register("買い物");
-    await mount([{ content: "- 牛乳" }]);
+    await mount([{ content: "- 牛乳" }, { content: "- 卵", tagId: idOf("買い物") }]);
     expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物"]);
   });
 });

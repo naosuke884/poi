@@ -184,10 +184,10 @@ test.describe("ログイン済み (板)", () => {
     await search.press("Enter");
     // 登録はサーバへ送るので、付くのを待ってから絞り込む
     await expect(tagButton).toHaveAccessibleName(/^買い物 /);
-    await page
-      .getByRole("group", { name: "タグで絞り込む" })
-      .getByRole("button", { name: "買い物" })
-      .click();
+    // 付けたタグのタブは、タブを押したときに出る
+    const filterBar = page.getByRole("group", { name: "タグで絞り込む" });
+    await filterBar.getByRole("button", { name: "すべて" }).click();
+    await filterBar.getByRole("button", { name: "買い物" }).click();
     await hideTooltips(page);
     await expect(page.getByText("const x = 1;")).toBeHidden();
     await expectNoViolations(page, testInfo, "タグで絞り込んだ板");
