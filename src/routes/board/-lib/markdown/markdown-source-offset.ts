@@ -94,45 +94,14 @@ function markerLength(el: HTMLElement, region: string): number {
   return re?.exec(region)?.[0].length ?? 0;
 }
 
-// 表示から省かれる行頭。引用の `>` (前の空白は何個でも、後ろの空白は 1 つ。入れ子は繰り返し) と、その後のインデント。
-// 箇条書きの続き行はインデントだけ。最短で飛ばす (linePrefixLength) ので、コードの中身として残る空白や
-// 引用符の直後に残る `>` は、飛ばす側ではなく表示の側に入る。
-// 行の途中は飛ばさない。飛ばすと、同じ文字が後ろにもう一度あるときそちらに当たる。
-// `(空白* > 空白?)*空白*` の正規表現にはしない。`>` とタブの繰り返しで、不一致のときに後戻りが指数的になる
-
-/** s が表示から省かれる行頭だけか。空白と `>` 以外が混ざっていたら false */
-function isLinePrefix(s: string): boolean {
-  let i = 0;
-  while (i < s.length) {
-    if (s[i] === ">") {
-      i++;
-      if (s[i] === " " || s[i] === "\t") i++;
-      continue;
-    }
-    if (s[i] !== " " && s[i] !== "\t") return false;
-    let j = i;
-    while (s[j] === " " || s[j] === "\t") j++;
-    // この空白の後に `>` があるなら、その `>` は次の引用符。無ければ行末までのインデント
-    if (s[j] === ">") {
-      i = j;
-      continue;
-    }
-    return j === s.length;
-  }
-  return true;
-}
-
 /**
  * region の cursor 以降で、表示テキスト text の各文字の位置。取れなければ null。
- * まずは部分文字列として探す。続きの行は元テキストだけ行頭にインデントや `>` があるので、
- * 表示が `a\nb` や ``` の中の `line1\nline2` のように改行を含むと、そのままでは見つからない。
- * そのときは改行の直後に限って行頭を飛ばして合わせる。行頭以外 (強調の `*` やリンクの URL) は飛ばさない
+ * 続きの行は元テキストにだけ行頭のインデントや引用の `>` があるので、改行を含むテキストはそれを飛ばして合わせる
  */
 function locateDisplayedText(region: string, text: string, cursor: number): number[] | null {
   const exact = region.indexOf(text, cursor);
   if (exact >= 0) return Array.from({ length: text.length }, (_, k) => exact + k);
-  // 改行を含まないテキストは、行頭を飛ばさなくても indexOf で足りる (項目の 1 行目、強調の中など)。
-  // ここでも飛ばすと、記号の中の同じ文字に当たる
+  // 改行を含まないテキストでは行頭を飛ばさない。飛ばすと、記号の中の同じ文字に当たる
   if (!text.includes("\n")) return null;
   for (
     let start = region.indexOf(text[0]!, cursor);
@@ -145,43 +114,36 @@ function locateDisplayedText(region: string, text: string, cursor: number): numb
   return null;
 }
 
-/** text が region[start] から始まるものとして、行頭だけ飛ばして 1 文字ずつ対応づける */
+/** text が region[start] から始まるものとして、続きの行の行頭だけ飛ばして 1 文字ずつ対応づける */
 function alignSkippingLinePrefixes(region: string, text: string, start: number): number[] | null {
   const map: number[] = [];
   let i = start;
   for (let j = 0; j < text.length; j++) {
-    if (i < region.length && region[i] === text[j]) {
-      map[j] = i;
-      i++;
-      continue;
+    // 行の途中は飛ばさない。飛ばすと、同じ文字が後ろにもう一度あるときそちらに当たる
+    if (j > 0 && text[j - 1] === "\n") {
+      const skip = linePrefixLength(lineFrom(region, i), lineFrom(text, j));
+      if (skip === null) return null;
+      i += skip;
     }
-    // 飛ばしてよいのは、表示側でも改行を消費した直後 (続きの行の行頭) だけ
-    if (j === 0 || text[j - 1] !== "\n") return null;
-    const lineEnd = region.indexOf("\n", i);
-    const sourceLine = region.slice(i, lineEnd < 0 ? region.length : lineEnd);
-    const dispNl = text.indexOf("\n", j);
-    const displayLine = text.slice(j, dispNl < 0 ? text.length : dispNl);
-    const skip = linePrefixLength(sourceLine, displayLine);
-    if (skip === null || skip === 0) return null;
-    i += skip;
-    if (i >= region.length || region[i] !== text[j]) return null;
-    map[j] = i;
-    i++;
+    if (region[i] !== text[j]) return null;
+    map[j] = i++;
   }
   return map;
 }
 
-/** displayLine が sourceLine の行頭記号の直後にあるときの、その記号の長さ。無ければ null */
+/** s の from 文字目からその行の終わり (改行の手前) まで */
+function lineFrom(s: string, from: number): string {
+  const end = s.indexOf("\n", from);
+  return s.slice(from, end < 0 ? s.length : end);
+}
+
+/** displayLine が sourceLine の行頭 (インデントと引用の `>`) の直後にあるときの、その行頭の長さ。無ければ null */
 function linePrefixLength(sourceLine: string, displayLine: string): number | null {
-  // 空行は、行全体が行頭記号 (引用の `>` だけ、など) のときだけ対応する
-  if (displayLine === "") return isLinePrefix(sourceLine) ? sourceLine.length : null;
-  let from = 0;
-  while (from <= sourceLine.length) {
-    const at = sourceLine.indexOf(displayLine, from);
-    if (at < 0) return null;
-    if (isLinePrefix(sourceLine.slice(0, at))) return at;
-    from = at + 1;
-  }
+  let at = 0;
+  while (at < sourceLine.length && " \t>".includes(sourceLine[at]!)) at++;
+  // 長い方から探す。短い方からだと、コードの中身の行頭の空白や `>` が箇条書きのインデントや引用符に当たる。
+  // 正規表現 `(空白* > 空白?)*空白*` で行頭を確かめることもしない (不一致のときに後戻りが指数的になる)
+  for (; at >= 0; at--) if (sourceLine.startsWith(displayLine, at)) return at;
   return null;
 }
 
