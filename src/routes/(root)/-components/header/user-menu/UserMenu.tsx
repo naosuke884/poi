@@ -2,8 +2,8 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 import { BottomLeftNotice } from "@/components/BottomLeftNotice";
-import { buttonClass } from "@/components/Button";
-import { CONTACT_URL } from "@/components/ContactLink";
+import { buttonClass } from "@/components/button-class";
+import { CONTACT_URL } from "@/components/contact";
 import { authClient } from "@/lib/auth-client";
 import { readCachedUser } from "@/lib/session-cache";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";

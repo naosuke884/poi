@@ -1,8 +1,6 @@
-import { pageTitle } from "@shared/site";
 import { useEffect } from "react";
 
-/** タブや履歴に出る文書のタイトル。トップ (ランディング) は TOP_TITLE、他は「利用規約 | poi」の形 */
-export const documentTitle = pageTitle;
+import { documentTitle } from "./document-title";
 
 /**
  * 表示中のページに合わせて document.title を変える (#121)。

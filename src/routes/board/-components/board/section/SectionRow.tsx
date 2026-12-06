@@ -3,6 +3,7 @@ import { memo, type RefObject, useRef, useState } from "react";
 
 import type { EditableSection } from "../../../-lib/data/board";
 import type { Tag } from "../../../-lib/data/tags";
+import type { EditAnchor } from "../../../-lib/editor/section-editor-view";
 import { copySectionText } from "../../../-lib/section-export";
 import { LifeLabel } from "./LifeLabel";
 import { MarkdownView } from "./MarkdownView";
@@ -12,7 +13,7 @@ import {
   SectionTagButton,
   SectionTagLabel,
 } from "./SectionActions";
-import { type EditAnchor, SectionEditor, type SectionEditorHandle } from "./SectionEditor";
+import { SectionEditor, type SectionEditorHandle } from "./SectionEditor";
 import { SectionTags } from "./SectionTags";
 import { SectionToolbar } from "./SectionToolbar";
 

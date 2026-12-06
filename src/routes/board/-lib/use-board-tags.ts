@@ -3,13 +3,8 @@ import { createContext, useEffect, useMemo, useRef, useState } from "react";
 import type { EditableSection } from "./data/board";
 import { writeCachedTags } from "./data/board-cache";
 import { fetchTags, registerTag, renameTag, type Tag, unregisterTag } from "./data/tags";
-import {
-  ALL_SECTIONS,
-  effectiveTagId,
-  matchesFilter,
-  type TagFilter,
-  useTagFilter,
-} from "./tag-filter";
+import { ALL_SECTIONS, effectiveTagId, matchesFilter, type TagFilter } from "./tag-filter";
+import { useTagFilter } from "./use-tag-filter";
 
 /**
  * 板の登録済みのタグ (Board が持つ)。開いているタグを選ぶ欄 (SectionTags) はここから読む: props で渡すと、

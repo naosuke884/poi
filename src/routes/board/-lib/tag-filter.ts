@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 import type { EditableSection } from "./data/board";
 
 /** 板に出すセクションの絞り込み: すべて / タグの無いもの / そのタグ (id) の付いたもの */
@@ -156,14 +154,14 @@ export function untagBlankSections(sections: EditableSection[]): EditableSection
 // 切り替えたとき、前のアカウントで選んだ絞り込みで開かないようにするため
 let last: { userId: string; filter: TagFilter } | null = null;
 
-/** userId の板の絞り込みとその切り替え (Board が持つ) */
-export function useTagFilter(userId: string) {
-  const [filter, setFilter] = useState(last?.userId === userId ? last.filter : ALL_SECTIONS);
-  const set = (next: TagFilter) => {
-    last = { userId, filter: next };
-    setFilter(next);
-  };
-  return [filter, set] as const;
+/** userId が最後に選んだ絞り込み。まだ選んでいない (最後に選んだのが別のユーザー) なら「すべて」 */
+export function rememberedFilter(userId: string): TagFilter {
+  return last?.userId === userId ? last.filter : ALL_SECTIONS;
+}
+
+/** userId が絞り込みを選んだことを覚える */
+export function rememberFilter(userId: string, filter: TagFilter) {
+  last = { userId, filter };
 }
 
 /** テスト用: 絞り込みを「すべて」に戻す (モジュールに残るので、テストの間で持ち越さないように) */

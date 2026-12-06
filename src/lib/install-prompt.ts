@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from "react";
-
 // ホーム画面への追加 (PWA インストール) の状態を持つモジュール。
 //
 // Chromium 系は「インストールできる」と判断した時点で beforeinstallprompt を 1 度だけ投げてくる。
@@ -56,7 +54,7 @@ export function nextInstallState(state: InstallState, event: InstallEvent): Inst
 }
 
 let deferred: BeforeInstallPromptEvent | null = null;
-// useSyncExternalStore は同じ状態なら同じ参照を返す必要があるので、変化したときだけ作り直す
+// 購読する側 (useInstallState) は変わっていなければ同じ参照を受け取る必要があるので、変化したときだけ作り直す
 let snapshot: InstallState = { canPrompt: false, installed: false };
 const listeners = new Set<() => void>();
 
@@ -79,17 +77,16 @@ if (typeof window !== "undefined") {
   });
 }
 
-function subscribe(onChange: () => void) {
+/** 状態が変わったら onChange を呼ぶ。返す関数で購読をやめる */
+export function subscribeInstallState(onChange: () => void) {
   listeners.add(onChange);
-  return () => listeners.delete(onChange);
+  return () => {
+    listeners.delete(onChange);
+  };
 }
 
-const getSnapshot = () => snapshot;
-const getServerSnapshot = (): InstallState => ({ canPrompt: false, installed: false });
-
-export function useInstallState(): InstallState {
-  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-}
+/** 今の状態。変わっていなければ前と同じ参照 */
+export const getInstallState = () => snapshot;
 
 /**
  * ブラウザのインストールダイアログを出す。出せた場合だけ true
