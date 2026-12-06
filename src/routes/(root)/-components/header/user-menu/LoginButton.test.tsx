@@ -59,7 +59,9 @@ describe("LoginButton", () => {
 
   it("規約とポリシーのリンクは別のタブで開き、そのことを読み上げでも伝える", async () => {
     await openModal();
-    for (const a of dialog()!.querySelectorAll("a")) {
+    const links = [...dialog()!.querySelectorAll("a")];
+    expect(links).toHaveLength(2);
+    for (const a of links) {
       expect(a.target).toBe("_blank");
       expect(a.textContent).toContain("新しいタブで開く");
     }
