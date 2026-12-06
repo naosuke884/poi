@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 

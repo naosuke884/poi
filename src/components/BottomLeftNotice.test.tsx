@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { JSX } from "@solidjs/web";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 

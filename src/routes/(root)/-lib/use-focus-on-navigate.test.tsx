@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { createRouter, memoryHistory, type Navigator, useNavigate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { lazy } from "solid-js";

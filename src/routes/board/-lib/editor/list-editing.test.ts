@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { EditorSelection, EditorState, type Extension } from "@codemirror/state";
 import { type Command, EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vite-plus/test";

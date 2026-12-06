@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { DAY_MS } from "@shared/constants";
 import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vite-plus/test";

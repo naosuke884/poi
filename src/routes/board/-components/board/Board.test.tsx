@@ -1,5 +1,3 @@
-// @vitest-environment jsdom
-
 import { EditorSelection } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { BOARD_MAX_LENGTH } from "@shared/constants";

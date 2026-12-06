@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 type Res = { ok: boolean; status: number; json: () => Promise<unknown> };
