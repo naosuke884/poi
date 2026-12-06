@@ -1,6 +1,6 @@
 import { Compartment, EditorState } from "@codemirror/state";
 import { type Command, EditorView } from "@codemirror/view";
-import { createEffect, createUniqueId, onSettled, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createUniqueId, onSettled, Show, untrack } from "solid-js";
 
 import {
   applyFocus,
@@ -54,12 +54,19 @@ export function SectionEditor(props: Props) {
   let host!: HTMLDivElement;
   let view: EditorView | undefined;
   const configCompartment = new Compartment();
+  // 設定はそれぞれ memo に通してから使う。props を直に読むと、Board の sections のように値の変わらない
+  // 入れ替わりまで追ってしまい (placeholder は sections().length から作る)、入力のたびに全エディタで
+  // Compartment を組み直すことになる。memo なら値が同じときに下の effect まで届かない
+  const placeholder = createMemo(() => props.placeholder);
+  const readOnly = createMemo(() => props.readOnly ?? false);
+  const ariaLabel = createMemo(() => props["aria-label"]);
+  const hasDescription = createMemo(() => props.description !== undefined);
   const config = () =>
     configExtensions({
-      placeholder: props.placeholder,
-      readOnly: props.readOnly ?? false,
-      ariaLabel: props["aria-label"],
-      describedBy: props.description !== undefined ? descriptionId : undefined,
+      placeholder: placeholder(),
+      readOnly: readOnly(),
+      ariaLabel: ariaLabel(),
+      describedBy: hasDescription() ? descriptionId : undefined,
     });
 
   // マウント時に一度だけ作る。props の変化は下の effect と Compartment で反映する。
@@ -89,8 +96,9 @@ export function SectionEditor(props: Props) {
     };
   });
 
-  // value の同期。子 (ここ) の effect は親 (Board) の effect より先に走るので、Board の「描画後にカーソルを置く」
-  // effect が動く時点で doc は新しい値になっている (この順序に依存している)
+  // value の同期。カーソルを置く側 (useSectionFocus の focus。結合や元に戻すも update の後にこれを呼ぶ) は
+  // 置く前に flush() し、そこでこの effect が先に走るので、focus の時点で doc は新しい値になっている
+  // (この順序に依存している)
   createEffect(
     () => props.value,
     (value) => {
