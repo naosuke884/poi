@@ -27,9 +27,19 @@ export async function renderPages(): Promise<PrerenderedPage[]> {
     // await した renderToStream は、すべての読み込みが済んでから HTML 全体を返す。
     // noScripts: ハイドレーション用のインラインスクリプトを出さない (CSP の script-src 'self' に引っかかる)。
     // manifest: サーバーで lazy を描くのに要る。CSS は prerender-pages.ts がチャンクをたどって集めるので空にする
+    // onError: 描画中に投げたもの (Errored のエラー表示に替わったものを含む)。投げても HTML は返ってくるので、
+    // 聞かずにいるとエラーの表示がそのままページの初期 HTML になる
+    const errors: unknown[] = [];
     const markup = await provideRequestEvent(event, () =>
-      renderToStream(() => <App />, { noScripts: true, manifest: {} }),
+      renderToStream(() => <App />, {
+        noScripts: true,
+        manifest: {},
+        onError: (error) => errors.push(error),
+      }),
     );
+    if (errors.length > 0) {
+      throw new Error(`${pathname} の描画が失敗した`, { cause: errors[0] });
+    }
     if (event.response.status !== undefined) {
       throw new Error(`${pathname} の描画が転送した (${event.response.status})`);
     }
