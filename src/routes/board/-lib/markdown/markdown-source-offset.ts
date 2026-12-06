@@ -103,27 +103,33 @@ function locateDisplayedText(region: string, text: string, cursor: number): numb
   if (exact >= 0) return Array.from({ length: text.length }, (_, k) => exact + k);
   // 改行を含まないテキストでは行頭を飛ばさない。飛ばすと、記号の中の同じ文字に当たる
   if (!text.includes("\n")) return null;
-  for (
-    let start = region.indexOf(text[0]!, cursor);
-    start >= 0;
-    start = region.indexOf(text[0]!, start + 1)
-  ) {
+  // 始まりは cursor の行の中だけで探す。後ろの行まで探すと、同じ行が並ぶ長いコードで合わないとき、
+  // 行の数の 2 乗の回数だけ突き合わせることになる
+  const lineEnd = region.indexOf("\n", cursor);
+  for (let start = cursor; start <= (lineEnd < 0 ? region.length : lineEnd); start++) {
     const map = alignSkippingLinePrefixes(region, text, start);
     if (map) return map;
   }
   return null;
 }
 
-/** text が region[start] から始まるものとして、続きの行の行頭だけ飛ばして 1 文字ずつ対応づける */
+/** text が region[start] から始まるものとして、行頭だけ飛ばして 1 文字ずつ対応づける */
 function alignSkippingLinePrefixes(region: string, text: string, start: number): number[] | null {
   const map: number[] = [];
   let i = start;
-  for (let j = 0; j < text.length; j++) {
+  let j = 0;
+  while (j < text.length) {
     // 行の途中は飛ばさない。飛ばすと、同じ文字が後ろにもう一度あるときそちらに当たる
-    if (j > 0 && text[j - 1] === "\n") {
-      const skip = linePrefixLength(lineFrom(region, i), lineFrom(text, j));
-      if (skip === null) return null;
-      i += skip;
+    const atLineStart = j > 0 ? text[j - 1] === "\n" : i === 0 || region[i - 1] === "\n";
+    if (atLineStart) {
+      const prefix = linePrefix(lineFrom(region, i), lineFrom(text, j));
+      if (!prefix) return null;
+      i += prefix.skip;
+      if (prefix.tabColumns > 0) {
+        for (let k = 0; k < prefix.tabColumns; k++) map[j++] = i;
+        i++;
+        continue;
+      }
     }
     // 表示の末尾の改行を先に除いて合わせることはしない。閉じたコードブロックではその改行も元テキストにあり、
     // 閉じているかどうかは表示からは分からない
@@ -132,7 +138,7 @@ function alignSkippingLinePrefixes(region: string, text: string, start: number):
       break;
     }
     if (region[i] !== text[j]) return null;
-    map[j] = i++;
+    map[j++] = i++;
   }
   return map;
 }
@@ -143,13 +149,27 @@ function lineFrom(s: string, from: number): string {
   return s.slice(from, end < 0 ? s.length : end);
 }
 
-/** displayLine が sourceLine の行頭 (インデントと引用の `>`) の直後にあるときの、その行頭の長さ。無ければ null */
-function linePrefixLength(sourceLine: string, displayLine: string): number | null {
+/**
+ * displayLine が sourceLine の行頭 (インデントと引用の `>`) の直後にあるときの、その行頭の長さ (skip)。無ければ null。
+ * 行頭がタブを途中の列まで使ったときは、残りの列が空白になって表示される。その空白の数が tabColumns
+ * (タブは skip の位置にあり、空白はどれもそのタブに対応する)
+ */
+function linePrefix(
+  sourceLine: string,
+  displayLine: string,
+): { skip: number; tabColumns: number } | null {
   let at = 0;
   while (at < sourceLine.length && " \t>".includes(sourceLine[at]!)) at++;
+  const spaces = displayLine.length - displayLine.replace(/^ {1,3}/, "").length;
   // 長い方から探す。短い方からだと、コードの中身の行頭の空白や `>` が箇条書きのインデントや引用符に当たる。
   // 正規表現 `(空白* > 空白?)*空白*` で行頭を確かめることもしない (不一致のときに後戻りが指数的になる)
-  for (; at >= 0; at--) if (sourceLine.startsWith(displayLine, at)) return at;
+  for (; at >= 0; at--) {
+    if (sourceLine.startsWith(displayLine, at)) return { skip: at, tabColumns: 0 };
+    if (sourceLine[at] !== "\t") continue;
+    for (let k = spaces; k > 0; k--) {
+      if (sourceLine.startsWith(displayLine.slice(k), at + 1)) return { skip: at, tabColumns: k };
+    }
+  }
   return null;
 }
 

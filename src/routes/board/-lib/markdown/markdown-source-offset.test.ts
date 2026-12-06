@@ -243,6 +243,32 @@ describe("閉じていないコードブロック (HAY-244)", () => {
   });
 });
 
+describe("タブでインデントしたコードの行 (HAY-245)", () => {
+  const tabbed: [string, string][] = [
+    ["箇条書きの中の 1 行目", "- a\n\n  ```\n\tPq\n  Rs\n  ```"],
+    ["箇条書きの中の 2 行目", "- a\n\n  ```\n  Pq\n\tRs\n  ```"],
+    ["タブを 2 つ重ねた箇条書きの中", "- a\n\n  ```\n\t\tPq\n  Rs\n  ```"],
+    ["番号付きの項目の中", "1. a\n\n   ```\n\tPq\n   Rs\n   ```"],
+    ["引用の中", "> ```\n>\tPq\n> Rs\n> ```"],
+  ];
+  for (const [name, source] of tabbed) {
+    it(`${name}でタブでインデントしたコードの行も、その文字の位置に戻る`, async () => {
+      const node = textContaining(await renderLive(source), "Pq");
+      for (const glyph of ["P", "q", "R", "s"]) {
+        expect(sourceOffsetAt(node, node.data.indexOf(glyph), source)).toBe(source.indexOf(glyph));
+      }
+    });
+  }
+
+  it("タブの残りの幅として表示された空白は、そのタブの位置に戻る", async () => {
+    const source = "- a\n\n  ```\n\tPq\n  Rs\n  ```";
+    const node = textContaining(await renderLive(source), "Pq");
+    expect(node.data.startsWith("  Pq")).toBe(true);
+    expect(sourceOffsetAt(node, 0, source)).toBe(source.indexOf("\t"));
+    expect(sourceOffsetAt(node, 1, source)).toBe(source.indexOf("\t"));
+  });
+});
+
 const mounted: { unmount: () => void; host: HTMLElement }[] = [];
 afterEach(async () => {
   await act(async () => {
