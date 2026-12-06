@@ -137,11 +137,57 @@
 .root :where(li:global(.task-list-item)) {
   list-style: none;
 }
-/* 空行で区切った項目では、チェックボックスは段落 (p) の中に入る */
+/* 空行で区切った項目では、チェックボックスは段落 (p) の中に入る。
+   チェックボックス (1em) と右の余白に後ろの空白 1 文字を足した幅を、左へはみ出す分 (1.4em) とほぼ同じにして、
+   1 行目の文字を、折り返した 2 行目と同じ位置から始める */
 .root
   :where(li:global(.task-list-item) > input, li:global(.task-list-item) > p:first-child > input) {
-  margin: 0 0.4em 0 -1.4em;
+  margin: 0 0.15em 0 -1.4em;
   vertical-align: middle;
+}
+
+/* チェックボックスの見た目は自前で描く。ブラウザ既定の部品は枠の太さや角がブラウザごとに違い、
+   ダークでは灰色の面になってカードから浮く。accent-color (ログインの同意と同じ) で済ませないのは、
+   accent-color が変えるのはチェック後の色だけで、枠と角は既定のまま残るため。
+   枠は --poi-color-border ではなく控えめな文字の色にする: border の色は白地で 1.5 しかなく、
+   押せる部品の枠に要る 3 (WCAG 1.4.11) に届かない。
+   チェックの印は白の SVG (塗りの藍・灰色の上に乗るので、ライトとダークで同じ色でよい)。
+   スクショは modern-screenshot が計算済みのスタイル (background-image を含む) を写すので、同じ見た目で写る */
+.root :where(input[type="checkbox"]) {
+  appearance: none;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  border: 1px solid var(--poi-color-text-muted);
+  border-radius: var(--poi-radius-sm);
+  background: var(--poi-color-surface) center / 100% no-repeat;
+  /* middle は欧文の x の高さの中央に揃うので、日本語の文字の中央に見えるよう少し上げる */
+  translate: 0 -0.05em;
+}
+.root :where(input[type="checkbox"]:checked) {
+  border-color: var(--poi-color-primary);
+  background-color: var(--poi-color-primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/* 押せないとき (オフラインで読み取り専用) は、ボタンの使えない状態と同じ面と淡い枠にする。
+   チェックの有無は読めるよう、済みの印は灰色の塗りで残す */
+.root :where(input[type="checkbox"]:disabled) {
+  border-color: var(--poi-color-border);
+  background-color: var(--poi-color-disabled);
+}
+.root :where(input[type="checkbox"]:disabled:checked) {
+  border-color: var(--poi-color-disabled-text);
+  background-color: var(--poi-color-disabled-text);
+}
+/* キーボードで来たときの輪郭は global.css と同じ。角に沿わせるため offset は小さめ */
+.root :where(input[type="checkbox"]:focus-visible) {
+  outline: 2px solid var(--poi-color-primary);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .root :where(input[type="checkbox"]:enabled:not(:checked):hover) {
+    border-color: var(--poi-color-primary);
+  }
 }
 
 /* 前に空行がある要素 (rehypeBlankLines が data-blank-lines と --blank-lines を付ける) は、空行の数だけ
