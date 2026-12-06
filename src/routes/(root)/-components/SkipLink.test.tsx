@@ -42,4 +42,17 @@ describe("SkipLink", () => {
     expect(path()).toBe("/");
     expect(document.activeElement?.id).toBe("main");
   });
+
+  it("今のページを指すリンクとしては読み上げさせない", async () => {
+    const { WithRouter } = createTestRouter("/");
+    ({ unmount } = mount(() => (
+      <WithRouter>
+        <SkipLink />
+      </WithRouter>
+    )));
+    await act();
+
+    const link = [...document.querySelectorAll("a")].find((a) => a.textContent === "本文へ移動");
+    expect(link?.getAttribute("aria-current")).not.toBe("page");
+  });
 });
