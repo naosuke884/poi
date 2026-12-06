@@ -1,22 +1,30 @@
 // @vitest-environment jsdom
 import { DAY_MS } from "@shared/constants";
+import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { mount } from "@/lib/render-test";
 
 import { LifeLabel } from "./LifeLabel";
 
-let container: HTMLElement;
+type Props = Parameters<typeof LifeLabel>[0];
+
+let container: HTMLElement | undefined;
 let unmount = () => {};
+const [props, setProps] = createSignal<Props>({ expiresAt: null });
 
 afterEach(() => {
   unmount();
+  unmount = () => {};
+  container = undefined;
 });
 
-/** props で描き直す (前に描いたものは外す) */
-const render = (props: Parameters<typeof LifeLabel>[0]) => {
-  unmount();
-  ({ container, unmount } = mount(() => <LifeLabel {...props} />));
+/** props で描く。2 回目からは描いたままの LifeLabel に新しい props を渡す (セクションの行と同じく) */
+const render = (next: Props) => {
+  setProps(next);
+  flush();
+  if (!container) ({ container, unmount } = mount(() => <LifeLabel {...props()} />));
+  return container;
 };
 
 describe("LifeLabel", () => {
@@ -27,19 +35,20 @@ describe("LifeLabel", () => {
   });
 
   it("残りの日数を出す", () => {
-    render(at(6));
-    expect(container.textContent).toBe("あと 6 日");
+    expect(render(at(6)).textContent).toBe("あと 6 日");
   });
 
   it("残り 1 日以下は、文字の色を変える", () => {
-    render(at(2));
-    const later = container.querySelector("p")!.className;
-    render(at(1));
-    expect(container.querySelector("p")!.className).not.toBe(later);
+    const later = render(at(2)).querySelector("p")!.className;
+    expect(render(at(1)).querySelector("p")!.className).not.toBe(later);
   });
 
   it("未保存のセクションは「新しいセクション」", () => {
+    expect(render({ expiresAt: null, now }).textContent).toBe("新しいセクション");
+  });
+
+  it("保存して期限が付いたら、残りの日数に変わる", () => {
     render({ expiresAt: null, now });
-    expect(container.textContent).toBe("新しいセクション");
+    expect(render(at(30)).textContent).toBe("あと 30 日");
   });
 });
