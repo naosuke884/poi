@@ -39,6 +39,8 @@ export type SectionHandlers = {
   arrowDownAtLastLine(key: string): boolean;
   /** Markdown 表示のクリック / Enter で、その位置の編集へ */
   edit(key: string, pos: number): void;
+  /** Markdown 表示のチェックボックスを押した (itemStart はその項目の元テキストの位置、checked は押した後の状態) */
+  toggleTask(key: string, itemStart: number, checked: boolean): void;
   /** Markdown 表示にフォーカスがあるときの ↑↓ (隣の表示へ)。移る先が無ければ false */
   navigateView(key: string, dir: -1 | 1): boolean;
   /** 画像にして届ける (クリップボードかダウンロードか) */
@@ -190,6 +192,9 @@ export const SectionRow = memo(function SectionRow({
             content={s.content}
             aria-label={label}
             onEdit={readOnly ? undefined : (pos) => h.edit(s.key, pos)}
+            onToggleTask={
+              readOnly ? undefined : (itemStart, checked) => h.toggleTask(s.key, itemStart, checked)
+            }
             onNavigate={readOnly ? undefined : (dir) => h.navigateView(s.key, dir)}
             ref={register(refs.views, s.key)}
           />

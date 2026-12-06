@@ -1,9 +1,11 @@
 import {
   type ComponentProps,
+  createContext,
   type KeyboardEvent,
   type MouseEvent,
   memo,
   type Ref,
+  useContext,
   useRef,
 } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
@@ -17,6 +19,7 @@ import {
   rehypeSourcePositions,
   sourceOffsetAtPoint,
 } from "../../../-lib/markdown/markdown-source-offset";
+import { taskItemStart } from "../../../-lib/markdown/markdown-task-toggle";
 
 import classes from "./MarkdownView.module.css";
 
@@ -28,10 +31,36 @@ const REHYPE_PLUGINS: Options["rehypePlugins"] = [
 ];
 const COMPONENTS: Components = {
   a: ({ node: _node, ...props }) => <BoardLink {...props} />,
-  // input は GFM のチェックボックス (- [ ] / - [x]) にだけ出てくる (HTML は無効)。名前が無いと読み上げで
-  // 何のチェックか分からないので「完了」と名付け、チェックの有無で済んだかどうかを伝える
-  input: ({ node: _node, ...props }) => <input {...props} aria-label="完了" />,
+  input: ({ node: _node, ...props }) => <TaskCheckbox {...props} />,
 };
+
+/**
+ * チェックボックスを押したときの行き先 (MarkdownView の onToggleTask)。null なら押せない。
+ * COMPONENTS の props で渡さないのは、MarkdownBody の memo を content だけで決まるままにするため
+ */
+const ToggleTaskContext = createContext<((itemStart: number, checked: boolean) => void) | null>(
+  null,
+);
+
+/**
+ * GFM のチェックボックス (- [ ] / - [x])。input は HTML が無効なのでこれにしか出てこない。
+ * 名前が無いと読み上げで何のチェックか分からないので「完了」と名付け、チェックの有無で済んだかどうかを伝える
+ */
+function TaskCheckbox(props: ComponentProps<"input">) {
+  const onToggle = useContext(ToggleTaskContext);
+  if (!onToggle) return <input {...props} aria-label="完了" />;
+  return (
+    <input
+      {...props}
+      disabled={false}
+      aria-label="完了"
+      onChange={(e) => {
+        const start = taskItemStart(e.currentTarget);
+        if (start !== null) onToggle(start, e.currentTarget.checked);
+      }}
+    />
+  );
+}
 
 /**
  * 本文のリンク。別タブで開く。URL だけのリンク (rehypeLinkLabels が data-link-label を付けたもの) は、
@@ -90,6 +119,7 @@ function selectionIntersects(el: Element): boolean {
  * - URL のリンクはドメインと縮めたパスで見せ、必ず 1 行に収める (rehypeLinkLabels。長い URL が何行にも折り返して
  *   メモが読みにくくなるため)。エディタではソースのまま折り返すので、長い URL があると表示と編集で高さが変わる。
  *   行き先のページの題名が取れたら、題名に置き換える (BoardLink)
+ * - onToggleTask があればチェックボックスを押せる (編集には切り替えない)。押した項目の位置と押した後の状態を渡す
  * - onEdit があれば編集に切り替えられる: クリック、または Tab でフォーカスして Enter。
  *   クリックしたときはその場所に対応する元テキストの位置を渡す (src/routes/board/-lib/markdown/markdown-source-offset.ts。
  *   対応が取れなければ末尾)。Enter のときは末尾。
@@ -107,6 +137,7 @@ function selectionIntersects(el: Element): boolean {
 export function MarkdownView({
   content,
   onEdit,
+  onToggleTask,
   onNavigate,
   "aria-label": ariaLabel,
   ref,
@@ -114,6 +145,8 @@ export function MarkdownView({
   content: string;
   /** 編集に切り替える。pos はカーソルを置く元テキストの位置 */
   onEdit?: (pos: number) => void;
+  /** チェックボックスを押した。itemStart はその項目の元テキストの位置、checked は押した後の状態 */
+  onToggleTask?: (itemStart: number, checked: boolean) => void;
   /** ↑ (-1) / ↓ (1) で隣のセクションへフォーカスを移す。移れたら true */
   onNavigate?: (dir: -1 | 1) => boolean;
   "aria-label"?: string;
@@ -132,8 +165,8 @@ export function MarkdownView({
       onClick={
         editable
           ? (e: MouseEvent<HTMLDivElement>) => {
-              // リンクのクリックはリンクに任せる。文字を選択しただけなら編集に切り替えない
-              if ((e.target as HTMLElement).closest("a")) return;
+              // リンクとチェックボックスのクリックはそれぞれに任せる。文字を選択しただけなら編集に切り替えない
+              if ((e.target as HTMLElement).closest("a, input")) return;
               if (selectionIntersects(e.currentTarget)) return;
               onEdit(
                 sourceOffsetAtPoint(e.currentTarget, e.clientX, e.clientY, content) ??
@@ -165,7 +198,9 @@ export function MarkdownView({
       }
     >
       <div className={classes.root}>
-        <MarkdownBody content={content} />
+        <ToggleTaskContext value={onToggleTask ?? null}>
+          <MarkdownBody content={content} />
+        </ToggleTaskContext>
       </div>
     </div>
   );
