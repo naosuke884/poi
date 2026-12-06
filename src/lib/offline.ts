@@ -1,6 +1,6 @@
 // オフライン判定まわりの小さなヘルパー。
 // fetch はサーバに到達できないとき (機内モード等) に TypeError で reject する。
-// それを OfflineError に揃えて、loader / エディタ / 削除などで「オフライン」として扱えるようにする。
+// それを OfflineError に揃えて、板のデータの取得 / エディタ / 削除などで「オフライン」として扱えるようにする。
 
 /** ネットワークに到達できずリクエストが送れなかったことを表すエラー */
 export class OfflineError extends Error {

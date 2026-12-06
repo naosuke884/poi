@@ -20,7 +20,7 @@ export const BOARD_MARKDOWN_PLUGINS: MarkdownPlugins = {
   rehype: [rehypeSourcePositions, rehypeBlankLines, rehypeHeadingMarks, rehypeLinkLabels],
 };
 
-// 書いてよいプロトコル。これ以外 (javascript: など) の URL は空にする (react-markdown 10 の既定と同じ)
+// 書いてよいプロトコル。これ以外 (javascript: など) の URL は空にする (React 版で使っていた react-markdown 10 の既定と同じ)
 const SAFE_PROTOCOL = /^(https?|ircs?|mailto|xmpp)$/i;
 
 const processors = new WeakMap<MarkdownPlugins, Processor<never, never, Root>>();
@@ -41,8 +41,8 @@ function processorFor(plugins: MarkdownPlugins) {
 }
 
 /**
- * Markdown を表示用の hast にする。react-markdown 10 の既定のうち、板が頼っているものを同じに保つ:
- * HTML (raw) は文字のまま見せ、危険なプロトコルの URL は空にする。
+ * Markdown を表示用の hast にする。生の HTML は要素にせず文字のまま見せ、http(s)・mailto など以外のプロトコルの
+ * URL は空にする (React 版で使っていた react-markdown 10 の既定のうち、板が頼っていたもの)。
  * plugins は表示 (MarkdownView) と同じものが既定。一部のプラグインだけで確かめるときに変える
  */
 export function toSafeHast(content: string, plugins = BOARD_MARKDOWN_PLUGINS): Root {
