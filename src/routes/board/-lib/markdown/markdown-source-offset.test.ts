@@ -150,10 +150,12 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
     ["引用の中のコードブロック", "> ```py\n> Pq\n> Rs\n> ```"],
     ["引用の中の箇条書きの中のコードブロック", "> - a\n>\n>   ```\n>   Pq\n>   Rs\n>   ```"],
     ["空行を挟んだ引用の中のコードブロック", "> ```\n> Pq\n>\n> Rs\n> ```"],
+    ["中身の行頭に空白がある、箇条書きの中のコードブロック", "- a\n\n  ```\n  Pq\n    Rs\n  ```"],
     [
       "中身の 1 行目にも空白がある、箇条書きの中のコードブロック",
       "- a\n\n  ```\n    Pq\n  > Rs\n  ```",
     ],
+    ["中身の行頭に `>` がある、引用の中のコードブロック", "> ```\n> Pq\n> > Rs\n> ```"],
   ];
   for (const [name, source] of codeBlocks) {
     it(`${name}は、どの行の文字もその位置に戻る`, async () => {
@@ -165,6 +167,13 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
       expect(sourceOffsetAt(node, node.data.indexOf("\n"), source)).toBe(source.indexOf("q") + 1);
     });
   }
+
+  it("中身の行頭に箇条書きのインデントより深い空白があっても、その文字の位置に戻る", async () => {
+    const source = "- a\n\n  ```\n  if x:\n      Rs\n  ```";
+    const node = textContaining(await renderLive(source), "if x:");
+    expect(sourceOffsetAt(node, node.data.indexOf("i"), source)).toBe(source.indexOf("i"));
+    expect(sourceOffsetAt(node, node.data.indexOf("R"), source)).toBe(source.indexOf("R"));
+  });
 
   it("1 行だけのコードブロックは、箇条書きの中でもその文字の位置に戻る", async () => {
     const source = "- a\n\n  ```\n  only\n  ```";
