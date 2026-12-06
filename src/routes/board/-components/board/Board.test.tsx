@@ -564,6 +564,19 @@ describe("Board", () => {
     expect(readCachedBoard("u")?.sections.map((s) => s.content)).toEqual(["- a", "- b"]);
   });
 
+  it("自動保存しても、内容の変わらない他のセクションの表示は作り直さない (issue #114)", async () => {
+    await mount([{ content: "- a [リンク](https://example.com)" }]);
+    const link = container.querySelector("[data-section] a");
+    expect(link).not.toBeNull();
+    await addSection();
+    await type("- b");
+    await waitForSave();
+    expect(puts).toHaveLength(1);
+    // 作り直すと、そこにある選択やリンクへのフォーカスが保存のたびに消える
+    expect(container.querySelector("[data-section] a")).toBe(link);
+    expect(link!.isConnected).toBe(true);
+  });
+
   it("別のセクションで文字を選択していても、クリックしたセクションの編集に切り替わる", async () => {
     await mount([{ content: "- a" }, { content: "- b" }]);
     const view = (i: number) =>
