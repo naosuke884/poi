@@ -329,13 +329,16 @@ async function retag(n: number, name: string) {
   await tagUi.open(n);
   await act(async () => tagUi.buttonText(name).click());
 }
-/** 絞り込みの「すべて」を押す (出すタブとその並びは、タブを押したときに決め直す) */
-const pressAll = () =>
-  act(async () =>
-    [...container.querySelectorAll<HTMLButtonElement>('[aria-label="タグで絞り込む"] button')]
-      .find((b) => b.textContent === "すべて")!
-      .click(),
-  );
+/** 絞り込みの、文字が text のボタン */
+const filterButton = (text: string) => {
+  const el = [
+    ...container.querySelectorAll<HTMLButtonElement>('[aria-label="タグで絞り込む"] button'),
+  ].find((b) => b.textContent === text);
+  if (!el) throw new Error(`絞り込みに「${text}」がありません`);
+  return el;
+};
+/** 絞り込みのボタンを押す (出すタブとその並びも、そのときに決め直す) */
+const filterBy = (text: string) => act(async () => filterButton(text).click());
 
 /** 画面上の各セクションの内容 (編集中はエディタの doc、それ以外は Markdown 表示の元テキスト) */
 function sectionTexts(): string[] {
@@ -1048,7 +1051,7 @@ describe("Board: タグ", () => {
     });
     expect(tagUi.of(2)).toBe("家");
     expect(filterLabels()).toEqual(["すべて", "買い物"]);
-    await pressAll();
+    await filterBy("すべて");
     expect(filterLabels()).toEqual(["すべて", "買い物", "家"]);
   });
 
@@ -1071,7 +1074,7 @@ describe("Board: タグ", () => {
       reply();
       await new Promise((r) => setTimeout(r, 0));
     });
-    await pressAll();
+    await filterBy("すべて");
     expect(filterLabels()).toEqual(["すべて", "作業"]);
   });
 
@@ -1094,7 +1097,7 @@ describe("Board: タグ", () => {
       reply();
       await new Promise((r) => setTimeout(r, 0));
     });
-    await pressAll();
+    await filterBy("すべて");
     expect(filterLabels()).toEqual(["すべて", "作業", "旅行"]);
   });
 
@@ -1117,7 +1120,7 @@ describe("Board: タグ", () => {
       reply();
       await new Promise((r) => setTimeout(r, 0));
     });
-    await pressAll();
+    await filterBy("すべて");
     expect(filterLabels()).toEqual(["すべて", "タグなし", "旅行"]);
     expect(tagUi.of(2)).toBe("旅行");
   });
@@ -1407,14 +1410,6 @@ describe("Board: 別の端末でのタグの変更", () => {
 });
 
 describe("Board: タグでの絞り込み", () => {
-  const filterButton = (text: string) => {
-    const el = [
-      ...container.querySelectorAll<HTMLButtonElement>('[aria-label="タグで絞り込む"] button'),
-    ].find((b) => b.textContent === text);
-    if (!el) throw new Error(`絞り込みに「${text}」がありません`);
-    return el;
-  };
-  const filterBy = (text: string) => act(async () => filterButton(text).click());
   /** 画面に出ているセクションの文字 (編集中ならエディタの内容) */
   const shown = () =>
     [...container.querySelectorAll<HTMLElement>("[data-section]")].map((box) => {
@@ -1661,6 +1656,21 @@ describe("Board: タグでの絞り込み", () => {
     expect(shown()).toEqual(["牛乳", "- メモ"]);
   });
 
+  it("消した後に絞り込みを変えてから「元に戻す」で「すべて」に戻したら、戻したメモのタブも出す", async () => {
+    register("買い物", "家");
+    await mount([
+      { content: "- 牛乳", tagId: idOf("買い物") },
+      { content: "- 掃除", tagId: idOf("家") },
+    ]);
+    await act(async () => {
+      container.querySelector<HTMLElement>("[aria-label='セクション 2 を削除']")!.click();
+    });
+    await filterBy("買い物");
+    expect(filterLabels()).toEqual(["すべて", "買い物"]);
+    await act(async () => undoButton()!.click());
+    expect(filterLabels()).toEqual(["すべて", "買い物", "家"]);
+  });
+
   it("タグで絞り込んでいる間に作った書く場所は、「すべて」に戻すとタグが外れ、そこに書いたメモにタグは付かない", async () => {
     register("買い物");
     await mount([{ content: "- 牛乳", tagId: idOf("買い物") }]);
@@ -1808,14 +1818,6 @@ describe("Board: 絞り込んだセクションのまとめてコピー", () => 
       },
     });
   });
-  const filterBy = (text: string) =>
-    act(async () => {
-      const el = [
-        ...container.querySelectorAll<HTMLButtonElement>('[aria-label="タグで絞り込む"] button'),
-      ].find((b) => b.textContent === text);
-      if (!el) throw new Error(`絞り込みに「${text}」がありません`);
-      el.click();
-    });
   const copyButton = () => {
     const el = container.querySelector<HTMLButtonElement>(
       'button[aria-label$="のメモをまとめてコピー"]',

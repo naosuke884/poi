@@ -91,6 +91,14 @@ export function filterTabs(
   };
 }
 
+export function sameTabs(a: FilterTabs, b: FilterTabs): boolean {
+  return (
+    a.untagged === b.untagged &&
+    a.tagIds.length === b.tagIds.length &&
+    a.tagIds.every((id, i) => id === b.tagIds[i])
+  );
+}
+
 /**
  * tagIds (filterTabs で決めた並び) のタグを、今の登録の一覧 (tags) から取り出して並べる。登録を消したタグは除く。
  * 並びをタグそのものでなく id で持つのは、名前やアイコンの変更を次に並べ直すまで待たずに出すため
