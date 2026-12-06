@@ -1,19 +1,109 @@
 /* ログインの同意モーダル (LoginModal.tsx) */
 
-/* 文中のリンク。色だけでは見分けにくい (ダークモード) ので下線を付ける */
-.link {
+/*
+ * 同意する文書 2 行と同意の行をまとめる枠。チェックを入れると枠の線を藍にして、枠の中身に同意したことを見せる。
+ * 角の丸みで行の地 (ホバー・同意の行) がはみ出さないよう overflow: hidden。
+ * そのため中の行のフォーカスリングは外側に出さず、内側に描く (outline-offset を負に)
+ */
+.agreement {
+  overflow: hidden;
+  border: 1px solid var(--poi-color-border);
+  border-radius: var(--poi-radius-md);
+  transition: border-color 150ms ease;
+}
+
+.agreement:has(.checkbox:checked) {
+  border-color: var(--poi-color-primary);
+}
+
+.documents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.documents li + li {
+  border-top: 1px solid var(--poi-color-divider);
+}
+
+/* 文書へのリンクの行。指で押しやすい 48px の高さを取る */
+.document {
+  display: flex;
+  align-items: center;
+  gap: var(--poi-space-sm);
+  min-height: 3rem;
+  padding: var(--poi-space-xs) var(--poi-space-md);
+  color: var(--poi-color-text);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.document:focus-visible {
+  outline-offset: -0.125rem;
+}
+
+/* ホバーはマウスのときだけ (タッチではタップ後も色が残る)。タッチでは押している間だけ */
+@media (hover: hover) {
+  .document:hover {
+    background: var(--poi-color-surface-hover);
+  }
+  .document:hover .documentName {
+    text-decoration: underline;
+  }
+}
+@media (hover: none) {
+  .document:active {
+    background: var(--poi-color-surface-hover);
+  }
+}
+
+.documentIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--poi-color-text-muted);
+}
+
+/* リンクだと分かるよう名前はリンクの色にする (下線は行の形と別のタブのアイコンで代える) */
+.documentName {
+  flex: 1;
+  min-width: 0;
   color: var(--poi-color-link);
-  text-decoration: underline;
+  font-weight: 500;
+  text-underline-offset: 0.2em;
+}
+
+.opensInNewTab {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--poi-color-link);
 }
 
 /*
- * チェックボックスとその文。文の行も押せる (label) ので、並べて間を空けるだけ。
+ * 同意の行。行全体がラベルなので、どこを押してもチェックが切り替わる。
+ * 地を机の色にして上の文書の行と分け、チェックを入れると藍の淡い色にする。
  * 狭い画面で文が 2 行になっても、チェックボックスは 1 行目の横に置く (中央揃えだと行の間に浮く)
  */
 .consent {
   display: flex;
   align-items: flex-start;
-  gap: var(--poi-space-xs);
+  gap: var(--poi-space-sm);
+  padding: var(--poi-space-sm) var(--poi-space-md);
+  border-top: 1px solid var(--poi-color-divider);
+  background: var(--poi-color-desk);
+  font-size: var(--poi-font-size-md);
+  line-height: 1.45;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.consent:has(.checkbox:checked) {
+  border-top-color: var(--poi-color-primary);
+  background: var(--poi-color-primary-subtle);
+  color: var(--poi-color-text-strong);
+}
+
+.consent:has(.checkbox:disabled) {
+  cursor: default;
 }
 
 /*
@@ -27,14 +117,12 @@
   /* 文の 1 行目 (16px × 行の高さ 1.45 ≈ 23.2px) の中央に合わせる */
   margin: 0.0375rem 0 0;
   accent-color: var(--poi-color-primary);
-  cursor: pointer;
+  cursor: inherit;
 }
 
-/*
- * 文の行も押せることをカーソルで示す。
- * 文字は上の説明 (14px) より一回り大きくする: 14px のままだと大きくしたチェックボックスだけが目立って釣り合わない
- */
-.consent label {
-  font-size: var(--poi-font-size-md);
-  cursor: pointer;
+@media (prefers-reduced-motion: reduce) {
+  .agreement,
+  .consent {
+    transition: none;
+  }
 }
