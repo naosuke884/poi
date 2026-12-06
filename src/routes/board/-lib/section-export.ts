@@ -1,7 +1,8 @@
 /**
  * セクションの持ち出し (コピー / スクショ)。
  * - コピーは Markdown のテキストをそのままクリップボードへ。絞り込みのバーからは、出ているセクションをまとめて 1 つのテキストにする
- * - スクショは Markdown 表示の DOM をそのまま PNG にする (modern-screenshot: DOM → SVG foreignObject → canvas)。
+ * - スクショは Markdown 表示の DOM の写しを PNG にする (modern-screenshot: DOM → SVG foreignObject → canvas)。
+ *   画像は横にスクロールできないので、写しではコードを折り返し、広い表は上限まで画像を広げて収める。
  *   ページの背景色と余白を付け、端末の devicePixelRatio (最低 2) で描く。
  *   Inter (同梱 woff2) はライブラリが @font-face を埋め込む。日本語はシステムフォントなので画面と同じ見た目になる
  * - 画像はクリップボードに入れる (ClipboardItem。そのまま Slack / LINE などに貼れる)。
@@ -31,6 +32,9 @@ export function joinSectionsText(contents: readonly string[]): string {
 // 画像の余白 (px)
 const PAD_Y = 16;
 const PAD_X = 20;
+// 表に合わせて広げる画像の幅 (余白を除く) の上限 (px)。チャットは画像を列の幅に縮めて見せ、文字は画像の幅に
+// 反比例して小さくなる。PC のカードで撮った画像 (886px) の 3/4 の大きさ (本文 16px が 12px 相当) までに留める
+const MAX_CAPTURE_WIDTH = 1200;
 
 export async function renderSectionImage(el: HTMLElement): Promise<Blob> {
   // スクショを撮るときだけ読み込む (初期バンドルに入れない)
@@ -39,18 +43,54 @@ export async function renderSectionImage(el: HTMLElement): Promise<Blob> {
   // 大きさ 0 で描かれて空白の画像が「成功」として届いてしまうので、ここで失敗にする
   if (!el.isConnected) throw new Error("セクションが編集中になったので画像にできません");
   const background = getComputedStyle(document.body).backgroundColor;
-  // 末尾の空行の空き (表示の高さを編集中に合わせるためだけのもの) は画像に入れない (下に何も無い帯ができる)
-  const trailing = el.querySelector<HTMLElement>(TRAILING_BLANK_LINES);
-  return domToBlob(el, {
-    type: "image/png",
-    scale: Math.max(2, window.devicePixelRatio || 1),
-    backgroundColor: background,
-    style: { padding: `${PAD_Y}px ${PAD_X}px`, boxSizing: "border-box" },
-    filter: (node) => node !== trailing,
-    // 余白の分だけ広げる (指定しないと元の要素の大きさで切られて余白の分だけ右下が欠ける)
-    width: el.offsetWidth + PAD_X * 2,
-    height: el.offsetHeight - (trailing?.offsetHeight ?? 0) + PAD_Y * 2,
+  const copy = layOutForCapture(el);
+  try {
+    // 末尾の空行の空き (表示の高さを編集中に合わせるためだけのもの) は画像に入れない (下に何も無い帯ができる)
+    const trailing = copy.querySelector<HTMLElement>(TRAILING_BLANK_LINES);
+    return await domToBlob(copy, {
+      type: "image/png",
+      scale: Math.max(2, window.devicePixelRatio || 1),
+      backgroundColor: background,
+      style: { padding: `${PAD_Y}px ${PAD_X}px`, boxSizing: "border-box" },
+      filter: (node) => node !== trailing,
+      // 余白の分だけ広げる (指定しないと元の要素の大きさで切られて余白の分だけ右下が欠ける)
+      width: copy.offsetWidth + PAD_X * 2,
+      height: copy.offsetHeight - (trailing?.offsetHeight ?? 0) + PAD_Y * 2,
+    });
+  } finally {
+    copy.remove();
+  }
+}
+
+/**
+ * 画像にする写しを、表示の隣 (文字の色などを同じく受け継ぐ位置) の画面の外に置き、画像向けに並べ直す。
+ * 表示そのものを並べ直さないのは、撮り終わるまでの間カードの見た目が変わってしまうため。
+ * 撮った後に写しの中で並べ直さないのは、modern-screenshot が各要素の幅と高さを px で写し取るため
+ */
+function layOutForCapture(el: HTMLElement): HTMLElement {
+  const base = el.offsetWidth;
+  const max = Math.max(base, MAX_CAPTURE_WIDTH);
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.dataset.capture = "";
+  copy.inert = true;
+  Object.assign(copy.style, {
+    position: "absolute",
+    top: "0",
+    left: "-100000px",
+    width: `${max}px`,
   });
+  el.after(copy);
+  // 表が折り返さずに収まる幅は、上限まで広げた中で測る。表示の幅のままの scrollWidth では、表は
+  // 折り返せるところ (空白や記号) で折り返して縮んだ後なので、本来の幅より狭く出る
+  const left = copy.getBoundingClientRect().left;
+  const tables = [...copy.querySelectorAll("table")];
+  const needed = tables.map((t) => {
+    const r = t.getBoundingClientRect();
+    return Math.ceil(r.left - left + Math.max(r.width, t.scrollWidth));
+  });
+  copy.style.width = `${Math.min(Math.max(base, ...needed), max)}px`;
+  if (tables.some((t) => t.scrollWidth > t.clientWidth)) copy.dataset.captureWrapCells = "";
+  return copy;
 }
 
 /** 画像をクリップボードへ。返り値は届け先 (clipboard / download) */
