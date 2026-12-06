@@ -57,6 +57,14 @@ describe("LoginButton", () => {
     expect(hrefs).toEqual(["/terms", "/privacy"]);
   });
 
+  it("規約とポリシーのリンクは別のタブで開き、そのことを読み上げでも伝える", async () => {
+    await openModal();
+    for (const a of dialog()!.querySelectorAll("a")) {
+      expect(a.target).toBe("_blank");
+      expect(a.textContent).toContain("新しいタブで開く");
+    }
+  });
+
   it("同意にチェックを入れるまで、Google でログインのボタンは押せない", async () => {
     await openModal();
     expect(consent().checked).toBe(false);
