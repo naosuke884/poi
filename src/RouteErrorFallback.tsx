@@ -1,4 +1,4 @@
-import { type ErrorComponentProps, Link, useRouter } from "@tanstack/react-router";
+import { revalidate } from "@solidjs/router";
 
 import { Alert } from "@/components/Alert";
 import { Button } from "@/components/Button";
@@ -9,28 +9,34 @@ import classes from "./RouteErrorFallback.module.css";
 import typography from "@/components/typography.module.css";
 
 /**
- * ルートの loader / beforeLoad が throw したときの表示 (createRouter の defaultErrorComponent)。
+ * ページのデータの読み込みが失敗したときの表示 (RootLayout の Errored)。
  * オフライン起因 (OfflineError: キャッシュも無くて表示できない) は黄色で区別し、
- * 「再試行」で loader をやり直せるようにする。オンライン復帰時は OfflineBanner が自動で再試行する。
+ * 「再試行」でデータを取り直せるようにする。オンライン復帰時は OfflineBanner が自動で取り直す。
  */
-export function RouteErrorFallback({ error }: ErrorComponentProps) {
-  const router = useRouter();
-  const offline = error instanceof OfflineError;
-  const title = offline ? "オフラインです" : "エラーが発生しました";
+export function RouteErrorFallback(props: { error: unknown; reset: () => void }) {
+  const offline = () => props.error instanceof OfflineError;
+  const title = () => (offline() ? "オフラインです" : "エラーが発生しました");
   // 見出し (h1) は無いので、遷移後のフォーカスは #main に移る
   useDocumentTitle(title);
   return (
-    <div className={classes.root}>
-      <Alert tone={offline ? "attention" : "danger"} title={title}>
-        {error instanceof Error ? error.message : String(error)}
+    <div class={classes.root}>
+      <Alert tone={offline() ? "attention" : "danger"} title={title()}>
+        {props.error instanceof Error ? props.error.message : String(props.error)}
       </Alert>
-      <div className={classes.actions}>
-        <Button variant="default" onClick={() => void router.invalidate()}>
+      <div class={classes.actions}>
+        <Button
+          variant="default"
+          onClick={() => {
+            // 失敗した読み込みは取り直しの対象にしてから描き直す (reset だけだと同じ失敗を描き直すだけ)
+            revalidate();
+            props.reset();
+          }}
+        >
           再試行
         </Button>
-        <Link to="/" className={typography.link}>
+        <a href="/" class={typography.link}>
           トップへ戻る
-        </Link>
+        </a>
       </div>
     </div>
   );

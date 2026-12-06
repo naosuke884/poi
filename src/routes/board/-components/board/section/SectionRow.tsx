@@ -1,5 +1,5 @@
 import type { TagIcon } from "@shared/constants";
-import { memo, type RefObject, useRef, useState } from "react";
+import { createSignal, onCleanup, Show, untrack } from "solid-js";
 
 import type { EditableSection } from "../../../-lib/data/board";
 import type { Tag } from "../../../-lib/data/tags";
@@ -54,7 +54,7 @@ export type SectionHandlers = {
   setTag(key: string, tagId: string | null): void;
   /**
    * 登録済みのタグをサーバから取り直す (別の端末での登録・削除を反映する)。結果は取り直した一覧。
-   * 一覧そのものは BoardTagsContext から読む (props にすると、登録のたびに全セクションを描き直す)
+   * 一覧そのものは BoardTagsContext から読む
    */
   reloadTags(): Promise<Tag[]>;
   /**
@@ -66,41 +66,35 @@ export type SectionHandlers = {
   unregisterTag(id: string): Promise<Tag[]>;
 };
 
-/** key → 要素の控え (useSectionFocus)。描画した要素をここに登録する */
+/** key → 要素の控え (useSectionFocus)。描いている要素をここに登録する */
 export type SectionRefs = {
-  boxes: RefObject<Map<string, HTMLDivElement>>;
-  views: RefObject<Map<string, HTMLDivElement>>;
-  editors: RefObject<Map<string, SectionEditorHandle>>;
+  boxes: Map<string, HTMLDivElement>;
+  views: Map<string, HTMLDivElement>;
+  editors: Map<string, SectionEditorHandle>;
 };
 
-/** Map の ref に key で登録 / 解除する ref コールバック */
-function register<T>(map: RefObject<Map<string, T>>, key: string) {
-  return (el: T | null) => {
-    if (el) map.current.set(key, el);
-    else map.current.delete(key);
+/**
+ * map の key に、描いている間だけ登録する ref コールバックを返す (呼んだ部品が片付くときに外す)。
+ * 外すのは自分が登録したものが残っているときだけ: 作り直すときは、新しい要素の登録が古い要素の片付けより先に来る
+ */
+function useRegister<T>(map: Map<string, T>, key: string) {
+  let registered: T | undefined;
+  onCleanup(() => {
+    if (registered !== undefined && map.get(key) === registered) map.delete(key);
+  });
+  return (el: T) => {
+    registered = el;
+    map.set(key, el);
   };
 }
 
 /**
  * 板の 1 セクション: 上の行 (残り日数 + タグ / コピー / スクショ / 削除) と、本文。タグを選ぶ欄は上の行の下に開く。
  * 本文は編集中ならエディタ (SectionEditor)、それ以外は Markdown 表示 (空のセクションは常にエディタ)。
- * memo して、props が変わったセクションだけ描き直す (issue #114): 板は 1 文字の入力ごとに全体を描き直すので、
- * そのたびに全セクションを描き直すと、セクションが多いときに入力が重くなる。
- * そのため props は、そのセクションの内容や状態が変わらない限り同じ値のままにする: handlers / refs は
- * 同一性の変わらないオブジェクト (Board の useStableHandlers / useMemo)、文字数上限は値でなく
- * handlers.maxLength (他のセクションへの入力のたびに変わる値を渡すと、全セクションの memo が外れる)
+ * Board は key で対応させて並べるので (issue #114)、入力で section が新しいオブジェクトになっても作り直されず、
+ * 変わったところだけが描き変わる
  */
-export const SectionRow = memo(function SectionRow({
-  section: s,
-  index: i,
-  editing,
-  readOnly,
-  placeholder,
-  tagName,
-  tagIcon,
-  handlers: h,
-  refs,
-}: {
+export function SectionRow(props: {
   section: EditableSection;
   /** 画面に出ている中で何番目か (0 始まり。読み上げの名前「セクション N」に使う) */
   index: number;
@@ -110,124 +104,146 @@ export const SectionRow = memo(function SectionRow({
   placeholder: string | undefined;
   /**
    * 付いているタグの名前とアイコン。付いていないか、登録に無い id (別の場所で登録を消された) なら undefined
-   * (タグなしとして見せる)。memo を保つよう、タグのオブジェクトではなく値で受け取る
+   * (タグなしとして見せる)
    */
   tagName: string | undefined;
   tagIcon: TagIcon | undefined;
   handlers: SectionHandlers;
   refs: SectionRefs;
 }) {
-  const label = `セクション ${i + 1}`;
-  const empty = s.content.trim() === "";
+  // 並びの中での対応に使う key は、この行が描いている間は変わらない
+  const key = untrack(() => props.section.key);
+  // 控えの入れ物は板が開いている間は同じ
+  const refs = untrack(() => props.refs);
+  const h = (): SectionHandlers => props.handlers;
+  const label = () => `セクション ${props.index + 1}`;
+  const empty = () => props.section.content.trim() === "";
   // タグを選ぶポップオーバーを開いているか。開くのはカードの上の行のタグのボタンで、閉じたらフォーカスをそこへ戻せるよう控えておく
-  const [pickingTag, setPickingTag] = useState(false);
-  const tagButtonRef = useRef<HTMLButtonElement>(null);
+  const [pickingTag, setPickingTag] = createSignal(false);
+  let tagButton: HTMLButtonElement | undefined;
   // 空のセクションは保存されないので、タグも付けられない (付けても残らない)
-  const canTag = !readOnly && !empty;
+  const canTag = () => !props.readOnly && !empty();
   // Markdown 表示を出しているか (編集中と空のセクションはエディタ)
-  const showView = (readOnly || !editing) && !empty;
+  const showView = () => (props.readOnly || !props.editing) && !empty();
+
+  const registerBox = useRegister(refs.boxes, key);
+  /** Markdown 表示 (描いている間だけ views に登録する) */
+  const View = () => {
+    const register = useRegister(refs.views, key);
+    return (
+      <MarkdownView
+        content={props.section.content}
+        aria-label={label()}
+        onEdit={props.readOnly ? undefined : (pos) => h().edit(key, pos)}
+        onToggleTask={
+          props.readOnly
+            ? undefined
+            : (itemStart, checked) => h().toggleTask(key, itemStart, checked)
+        }
+        onNavigate={props.readOnly ? undefined : (dir) => h().navigateView(key, dir)}
+        ref={register}
+      />
+    );
+  };
+  /** エディタ (描いている間だけ editors に登録する) */
+  const Editor = () => {
+    const register = useRegister(refs.editors, key);
+    return (
+      <SectionEditor
+        aria-label={label()}
+        // Tab がインデントに使われて外へ出ないので、抜け方 (Esc) を読み上げでも案内する。
+        // 名前に入れるとフォーカスのたびに読まれるので説明 (aria-describedby) にする (#127)
+        description="Esc で編集をやめる"
+        placeholder={props.placeholder}
+        value={props.section.content}
+        onChange={(value) => h().change(key, value)}
+        onFocus={() => h().startEditing(key)}
+        onBlur={(anchor) => h().blur(key, anchor)}
+        onBackspaceAtStart={() => h().backspaceAtStart(key)}
+        onDeleteAtEnd={() => h().deleteAtEnd(key)}
+        onArrowUpAtFirstLine={() => h().arrowUpAtFirstLine(key)}
+        onArrowDownAtLastLine={() => h().arrowDownAtLastLine(key)}
+        onEscape={() => h().exitEditing(key)}
+        getMaxLength={() => h().maxLength(key)}
+        readOnly={props.readOnly}
+        ref={register}
+      />
+    );
+  };
+
   return (
-    <div data-section ref={register(refs.boxes, s.key)} className={classes.section}>
+    <div data-section ref={registerBox} class={classes.section}>
       {/* カード: 上の行 (残り日数と操作) と本文をひとまとまりの面に載せる。
           外側 (data-section) はスクロールの位置合わせを受け持つ */}
-      <div
-        className={editing && !readOnly ? `${classes.card} ${classes.editingCard}` : classes.card}
-      >
+      <div class={[classes.card, props.editing && !props.readOnly && classes.editingCard]}>
         {/* 上の行: 左に残り日数、右端にタグ / コピー / スクショ / 削除 */}
-        <div className={classes.topRow}>
-          <LifeLabel expiresAt={s.expiresAt} />
-          <span className={classes.spacer} />
+        <div class={classes.topRow}>
+          <LifeLabel expiresAt={props.section.expiresAt} />
+          <span class={classes.spacer} />
           {/* 閲覧のみでも、付いているタグは見せる (押せない札)。空のセクションには出さない */}
-          {readOnly && !empty && tagName !== undefined && (
-            <SectionTagLabel tag={tagName} icon={tagIcon} />
-          )}
-          {canTag && (
+          <Show when={props.readOnly && !empty() && props.tagName !== undefined}>
+            <SectionTagLabel tag={props.tagName!} icon={props.tagIcon} />
+          </Show>
+          <Show when={canTag()}>
             <SectionTagButton
-              subject={label}
-              tag={tagName ?? null}
-              icon={tagIcon}
-              expanded={pickingTag}
+              subject={label()}
+              tag={props.tagName ?? null}
+              icon={props.tagIcon}
+              expanded={pickingTag()}
               onClick={() => {
-                if (!pickingTag) {
+                if (!pickingTag()) {
                   setPickingTag(true);
                   return;
                 }
                 // 閉じるときは、先にフォーカスをこのボタンへ (ボタンは押してもフォーカスを取らないので、ポップオーバーの中に
                 // あったフォーカスがポップオーバーと一緒に消え、body に落ちる)。開閉を切り替える (!open) にしないのは、
                 // フォーカスを移したときにポップオーバーが「外へ出た」として先に閉じ、切り替えでまた開くため
-                tagButtonRef.current?.focus();
+                tagButton?.focus();
                 setPickingTag(false);
               }}
-              ref={tagButtonRef}
+              ref={(el) => {
+                tagButton = el;
+              }}
             />
-          )}
-          {!empty && (
+          </Show>
+          <Show when={!empty()}>
             <SectionActions
-              subject={label}
-              onCopy={() => copySectionText(s.content)}
-              onScreenshot={() => h.screenshot(s.key)}
+              subject={label()}
+              onCopy={() => copySectionText(props.section.content)}
+              onScreenshot={() => h().screenshot(key)}
             />
-          )}
-          {!readOnly && (
+          </Show>
+          <Show when={!props.readOnly}>
             <SectionDeleteButton
-              subject={label}
-              onDelete={(viaKeyboard) => h.remove(s.key, viaKeyboard)}
+              subject={label()}
+              onDelete={(viaKeyboard) => h().remove(key, viaKeyboard)}
             />
-          )}
+          </Show>
           {/* タグを選ぶポップオーバー。上の行の右端の下に浮かせる (位置の基準は上の行) */}
-          {pickingTag && canTag && (
+          <Show when={pickingTag() && canTag()}>
             <SectionTags
-              subject={label}
-              tagId={s.tagId}
-              handlers={h}
-              onSelect={(tag) => h.setTag(s.key, tag)}
+              subject={label()}
+              tagId={props.section.tagId}
+              handlers={h()}
+              onSelect={(tag) => h().setTag(key, tag)}
               onClose={(refocus) => {
                 setPickingTag(false);
-                if (refocus) tagButtonRef.current?.focus();
+                if (refocus) tagButton?.focus();
               }}
             />
-          )}
+          </Show>
         </div>
-        {showView ? (
-          <MarkdownView
-            content={s.content}
-            aria-label={label}
-            onEdit={readOnly ? undefined : (pos) => h.edit(s.key, pos)}
-            onToggleTask={
-              readOnly ? undefined : (itemStart, checked) => h.toggleTask(s.key, itemStart, checked)
-            }
-            onNavigate={readOnly ? undefined : (dir) => h.navigateView(s.key, dir)}
-            ref={register(refs.views, s.key)}
-          />
-        ) : (
-          <SectionEditor
-            aria-label={label}
-            // Tab がインデントに使われて外へ出ないので、抜け方 (Esc) を読み上げでも案内する。
-            // 名前に入れるとフォーカスのたびに読まれるので説明 (aria-describedby) にする (#127)
-            description="Esc で編集をやめる"
-            placeholder={placeholder}
-            value={s.content}
-            onChange={(value) => h.change(s.key, value)}
-            onFocus={() => h.startEditing(s.key)}
-            onBlur={(anchor) => h.blur(s.key, anchor)}
-            onBackspaceAtStart={() => h.backspaceAtStart(s.key)}
-            onDeleteAtEnd={() => h.deleteAtEnd(s.key)}
-            onArrowUpAtFirstLine={() => h.arrowUpAtFirstLine(s.key)}
-            onArrowDownAtLastLine={() => h.arrowDownAtLastLine(s.key)}
-            onEscape={() => h.exitEditing(s.key)}
-            getMaxLength={() => h.maxLength(s.key)}
-            readOnly={readOnly}
-            ref={register(refs.editors, s.key)}
-          />
-        )}
+        <Show when={showView()} fallback={<Editor />}>
+          <View />
+        </Show>
         {/* 編集中だけ、本文の下に書式のツールバーを出す */}
-        {editing && !readOnly && (
+        <Show when={props.editing && !props.readOnly}>
           <SectionToolbar
-            subject={label}
-            run={(command) => refs.editors.current.get(s.key)?.run(command)}
+            subject={label()}
+            run={(command) => refs.editors.get(key)?.run(command)}
           />
-        )}
+        </Show>
       </div>
     </div>
   );
-});
+}

@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect } from "react";
+import { type Accessor, onSettled } from "solid-js";
 
 /** 見えている範囲の端と、位置の基準 (親) からそれぞれ空けておく間 (px) */
 const GAP = 8;
@@ -8,7 +8,7 @@ const OFFSET = 4;
 export const MIN_VISIBLE_HEIGHT = 160;
 
 /**
- * 親 (位置の基準) の下に浮かせる欄 (ref) を、実際に見えている範囲 (visual viewport) に収める。
+ * 親 (位置の基準) の下に浮かせる欄 (el) を、実際に見えている範囲 (visual viewport) に収める。
  * 開く向きを data-placement に、その向きで見えている高さを CSS 変数 `--visible-height` に入れる (CSS が max-height に使う)。
  * dvh はソフトキーボードでは縮まない (iOS Safari も Chrome も layout viewport を縮めない) ので、CSS だけでは
  * キーボードの裏へはみ出す。
@@ -17,9 +17,10 @@ export const MIN_VISIBLE_HEIGHT = 160;
  * 最初から上に開かないのは、タグのボタンのある上の行は画面の上の方にあることが多く、上には場所が無いことが多いため。
  * 指やホイールでスクロールし始めたらページを動かさない (読もうとしている場所を引き戻さないように。#137)
  */
-export function useFitAboveKeyboard(ref: RefObject<HTMLElement | null>): void {
-  useLayoutEffect(() => {
-    const el = ref.current;
+export function useFitAboveKeyboard(element: Accessor<HTMLElement | undefined>): void {
+  // 欄が画面に付いてから測る (ref の時点ではまだ付いておらず、親も寸法も取れない)
+  onSettled(() => {
+    const el = element();
     const anchor = el?.parentElement;
     const vv = window.visualViewport;
     if (!el || !anchor || !vv) return;
@@ -70,5 +71,5 @@ export function useFitAboveKeyboard(ref: RefObject<HTMLElement | null>): void {
       window.removeEventListener("touchmove", disarm);
       window.removeEventListener("wheel", disarm);
     };
-  }, [ref]);
+  });
 }

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { createRoot, type Root } from "react-dom/client";
+import { createSignal, flush } from "solid-js";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { act, actSync, createTestRouter } from "@/lib/render-test";
+import { act, createTestRouter, mount } from "@/lib/render-test";
 
 import type { BoardSection } from "../-lib/data/board";
 import type { BoardData } from "../-lib/data/board-loader";
@@ -37,8 +37,8 @@ vi.mock("@/lib/api", () => ({
 const { BoardView } = await import("./BoardView");
 const { HeaderSlotProvider, HeaderSlotTarget } = await import("@/components/HeaderSlot");
 
-let root: Root;
-let container: HTMLDivElement;
+let container: HTMLDivElement | undefined;
+let unmount = () => {};
 
 beforeAll(() => {
   // jsdom に無い API の最小限のスタブ (本物の Board と CodeMirror が使う)
@@ -74,21 +74,22 @@ beforeEach(() => {
     },
   ];
   localStorage.clear();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
 });
 
 afterEach(() => {
-  actSync(() => root.unmount());
-  container.remove();
+  unmount();
+  unmount = () => {};
+  container = undefined;
 });
 
 const { WithRouter } = createTestRouter("/board");
 
-/** loader が返す形の板データで描く (offline ならキャッシュから読んだときの形) */
+/** 描いている板データ。2 回目からは取り直したときと同じく、描いたままの BoardView に新しいデータを渡す */
+const [data, setData] = createSignal<BoardData>();
+
+/** 板のページが読む形の板データで描く (offline ならキャッシュから読んだときの形) */
 const render = (offline: boolean) => {
-  const data: BoardData = {
+  const next: BoardData = {
     sections: server.sections,
     revision: server.revision,
     tags: [],
@@ -96,27 +97,31 @@ const render = (offline: boolean) => {
     cachedAt: offline ? Date.UTC(2026, 8, 24, 3, 0) : null,
     userId: "u1",
   };
-  return act(async () =>
-    root.render(
+  return act(() => {
+    setData(next);
+    if (container) return;
+    // 描く前に反映しておく (書いた値は反映されるまで読めない)
+    flush();
+    ({ container, unmount } = mount(() => (
       <WithRouter>
         <HeaderSlotProvider>
           <HeaderSlotTarget />
-          <BoardView data={data} />
+          <BoardView data={data()!} />
         </HeaderSlotProvider>
-      </WithRouter>,
-    ),
-  );
+      </WithRouter>
+    )));
+  });
 };
 
 /** ヘッダーに「セクションを追加」ボタンが出ているか (板が編集できる状態か) */
 const canAddSection = () =>
-  [...container.querySelectorAll("[data-header-slot] button")].some(
+  [...container!.querySelectorAll("[data-header-slot] button")].some(
     (b) => b.textContent === "セクションを追加",
   );
 
 // 本物の板も保存状態やセクション操作の読み上げに role="status" を持つので、[role="status"] の最初の一つでは
 // 取れない。見出し (h1) のすぐ後に置いた注意書きの入れ物を取る
-const noticeRegion = () => container.querySelector('h1 + [role="status"]');
+const noticeRegion = () => container!.querySelector('h1 + [role="status"]');
 
 describe("BoardView", () => {
   it("閲覧のみの注意書きは常在のライブリージョンの中に出し入れする (issue #126)", async () => {
@@ -135,7 +140,7 @@ describe("BoardView", () => {
 
   it("画面には出さない h1 で板の見出しを置く (issue #120)", async () => {
     await render(false);
-    const headings = container.querySelectorAll("h1");
+    const headings = container!.querySelectorAll("h1");
     expect(headings).toHaveLength(1);
     expect(headings[0]?.textContent).toBe("板");
     // jsdom はスタイルを計算しないので、画面から隠す VisuallyHidden で描いていることを見る
@@ -148,7 +153,7 @@ describe("BoardView", () => {
     try {
       await render(false);
       expect(scrolls).toEqual([{ top: 0 }]);
-      // 同じ板の取り直し (loader の結果が変わっても BoardView はそのまま)
+      // 同じ板の取り直し (板のデータが変わっても BoardView はそのまま)
       server.revision = "r1";
       await render(false);
       expect(scrolls).toEqual([{ top: 0 }]);
@@ -160,6 +165,6 @@ describe("BoardView", () => {
   it("オンラインで開いた板にも空のライブリージョンを置いておく (issue #126)", async () => {
     await render(false);
     expect(noticeRegion()?.textContent).toBe("");
-    expect(container.querySelector("[data-section]")?.textContent).toContain("牛乳を買う");
+    expect(container!.querySelector("[data-section]")?.textContent).toContain("牛乳を買う");
   });
 });

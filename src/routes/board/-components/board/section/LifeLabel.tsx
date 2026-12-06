@@ -1,4 +1,5 @@
 import { DAY_MS } from "@shared/constants";
+import { Show } from "solid-js";
 
 import classes from "./LifeLabel.module.css";
 import typography from "@/components/typography.module.css";
@@ -23,17 +24,24 @@ function lifeOf({ expiresAt, now = Date.now() }: LifeProps) {
  * 未保存のセクションは「新しいセクション」
  */
 export function LifeLabel(props: LifeProps) {
-  const life = lifeOf(props);
-  if (!life) {
-    return (
-      <p className={`${typography.xs} ${typography.muted} ${classes.label}`}>新しいセクション</p>
-    );
-  }
+  const life = () => lifeOf(props);
   return (
-    <p
-      className={`${typography.xs} ${life.soon ? classes.soon : typography.muted} ${classes.label} ${classes.days}`}
+    <Show
+      when={life()}
+      fallback={<p class={[typography.xs, typography.muted, classes.label]}>新しいセクション</p>}
     >
-      あと {life.days} 日
-    </p>
+      {(l) => (
+        <p
+          class={[
+            typography.xs,
+            l().soon ? classes.soon : typography.muted,
+            classes.label,
+            classes.days,
+          ]}
+        >
+          あと {l().days} 日
+        </p>
+      )}
+    </Show>
   );
 }

@@ -1,5 +1,5 @@
-import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { JSX } from "@solidjs/web";
+import { Show } from "solid-js";
 
 import { SiteFooter } from "@/components/SiteFooter";
 import { useDocumentTitle } from "@/lib/use-document-title";
@@ -11,31 +11,28 @@ import typography from "@/components/typography.module.css";
  * 文章だけのページ (利用規約 / プライバシーポリシー / 使い方とよくある質問) の共通レイアウト。
  * 本文は prose.module.css で見出し・リスト・段落の既定スタイルを当てる (ログイン不要で読める)。
  */
-export function DocPage({
-  title,
-  heading = title,
-  updatedAt,
-  children,
-}: {
+export function DocPage(props: {
   /** ページ名。文書のタイトル (「利用規約 | poi」) と、heading を省いたときの見出しに使う */
   title: string;
   /** 見出しを title と変えたいときだけ渡す。長い語は折り返せる位置に <wbr /> を入れる (auto-phrase は複合語を 1 つの文節として扱うため) */
-  heading?: ReactNode;
+  heading?: JSX.Element;
   /** 最終更新日。規約のように改定の日付が意味を持つページだけ渡す */
   updatedAt?: string;
-  children: ReactNode;
+  children: JSX.Element;
 }) {
-  useDocumentTitle(title);
+  useDocumentTitle(() => props.title);
   return (
-    <div className={classes.page}>
-      <h1 className={classes.title} tabIndex={-1}>
-        {heading}
+    <div class={classes.page}>
+      <h1 class={classes.title} tabindex={-1}>
+        {props.heading ?? props.title}
       </h1>
-      {updatedAt && <p className={classes.updatedAt}>最終更新日: {updatedAt}</p>}
-      <div className={classes.body}>{children}</div>
-      <Link to="/" className={`${typography.link} ${typography.sm}`}>
+      <Show when={props.updatedAt}>
+        {(updatedAt) => <p class={classes.updatedAt}>最終更新日: {updatedAt()}</p>}
+      </Show>
+      <div class={classes.body}>{props.children}</div>
+      <a href="/" class={[typography.link, typography.sm]}>
         トップへ戻る
-      </Link>
+      </a>
       {/* 文章のページからも他のページ (規約など) へ移れるように (#139) */}
       <SiteFooter />
     </div>

@@ -11,7 +11,7 @@ import { buildSitemap } from "./sitemap";
 
 /**
  * 廃止したページの転送先。旧 URL の評価を引き継ぐため、サーバー側で恒久的に転送する (issue #142)。
- * src/routes にも同じパスのルートを残している (SW やアプリ内の遷移で来たときはそちらが転送する)
+ * src/router.tsx にも同じパスのルートを残している (SW やアプリ内の遷移で来たときはそちらが転送する)
  */
 export const PAGE_REDIRECTS: Record<string, string> = {
   "/login": "/",

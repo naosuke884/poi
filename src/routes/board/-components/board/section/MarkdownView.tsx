@@ -1,59 +1,61 @@
+import { Fragment, jsx, jsxs } from "@solidjs/h/jsx-runtime";
+import type { JSX } from "@solidjs/web";
+import { toJsxRuntime } from "hast-util-to-jsx-runtime";
 import {
-  type ComponentProps,
+  type Accessor,
   createContext,
-  type KeyboardEvent,
-  type MouseEvent,
-  memo,
-  type Ref,
+  createEffect,
+  createMemo,
+  omit,
+  Show,
   useContext,
-  useLayoutEffect,
-  useRef,
-} from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+} from "solid-js";
 
 import { sourceOffsetAtPoint } from "../../../-lib/markdown/markdown-source-offset";
 import { taskItemStart } from "../../../-lib/markdown/markdown-task-toggle";
-import { BOARD_MARKDOWN_PLUGINS } from "../../../-lib/markdown/pipeline";
+import { toSafeHast } from "../../../-lib/markdown/pipeline";
 import { useLinkTitle } from "../../../-lib/use-link-title";
 
 import classes from "./MarkdownView.module.css";
 
-const COMPONENTS: Components = {
-  a: ({ node: _node, ...props }) => <BoardLink {...props} />,
-  input: ({ node: _node, ...props }) => <TaskCheckbox {...props} />,
-};
+type ToggleTask = (itemStart: number, checked: boolean) => void;
 
 /**
  * チェックボックスを押したときの行き先 (MarkdownView の onToggleTask)。null なら押せない。
- * COMPONENTS の props で渡さないのは、MarkdownBody の memo を content だけで決まるままにするため
+ * 部品の props で渡さないのは、表示を作り直すのを content が変わったときだけにするため。
+ * 値ではなく読み出す関数を渡すのは、文脈の値が最初に一度しか読まれないため (後から押せる・押せないが変わっても追う)
  */
-const ToggleTaskContext = createContext<((itemStart: number, checked: boolean) => void) | null>(
-  null,
-);
+const ToggleTaskContext = createContext<Accessor<ToggleTask | null>>(() => null);
 
 /**
  * GFM のチェックボックス (- [ ] / - [x])。input は HTML が無効なのでこれにしか出てこない。
  * 名前が無いと読み上げで何のチェックか分からないので「完了」と名付け、チェックの有無で済んだかどうかを伝える
  */
-function TaskCheckbox(props: ComponentProps<"input">) {
+function TaskCheckbox(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
   const onToggle = useContext(ToggleTaskContext);
-  const ref = useRef<HTMLInputElement>(null);
-  // React は切り替えで checked のプロパティだけを変え、属性は最初の値のまま残す。スクショ (modern-screenshot) は
-  // 属性を写すので、属性 (defaultChecked) も合わせる。key で作り直して属性を合わせないのは、
-  // キーボードで押したときにチェックボックスからフォーカスが外れるため
-  useLayoutEffect(() => {
-    if (ref.current) ref.current.defaultChecked = props.checked ?? false;
-  }, [props.checked]);
-  if (!onToggle) return <input {...props} aria-label="完了" />;
+  let input!: HTMLInputElement;
+  // checked はプロパティだけに入り、属性には出ない。スクショ (modern-screenshot) は属性を写すので、属性も合わせる
+  createEffect(
+    () => props.checked === true,
+    (checked) => {
+      input.toggleAttribute("checked", checked);
+    },
+  );
   return (
     <input
       {...props}
-      ref={ref}
-      disabled={false}
+      ref={input}
+      disabled={onToggle() ? false : props.disabled}
       aria-label="完了"
       onChange={(e) => {
+        const toggle = onToggle();
+        if (!toggle) return;
+        const checked = e.currentTarget.checked;
+        // 押した後の見た目は元テキストから決める (書き換えられなかったら戻す)。書き換えられたときは
+        // 表示ごと作り直されるので、この要素はすぐ消える
+        e.currentTarget.checked = props.checked === true;
         const start = taskItemStart(e.currentTarget);
-        if (start !== null) onToggle(start, e.currentTarget.checked);
+        if (start !== null) toggle(start, checked);
       }}
     />
   );
@@ -64,35 +66,66 @@ function TaskCheckbox(props: ComponentProps<"input">) {
  * 行き先のページの題名が取れたら、縮めた URL の代わりに題名を見せる (取れるまでと取れなかったときは縮めた URL)。
  * カードにして本文の下に並べないのは、どのリンクの題名かが離れて分かりにくく、リンクの多いメモでは本文より長くなるため
  */
-function BoardLink({ children, ...props }: ComponentProps<"a">) {
-  const ref = useRef<HTMLAnchorElement>(null);
-  const href = props.href ?? "";
-  const titled = "data-link-label" in props && /^https?:/i.test(href);
-  const title = useLinkTitle(titled ? href : null, ref);
+function BoardLink(props: JSX.AnchorHTMLAttributes<HTMLAnchorElement>) {
+  let anchor: HTMLAnchorElement | undefined;
+  const title = useLinkTitle(
+    () => {
+      const href = typeof props.href === "string" ? props.href : "";
+      return "data-link-label" in props && /^https?:/i.test(href) ? href : null;
+    },
+    () => anchor,
+  );
+  const attrs = omit(props, "children");
   return (
-    <a ref={ref} {...props} target="_blank" rel="noopener noreferrer">
-      {title ? <span data-link-title="">{title}</span> : children}
+    <a ref={anchor} {...attrs} target="_blank" rel="noopener noreferrer">
+      <Show when={title()} fallback={props.children}>
+        {(t) => <span data-link-title="">{t()}</span>}
+      </Show>
     </a>
   );
 }
 
 /**
- * Markdown の解析と描画 (react-markdown)。content が同じなら描き直さない (memo。issue #114):
- * 板は 1 文字の入力ごとに全体を描き直す (Board の setSections) ので、そのたびに編集していない
- * セクションまで全部解析し直すと、セクションが多いときに入力が重くなる。
- * プラグインなどの props はモジュールの定数にして、memo の比較が content だけで決まるようにしている
+ * Markdown の解析と描画 (pipeline.ts の toSafeHast を Solid の要素にする)。content が変わったときだけ解析し直す
+ * (issue #114): 板は 1 文字の入力ごとに sections を書き換えるので、そのたびに編集していないセクションまで
+ * 全部解析し直すと、セクションが多いときに入力が重くなる。
+ * 解析し直すと中の要素はすべて作り直す (リンクの題名の取得はそれを前提に、作ったときの URL だけを見る)
  */
-const MarkdownBody = memo(function MarkdownBody({ content }: { content: string }) {
-  return (
-    <ReactMarkdown
-      remarkPlugins={BOARD_MARKDOWN_PLUGINS.remark}
-      rehypePlugins={BOARD_MARKDOWN_PLUGINS.rehype}
-      components={COMPONENTS}
-    >
-      {content}
-    </ReactMarkdown>
+function MarkdownBody(props: { content: string }) {
+  let root: HTMLDivElement | undefined;
+  const view = createMemo(() =>
+    toJsxRuntime(toSafeHast(props.content), {
+      Fragment,
+      jsx,
+      jsxs,
+      elementAttributeNameCase: "html",
+      stylePropertyNameCase: "css",
+      ignoreInvalidStyle: true,
+      components: { a: BoardLink, input: TaskCheckbox },
+    }),
   );
-});
+  // 作り直すと、そこにあったフォーカスが body に落ちる (キーボードでチェックボックスを押すと、押した後に
+  // 続けて操作できなくなる)。作り直す前 (画面を書き換える前) に何番目のチェックボックスにあったかを読んでおき、
+  // 作り直した同じ位置のものへ戻す。項目の数と順番は押しても変わらない
+  createEffect(
+    () => {
+      view();
+      const active = document.activeElement;
+      if (!root || !(active instanceof HTMLInputElement) || !root.contains(active)) return -1;
+      return [...root.querySelectorAll("input")].indexOf(active);
+    },
+    (index) => {
+      const lost = document.activeElement === null || document.activeElement === document.body;
+      if (index < 0 || !lost) return;
+      root?.querySelectorAll("input")[index]?.focus({ preventScroll: true });
+    },
+  );
+  return (
+    <div ref={root} class={classes.root}>
+      {view()}
+    </div>
+  );
+}
 
 /** 空でない選択範囲が el に掛かっているか */
 function selectionIntersects(el: Element): boolean {
@@ -131,14 +164,7 @@ function selectionIntersects(el: Element): boolean {
  *   編集中のものが無ければ止めない (文字の選択ができるように)
  * - ref は外側の要素 (スクショはこの要素をそのまま画像にする)
  */
-export function MarkdownView({
-  content,
-  onEdit,
-  onToggleTask,
-  onNavigate,
-  "aria-label": ariaLabel,
-  ref,
-}: {
+export function MarkdownView(props: {
   content: string;
   /** 編集に切り替える。pos はカーソルを置く元テキストの位置 */
   onEdit?: (pos: number) => void;
@@ -147,65 +173,63 @@ export function MarkdownView({
   /** ↑ (-1) / ↓ (1) で隣のセクションへフォーカスを移す。移れたら true */
   onNavigate?: (dir: -1 | 1) => boolean;
   "aria-label"?: string;
-  ref?: Ref<HTMLDivElement>;
+  ref?: (el: HTMLDivElement) => void;
 }) {
-  const editable = onEdit !== undefined;
+  const editable = () => props.onEdit !== undefined;
+  const onToggleTask = () => props.onToggleTask ?? null;
+  // ハンドラは常に付けておき、編集できないときは中で何もしない (付け外しは描いた後に追わないため)
   return (
-    // ハンドラを付けるのは編集できるとき (role="group") だけだが、条件付きの role は規則からは見えない
+    // ハンドラが働くのは編集できるとき (role="group") だけだが、条件付きの role は規則からは見えない
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
-      ref={ref}
-      className={editable ? classes.editable : undefined}
-      role={editable ? "group" : undefined}
-      tabIndex={editable ? 0 : undefined}
-      aria-label={editable && ariaLabel ? `${ariaLabel} (Enter で編集)` : ariaLabel}
-      onClick={
-        editable
-          ? (e: MouseEvent<HTMLDivElement>) => {
-              // リンクとチェックボックスのクリックはそれぞれに任せる。文字を選択しただけなら編集に切り替えない
-              if ((e.target as HTMLElement).closest("a, input")) return;
-              if (selectionIntersects(e.currentTarget)) return;
-              onEdit(
-                sourceOffsetAtPoint(e.currentTarget, e.clientX, e.clientY, content) ??
-                  content.length,
-              );
-            }
-          : undefined
+      ref={props.ref}
+      class={editable() ? classes.editable : undefined}
+      role={editable() ? "group" : undefined}
+      tabindex={editable() ? 0 : undefined}
+      aria-label={
+        editable() && props["aria-label"]
+          ? `${props["aria-label"]} (Enter で編集)`
+          : props["aria-label"]
       }
-      onKeyDown={
-        editable
-          ? (e: KeyboardEvent<HTMLDivElement>) => {
-              // 中のリンクにフォーカスがあるときは何もしない (リンクの操作に任せる)。
-              // チェックボックスは ↑↓ を使わないので、そこからも隣のセクションへ移れるようにする
-              // (止めると、チェックボックスのあるセクションでキーボードの移動が引っかかる)
-              const self = e.target === e.currentTarget;
-              const fromCheckbox = (e.target as HTMLElement).matches('input[type="checkbox"]');
-              if (self && e.key === "Enter") {
-                e.preventDefault();
-                onEdit(content.length);
-              } else if (
-                (self || fromCheckbox) &&
-                onNavigate &&
-                (e.key === "ArrowUp" || e.key === "ArrowDown")
-              ) {
-                if (onNavigate(e.key === "ArrowUp" ? -1 : 1)) e.preventDefault();
-              }
-            }
-          : undefined
-      }
-      onMouseDown={
-        editable
-          ? (e) => {
-              if (document.activeElement?.closest(".cm-content")) e.preventDefault();
-            }
-          : undefined
-      }
+      onClick={(e) => {
+        const onEdit = props.onEdit;
+        if (!onEdit) return;
+        // リンクとチェックボックスのクリックはそれぞれに任せる。文字を選択しただけなら編集に切り替えない
+        if ((e.target as HTMLElement).closest("a, input")) return;
+        if (selectionIntersects(e.currentTarget)) return;
+        onEdit(
+          sourceOffsetAtPoint(e.currentTarget, e.clientX, e.clientY, props.content) ??
+            props.content.length,
+        );
+      }}
+      onKeyDown={(e) => {
+        const onEdit = props.onEdit;
+        if (!onEdit) return;
+        // 中のリンクにフォーカスがあるときは何もしない (リンクの操作に任せる)。
+        // チェックボックスは ↑↓ を使わないので、そこからも隣のセクションへ移れるようにする
+        // (止めると、チェックボックスのあるセクションでキーボードの移動が引っかかる)
+        const self = e.target === e.currentTarget;
+        const fromCheckbox = (e.target as HTMLElement).matches('input[type="checkbox"]');
+        const onNavigate = props.onNavigate;
+        if (self && e.key === "Enter") {
+          e.preventDefault();
+          onEdit(props.content.length);
+        } else if (
+          (self || fromCheckbox) &&
+          onNavigate &&
+          (e.key === "ArrowUp" || e.key === "ArrowDown")
+        ) {
+          if (onNavigate(e.key === "ArrowUp" ? -1 : 1)) e.preventDefault();
+        }
+      }}
+      onMouseDown={(e) => {
+        if (!editable()) return;
+        if (document.activeElement?.closest(".cm-content")) e.preventDefault();
+      }}
     >
-      <div className={classes.root}>
-        <ToggleTaskContext value={onToggleTask ?? null}>
-          <MarkdownBody content={content} />
-        </ToggleTaskContext>
-      </div>
+      <ToggleTaskContext value={onToggleTask}>
+        <MarkdownBody content={props.content} />
+      </ToggleTaskContext>
     </div>
   );
 }

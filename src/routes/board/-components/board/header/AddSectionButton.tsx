@@ -10,15 +10,15 @@ import classes from "./AddSectionButton.module.css";
  * Board が編集できるときだけ HeaderSlot に出す。
  * 塗りつぶしだと板の画面でいちばん強い要素になり、書いた内容と主役を取り合うので light にする
  */
-export function AddSectionButton({ onClick }: { onClick: () => void }) {
+export function AddSectionButton(props: { onClick: () => void }) {
   return (
     <Button
       size="xs"
       variant="light"
-      className={classes.wideOnly}
+      class={classes.wideOnly}
       leftSection={<PlusIcon size={16} />}
       onMouseDown={keepEditorFocus}
-      onClick={onClick}
+      onClick={() => props.onClick()}
     >
       セクションを追加
     </Button>

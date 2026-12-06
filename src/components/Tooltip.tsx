@@ -1,19 +1,5 @@
-import {
-  cloneElement,
-  useCallback,
-  type FocusEvent,
-  type PointerEvent,
-  type ReactElement,
-  type ReactNode,
-  type Ref,
-  type RefCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { createPortal } from "react-dom";
+import { type JSX, Portal } from "@solidjs/web";
+import { createEffect, createMemo, createSignal, createUniqueId, onSettled, Show } from "solid-js";
 
 import classes from "./Tooltip.module.css";
 
@@ -24,19 +10,23 @@ const GAP = 5;
 const GAP_WITH_ARROW = GAP + 2;
 const ARROW_SIZE = 4;
 
-type TriggerProps = {
-  ref?: Ref<HTMLElement>;
-  onPointerEnter?: (e: PointerEvent<HTMLElement>) => void;
-  onPointerLeave?: (e: PointerEvent<HTMLElement>) => void;
-  onFocus?: (e: FocusEvent<HTMLElement>) => void;
-  onBlur?: (e: FocusEvent<HTMLElement>) => void;
+/**
+ * 対象 (ボタンなど) に付ける ref とイベント。子に渡す関数がこれを受け取り、対象の要素にそのまま広げる
+ * (`{(trigger) => <IconButton {...trigger} … />}`)。対象が自分の ref も持つときは ref={[trigger.ref, 自分の ref]} にする
+ */
+export type TooltipTrigger = {
+  ref: (el: HTMLElement) => void;
+  onPointerEnter: (e: PointerEvent) => void;
+  onPointerLeave: (e: PointerEvent) => void;
+  onFocusIn: (e: FocusEvent) => void;
+  onFocusOut: (e: FocusEvent) => void;
 };
 
 type Placement = { top: number; left: number; side: "top" | "bottom"; arrowLeft: number };
 
 /**
  * ボタンなどにマウスを載せたとき (とキーボードでフォーカスしたとき) に出す短い説明。
- * 子は 1 つの要素で、ref とポインタ / フォーカスのイベントを受け取れること (DOM 要素か、それらを渡す部品)。
+ * 子は対象を描く関数で、受け取った TooltipTrigger を対象の要素 (DOM 要素か、それらを渡す部品) に広げる。
  * 包む要素を足さないのは、カードの上の行やヘッダーの並び (flex の gap) に余計な要素が入って位置がずれるため。
  *
  * - 上に出し、上に入らなければ下へ (ヘッダーの中など)。左右は画面からはみ出さないようずらす
@@ -76,42 +66,91 @@ if (typeof document !== "undefined") {
   );
 }
 
-export function Tooltip({
-  label,
-  withArrow = false,
-  opened,
-  disabled = false,
-  offset,
-  children,
-}: {
-  label: ReactNode;
+export function Tooltip(props: {
+  label: string;
   withArrow?: boolean;
   opened?: boolean;
   disabled?: boolean;
   offset?: number;
-  children: ReactElement<TriggerProps>;
+  children: (trigger: TooltipTrigger) => JSX.Element;
 }) {
-  const id = useId();
-  const triggerRef = useRef<HTMLElement | null>(null);
-  const tipRef = useRef<HTMLDivElement | null>(null);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
-  const [placement, setPlacement] = useState<Placement | null>(null);
+  const id = createUniqueId();
+  let triggerEl: HTMLElement | undefined;
+  const [hovered, setHovered] = createSignal(false);
+  const [focused, setFocused] = createSignal(false);
+  const [dismissed, setDismissed] = createSignal(false);
 
-  const visible = !disabled && (opened ?? ((hovered || focused) && !dismissed));
+  const visible = createMemo(
+    () => !props.disabled && (props.opened ?? ((hovered() || focused()) && !dismissed())),
+  );
 
-  useLayoutEffect(() => {
-    if (!visible) {
-      setPlacement(null);
-      return;
-    }
-    const place = () => {
-      const trigger = triggerRef.current;
-      const tip = tipRef.current;
-      if (!trigger || !tip) return;
-      setPlacement(computePlacement(trigger, tip, offset ?? (withArrow ? GAP_WITH_ARROW : GAP)));
-    };
+  createEffect(
+    () => visible() && props.opened === undefined,
+    (dismissable) => {
+      if (!dismissable) return;
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape") setDismissed(true);
+      };
+      document.addEventListener("keydown", onKeyDown);
+      return () => document.removeEventListener("keydown", onKeyDown);
+    },
+  );
+
+  const trigger: TooltipTrigger = {
+    ref: (el) => {
+      triggerEl = el;
+    },
+    onPointerEnter: (e) => {
+      if (e.pointerType !== "mouse") return;
+      setDismissed(false);
+      setHovered(true);
+    },
+    onPointerLeave: () => setHovered(false),
+    onFocusIn: (e) => {
+      // 子の中の要素にフォーカスが来たとき (子がボタンでなく、中にフォーカスできる要素を持つとき) も出すので、来た要素で見る。
+      // 最後の操作がタップやクリックなら出さない: 操作の結果としてスクリプトがフォーカスを戻したとき (ポップオーバーを
+      // 閉じてボタンへ戻すなど) も :focus-visible になり、タッチの画面にツールチップが出たまま残る
+      if (lastInputWasPointer || !(e.target as Element).matches(":focus-visible")) return;
+      setDismissed(false);
+      setFocused(true);
+    },
+    onFocusOut: () => setFocused(false),
+  };
+
+  return (
+    <>
+      {props.children(trigger)}
+      <Show when={visible()}>
+        <Portal>
+          <Tip
+            id={id}
+            label={props.label}
+            withArrow={props.withArrow ?? false}
+            gap={props.offset ?? (props.withArrow ? GAP_WITH_ARROW : GAP)}
+            trigger={() => triggerEl}
+          />
+        </Portal>
+      </Show>
+    </>
+  );
+}
+
+/** 出ている間の吹き出し。出るたびに作り直し、描いてから位置を測る */
+function Tip(props: {
+  id: string;
+  label: string;
+  withArrow: boolean;
+  gap: number;
+  trigger: () => HTMLElement | undefined;
+}) {
+  let tip!: HTMLDivElement;
+  const [placement, setPlacement] = createSignal<Placement | null>(null);
+  const place = () => {
+    const trigger = props.trigger();
+    if (!trigger) return;
+    setPlacement(computePlacement(trigger, tip, props.gap));
+  };
+  onSettled(() => {
     place();
     // 出ている間にスクロール / リサイズしたら付いていく (内側のスクロール領域も拾うため capture で聞く)
     window.addEventListener("scroll", place, true);
@@ -120,82 +159,33 @@ export function Tooltip({
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
     };
-  }, [visible, label, withArrow, offset]);
-
-  useEffect(() => {
-    if (!visible || opened !== undefined) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDismissed(true);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [visible, opened]);
-
-  const child = children;
-  const childProps = child.props;
-  const childRef = childProps.ref;
-  const setTrigger: RefCallback<HTMLElement> = useCallback(
-    (el) => {
-      triggerRef.current = el;
-      return assignRef(childRef, el);
-    },
-    [childRef],
+  });
+  // 出ている間に中身や間隔が変わったら測り直す (最初の 1 回は上の onSettled が測る)
+  createEffect(
+    () => [props.label, props.withArrow, props.gap],
+    () => place(),
+    { defer: true },
   );
 
-  const trigger = cloneElement(child, {
-    ref: setTrigger,
-    onPointerEnter: (e: PointerEvent<HTMLElement>) => {
-      childProps.onPointerEnter?.(e);
-      if (e.pointerType !== "mouse") return;
-      setDismissed(false);
-      setHovered(true);
-    },
-    onPointerLeave: (e: PointerEvent<HTMLElement>) => {
-      childProps.onPointerLeave?.(e);
-      setHovered(false);
-    },
-    onFocus: (e: FocusEvent<HTMLElement>) => {
-      childProps.onFocus?.(e);
-      // 子の中の要素にフォーカスが来たとき (子がボタンでなく、中にフォーカスできる要素を持つとき) も出すので、来た要素で見る。
-      // 最後の操作がタップやクリックなら出さない: 操作の結果としてスクリプトがフォーカスを戻したとき (ポップオーバーを
-      // 閉じてボタンへ戻すなど) も :focus-visible になり、タッチの画面にツールチップが出たまま残る
-      if (lastInputWasPointer || !(e.target as Element).matches(":focus-visible")) return;
-      setDismissed(false);
-      setFocused(true);
-    },
-    onBlur: (e: FocusEvent<HTMLElement>) => {
-      childProps.onBlur?.(e);
-      setFocused(false);
-    },
-  });
-
   return (
-    <>
-      {trigger}
-      {visible &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            ref={tipRef}
-            id={id}
-            role="tooltip"
-            className={classes.tooltip}
-            data-side={placement?.side}
-            // 位置が決まるまで (最初の 1 回の計測) は見せない
-            style={
-              placement
-                ? { top: placement.top, left: placement.left }
-                : { top: 0, left: 0, visibility: "hidden" }
-            }
-          >
-            {label}
-            {withArrow && placement && (
-              <span className={classes.arrow} style={{ left: placement.arrowLeft }} />
-            )}
-          </div>,
-          document.body,
-        )}
-    </>
+    <div
+      ref={tip}
+      id={props.id}
+      role="tooltip"
+      class={classes.tooltip}
+      data-side={placement()?.side}
+      // 位置が決まるまで (最初の 1 回の計測) は見せない
+      style={
+        placement()
+          ? { top: `${placement()?.top}px`, left: `${placement()?.left}px` }
+          : { top: "0px", left: "0px", visibility: "hidden" }
+      }
+    >
+      {props.label}
+      <Show when={props.withArrow && placement()}>
+        {(p) => <span class={classes.arrow} style={{ left: `${p().arrowLeft}px` }} />}
+      </Show>
+    </div>
   );
 }
 
@@ -217,10 +207,4 @@ function computePlacement(trigger: HTMLElement, tip: HTMLElement, gap: number): 
   );
   // ページ座標で position: absolute に置く。fixed にしないのは、別の層に描かれて矢印の縁のにじみ方が変わるため
   return { top: top + window.scrollY, left: left + window.scrollX, side, arrowLeft };
-}
-
-// 子が持っていた ref にも同じ要素を渡す。React 19 のコールバック ref は片付け関数を返せるので、それも返す
-function assignRef<T>(ref: Ref<T> | undefined, value: T | null) {
-  if (typeof ref === "function") return ref(value);
-  if (ref) ref.current = value;
 }

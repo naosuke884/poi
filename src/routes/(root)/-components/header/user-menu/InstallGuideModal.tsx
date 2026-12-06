@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createSignal, Show } from "solid-js";
 
 import { promptInstall } from "@/lib/install-prompt";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -25,42 +25,43 @@ import classes from "./modal-content.module.css";
 export function useInstallApp() {
   // ホバーできない粗いポインタ = スマホ / タブレット。メニューを開く前から値が要るので、最初の描画から実際の値を使う
   const touch = useMediaQuery("(hover: none) and (pointer: coarse)");
-  const { installed } = useInstallState();
-  const [guideOpened, setGuideOpened] = useState(false);
+  const installState = useInstallState();
+  const [guideOpened, setGuideOpened] = createSignal(false);
 
   return {
     /** メニューに項目を出すか */
-    available: touch && !installed,
+    available: () => touch() && !installState().installed,
     start: () => {
       void promptInstall().then((prompted) => {
         // ブラウザのダイアログを出せない (iOS など) ときは手順を案内する
         if (!prompted) setGuideOpened(true);
       });
     },
-    /** <InstallGuideModal {...guide} /> にそのまま渡す */
+    /** InstallGuideModal の opened / onClose に渡す */
     guide: { opened: guideOpened, onClose: () => setGuideOpened(false) },
   };
 }
 
-export function InstallGuideModal({ opened, onClose }: { opened: boolean; onClose: () => void }) {
+export function InstallGuideModal(props: { opened: boolean; onClose: () => void }) {
   return (
-    <Modal opened={opened} onClose={onClose} title="ホーム画面に追加">
-      <div className={classes.stack}>
-        <ol className={list.steps}>
-          {isIos() ? (
-            <>
-              <li>画面下 (または上) の共有ボタン (□ に ↑) をタップ</li>
-              <li>メニューを下にたどって「ホーム画面に追加」を選ぶ</li>
-              <li>右上の「追加」をタップ</li>
-            </>
-          ) : (
-            <>
-              <li>ブラウザのメニュー (⋮ など) を開く</li>
-              <li>「ホーム画面に追加」または「アプリをインストール」を選ぶ</li>
-            </>
-          )}
+    <Modal opened={props.opened} onClose={props.onClose} title="ホーム画面に追加">
+      <div class={classes.stack}>
+        <ol class={list.steps}>
+          <Show
+            when={isIos()}
+            fallback={
+              <>
+                <li>ブラウザのメニュー (⋮ など) を開く</li>
+                <li>「ホーム画面に追加」または「アプリをインストール」を選ぶ</li>
+              </>
+            }
+          >
+            <li>画面下 (または上) の共有ボタン (□ に ↑) をタップ</li>
+            <li>メニューを下にたどって「ホーム画面に追加」を選ぶ</li>
+            <li>右上の「追加」をタップ</li>
+          </Show>
         </ol>
-        <p className={classes.muted}>
+        <p class={classes.muted}>
           追加するとアプリのように全画面で開けて、オフラインでも前回の板を読めます。
         </p>
       </div>

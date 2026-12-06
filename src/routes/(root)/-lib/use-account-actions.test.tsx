@@ -109,27 +109,27 @@ describe("useAccountActions", () => {
     await act(() => actions.switchAccount("t"));
     expect(server.activeToken).toBe("t");
     expect(router.state.loads).toBe(1);
-    expect(actions.runningAction).toBeNull();
-    expect(actions.actionError).toBeNull();
+    expect(actions.runningAction()).toBeNull();
+    expect(actions.actionError()).toBeNull();
   });
 
   it("API がエラーを返したらその文言、投げたらオフラインの文言を出す", async () => {
     server.sessions = server.sessions.filter((s) => s.token !== "t");
     await act(() => actions.switchAccount("t"));
-    expect(actions.actionError).toMatch(/もう一度そのアカウントでログイン/);
+    expect(actions.actionError()).toMatch(/もう一度そのアカウントでログイン/);
     expect(server.activeToken).toBe("mine");
     expect(router.state.loads).toBe(0);
 
     server.reply.setActive = "offline";
     await act(() => actions.switchAccount("t"));
-    expect(actions.actionError).toMatch(/オフライン/);
-    expect(actions.runningAction).toBeNull();
+    expect(actions.actionError()).toMatch(/オフライン/);
+    expect(actions.runningAction()).toBeNull();
   });
 
   it("アカウント追加に成功したら実行中のまま (Google へ遷移する)", async () => {
     await act(() => actions.addAccount());
     expect(server.googleLoginStarted).toBe(true);
-    expect(actions.runningAction).toBe("switch");
+    expect(actions.runningAction()).toBe("switch");
   });
 
   it("ログアウトはこの端末の全アカウントのキャッシュを消してトップへ", async () => {
@@ -149,7 +149,7 @@ describe("useAccountActions", () => {
     expect(readCachedUser()).not.toBeNull();
     expect(hasBoardCache("me")).toBe(true);
     expect(hasBoardCache("other")).toBe(true);
-    expect(actions.actionError).toMatch(/ログアウトできません/);
+    expect(actions.actionError()).toMatch(/ログアウトできません/);
   });
 
   it("サーバがログアウトに失敗したら、キャッシュを消さずエラーを出す", async () => {
@@ -160,8 +160,8 @@ describe("useAccountActions", () => {
     expect(hasBoardCache("me")).toBe(true);
     expect(hasBoardCache("other")).toBe(true);
     expect(router.path()).toBe("/board");
-    expect(actions.actionError).toMatch(/ログアウトできませんでした/);
-    expect(actions.runningAction).toBeNull();
+    expect(actions.actionError()).toMatch(/ログアウトできませんでした/);
+    expect(actions.runningAction()).toBeNull();
   });
 
   it("アカウント削除に成功したら自分のキャッシュを消す", async () => {

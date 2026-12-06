@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { createRoot, type Root } from "react-dom/client";
+import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { actSync } from "@/lib/render-test";
+import { actSync, mount } from "@/lib/render-test";
 
 import { useCloseWatcher } from "./use-close-watcher";
 
@@ -24,23 +24,42 @@ class FakeCloseWatcher {
   }
 }
 
-function Probe({ opened, onClose }: { opened: boolean; onClose: () => void }) {
-  useCloseWatcher(opened, onClose);
+// Modal と同じく、開閉と onClose を props で受け取って渡す
+function Probe(props: { opened: boolean; onClose: () => void }) {
+  useCloseWatcher(
+    () => props.opened,
+    () => props.onClose(),
+  );
   return null;
 }
 
-let root: Root;
-const render = (opened: boolean, onClose: () => void) =>
-  actSync(() => root.render(<Probe opened={opened} onClose={onClose} />));
+// テストから変える props (モジュールの外から書けるように、部品の外で作る)
+const [opened, setOpened] = createSignal(false);
+// 関数をそのまま渡すと「派生する値」の形になるので、関数を返す関数で包む
+const [onCloseProp, setOnCloseProp] = createSignal<() => void>(() => () => {});
+
+let unmount = () => {};
+/** 初めは描き、2 回目からは描いたものの props を変える (React で同じ場所に描き直すのと同じ) */
+let mounted = false;
+const render = (nextOpened: boolean, onClose: () => void) => {
+  actSync(() => {
+    setOpened(nextOpened);
+    setOnCloseProp(() => onClose);
+  });
+  if (mounted) return;
+  mounted = true;
+  ({ unmount } = mount(() => <Probe opened={opened()} onClose={onCloseProp()} />));
+};
 const win = window as { CloseWatcher?: unknown };
 
 beforeEach(() => {
   FakeCloseWatcher.instances = [];
   win.CloseWatcher = FakeCloseWatcher;
-  root = createRoot(document.createElement("div"));
 });
 afterEach(() => {
-  actSync(() => root.unmount());
+  unmount();
+  unmount = () => {};
+  mounted = false;
   delete win.CloseWatcher;
 });
 
@@ -80,9 +99,9 @@ describe("useCloseWatcher", () => {
 
   it("アンマウントで外す", () => {
     render(true, vi.fn());
-    actSync(() => root.unmount());
+    unmount();
+    unmount = () => {};
     expect(FakeCloseWatcher.instances[0].destroyed).toBe(true);
-    root = createRoot(document.createElement("div"));
   });
 
   it("CloseWatcher の無いブラウザでは何もしない", () => {

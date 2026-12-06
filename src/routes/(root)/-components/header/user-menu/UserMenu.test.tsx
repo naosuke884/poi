@@ -7,24 +7,37 @@ import { installDialogPolyfill } from "../../dialog-test";
 
 import classes from "./Menu.module.css";
 
-vi.mock("@/lib/auth-client", () => ({
-  authClient: {
-    useSession: () => ({
-      data: {
-        user: { id: "me", name: "自分", email: "me@example.com", image: null },
-      },
-      isPending: false,
-      error: null,
-      refetch: async () => {},
-    }),
-    multiSession: {
-      listDeviceSessions: async () => ({ data: [] }),
+vi.mock("@/lib/auth-client", async () => {
+  const { fromExternalStore } = await import("@/lib/external-store");
+  // better-auth の useSession と同じ形 (読める・購読できる値)。ログイン済みのまま変わらない
+  const session = {
+    data: {
+      user: { id: "me", name: "自分", email: "me@example.com", image: null },
     },
-    signOut: async () => ({ error: null }),
-    deleteUser: async () => ({ error: null }),
-  },
-  startGoogleLogin: async () => {},
-}));
+    isPending: false,
+    error: null,
+    refetch: async () => {},
+  };
+  const useSession = {
+    get: () => session,
+    subscribe: (onChange: () => void) => {
+      onChange();
+      return () => {};
+    },
+  };
+  return {
+    authClient: {
+      useSession,
+      multiSession: {
+        listDeviceSessions: async () => ({ data: [] }),
+      },
+      signOut: async () => ({ error: null }),
+      deleteUser: async () => ({ error: null }),
+    },
+    useSessionState: () => fromExternalStore(useSession.subscribe, useSession.get, session),
+    startGoogleLogin: async () => {},
+  };
+});
 
 const { UserMenu } = await import("./UserMenu");
 

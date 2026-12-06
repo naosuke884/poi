@@ -39,20 +39,20 @@
     "@fontsource-variable/inter": "^5.3.0",
     "@hono/zod-validator": "^0.9.1",
     "@lezer/markdown": "^1.8.2",
-    "@tanstack/react-router": "^1.170.45",
+    "@solidjs/h": "2.0.3",
+    "@solidjs/router": "2.0.1",
+    "@solidjs/web": "2.0.4",
     "better-auth": "^1.7.28",
     "drizzle-orm": "^0.45.4",
     "hast-util-to-jsx-runtime": "^2.3.6",
     "hono": "^4.13.23",
     "html-url-attributes": "^3.0.1",
     "modern-screenshot": "^4.7.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-markdown": "^10.1.0",
     "remark-breaks": "^4.0.0",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
+    "solid-js": "2.0.4",
     "unified": "^11.0.5",
     "unist-util-visit": "^5.2.0",
     "zod": "^4.6.7"
@@ -66,15 +66,12 @@
     "@e2e-dev/acp": "^0.1.4",
     "@e2e-dev/web": "^0.17.0",
     "@playwright/test": "~1.65.1",
-    "@tanstack/react-router-devtools": "^1.167.4",
-    "@tanstack/router-plugin": "^1.169.0",
+    "@solidjs/vite-plugin": "3.0.1",
     "@types/hast": "^3.0.4",
     "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
     "drizzle-kit": "^0.31.11",
     "e2e": "^0.25.0",
+    "eslint-plugin-solid": "0.20.1",
     "hast-util-to-html": "^9.0.7",
     "husky": "^9.1.7",
     "jev-lint": "^0.10.0",
@@ -89,6 +86,9 @@
   "overrides": {
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.25.12"
+    },
+    "better-auth": {
+      "solid-js": "$solid-js"
     },
     "miniflare": {
       "undici": "^7.30.1"

@@ -1,6 +1,5 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { tanstackRouter } from "@tanstack/router-plugin/vite";
-import react from "@vitejs/plugin-react";
+import solid from "@solidjs/vite-plugin";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
@@ -15,30 +14,55 @@ export default defineConfig({
       "**/*.md",
       // worker/site/head.ts が 1 行の <meta> を前提に書き換えるので、属性ごとに折り返させない
       "index.html",
-      "src/routeTree.gen.ts",
       "worker/auth/schema.ts",
       "drizzle/**",
       "public/**",
     ],
   },
   lint: {
-    plugins: ["typescript", "unicorn", "oxc", "react", "jsx-a11y"],
+    plugins: ["typescript", "unicorn", "oxc", "jsx-a11y"],
     jsPlugins: [
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
       "./lint-plugins/route-colocation.ts",
+      "eslint-plugin-solid",
     ],
-    ignorePatterns: ["src/routeTree.gen.ts", "worker/auth/schema.ts", "drizzle/**", "public/**"],
+    settings: {
+      solid: { version: 2 },
+      // Solid は <label for> と書く。jsx-a11y/label-has-associated-control は既定で htmlFor しか見ない
+      "jsx-a11y": { attributes: { for: ["htmlFor", "for"] } },
+    },
+    ignorePatterns: ["worker/auth/schema.ts", "drizzle/**", "public/**"],
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
       "poi/no-cross-route-import": "error",
-      // 依存配列は意図して絞っている (ref 経由で最新値を読む) ので、足せという指摘は外す
-      "react-hooks/exhaustive-deps": "off",
-      // React Compiler 向けの規則。Compiler は使っておらず、描画中に ref の最新値を読む書き方を意図して使っている
-      "react/refs": "off",
-      "react/purity": "off",
-      "react/globals": "off",
-      "react/immutability": "off",
-      "react/set-state-in-effect": "off",
+      // eslint-plugin-solid の configs/v2 (0.20.1) と同じ。oxlint は ESLint の flat config を extends できないので書き並べる
+      "solid/jsx-no-duplicate-props": "error",
+      "solid/jsx-no-undef": "error",
+      "solid/jsx-uses-vars": "error",
+      // ref={el} は Solid のコンパイラが代入するので、コアの規則の代わりに solid/no-unassigned-vars で見る
+      "no-unassigned-vars": "off",
+      "solid/no-unassigned-vars": "error",
+      "solid/no-unknown-namespaces": "error",
+      "solid/validate-jsx-nesting": "error",
+      "solid/no-innerhtml": "error",
+      "solid/jsx-no-script-url": "error",
+      "solid/components-return-once": "warn",
+      "solid/no-destructure": "error",
+      "solid/prefer-for": "error",
+      "solid/reactivity": "warn",
+      "solid/event-handlers": "error",
+      "solid/imports": "warn",
+      "solid/style-prop": "warn",
+      "solid/no-react-specific-props": "error",
+      "solid/self-closing-comp": "warn",
+      "solid/removed-api": "error",
+      "solid/no-single-arg-create-effect": "error",
+      "solid/no-store-mutation-outside-setter": "error",
+      "solid/no-write-in-pure-computation": "error",
+      "solid/no-unused-signal": "warn",
+      "solid/no-accessor-as-prop": "error",
+      "solid/no-boolean-enumerated-attribute": "error",
+      "solid/prefer-structured-class": "warn",
       // CodeMirror のコマンドや vi.fn() は this を使わない関数なので、メソッドを外して渡しても壊れない
       "typescript/unbound-method": "off",
       // ライブリージョンは <span role="status"> などで作る。<output> にするとフォームに属する要素になり意味が変わる。
@@ -58,6 +82,12 @@ export default defineConfig({
       ],
     },
     overrides: [
+      {
+        // ルートの表はすべてのページと外枠を集める唯一の場所 (TanStack の routeTree.gen.ts の代わり)。
+        // 生成ファイルではなくなったので lint の対象には残し、routes の中を import する規則だけ外す
+        files: ["src/router.tsx"],
+        rules: { "no-restricted-imports": "off", "poi/no-cross-route-import": "off" },
+      },
       {
         files: ["shared/**"],
         rules: {
@@ -90,9 +120,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   plugins: lazyPlugins(() => [
-    // tanstackRouter は react() より前に置く必要がある
-    tanstackRouter({ target: "react", autoCodeSplitting: true }),
-    react(),
+    solid(),
     cloudflare(),
     // ランディングや使い方などを HTML にした landing.html・docs/guide.html などを dist/client に出す (issue #157)。
     // VitePWA の precache に入るよう前に置く

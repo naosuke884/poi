@@ -1,4 +1,5 @@
-import { type ReactNode, useRef } from "react";
+import type { JSX } from "@solidjs/web";
+import { createMemo, Match, Show, Switch } from "solid-js";
 
 import { IconButton } from "@/components/IconButton";
 import { Svg } from "@/components/TablerIcon";
@@ -8,7 +9,9 @@ import { VisuallyHidden } from "@/components/VisuallyHidden";
 import {
   NO_SAVE_ANNOUNCEMENT,
   nextSaveAnnouncement,
+  type SaveAnnouncement,
   type SaveState,
+  type SaveStatus,
 } from "../../../-lib/sections/save-status";
 
 import classes from "./SaveStatusIcon.module.css";
@@ -26,18 +29,22 @@ const OFFLINE_SAVE_MESSAGE = "オフラインです。オンライン復帰後�
  * オフライン / エラーは role="alert" で割り込んで伝え、そこから戻って保存できたら role="status" で「保存済み」と読む。
  * どちらのライブリージョンも中身が空のときも残しておく (中身と同時に挿入すると読み上げられないことが多い)
  */
-export function SaveStatusIcon({ state }: { state: SaveState | null }) {
-  // 前回の描画の読み上げ文言から次を決める (同じ状態で何度描画しても結果は変わらない)
-  const announcementRef = useRef(NO_SAVE_ANNOUNCEMENT);
-  announcementRef.current = state
-    ? nextSaveAnnouncement(announcementRef.current, state.status, problemLabel(state))
-    : NO_SAVE_ANNOUNCEMENT;
-  const announcement = announcementRef.current;
+export function SaveStatusIcon(props: { state: SaveState | null }) {
+  // 前の状態の読み上げ文言から次を決める
+  const announcement = createMemo((prev?: SaveAnnouncement) =>
+    props.state
+      ? nextSaveAnnouncement(
+          prev ?? NO_SAVE_ANNOUNCEMENT,
+          props.state.status,
+          problemLabel(props.state),
+        )
+      : NO_SAVE_ANNOUNCEMENT,
+  );
   return (
-    <span className={classes.root}>
-      {state && <Inner state={state} />}
-      <VisuallyHidden role="alert">{announcement.alert}</VisuallyHidden>
-      <VisuallyHidden role="status">{announcement.status}</VisuallyHidden>
+    <span class={classes.root}>
+      <Show when={props.state}>{(state) => <Inner state={state()} />}</Show>
+      <VisuallyHidden role="alert">{announcement().alert}</VisuallyHidden>
+      <VisuallyHidden role="status">{announcement().status}</VisuallyHidden>
     </span>
   );
 }
@@ -54,88 +61,101 @@ function problemLabel(state: SaveState): string | null {
   }
 }
 
-function Inner({ state }: { state: SaveState }) {
-  switch (state.status) {
-    case "saved":
-      return (
-        <Status label="保存済み">
-          <CloudCheckIcon />
+const STATUS_LABEL: Record<"saved" | "dirty" | "saving", string> = {
+  saved: "保存済み",
+  dirty: "未保存の変更があります",
+  saving: "保存中…",
+};
+
+// 状態ごとに分けず、押せない状態 (Status) と押せる状態 (RetryStatus) の 2 つで描き分ける:
+// 状態ごとに作り直すと、保存のたびにツールチップの対象が作り直され、マウスを載せて出ていたツールチップが消える
+function Inner(props: { state: SaveState }) {
+  return (
+    <Switch>
+      <Match when={problemLabel(props.state)}>
+        {(label) => (
+          <RetryStatus
+            label={label()}
+            color={props.state.status === "offline" ? "orange" : "red"}
+            onRetry={() => props.state.retry()}
+          >
+            <StatusIcon status={props.state.status} />
+          </RetryStatus>
+        )}
+      </Match>
+      <Match when={props.state.status !== "offline" && props.state.status !== "error"}>
+        <Status
+          label={STATUS_LABEL[props.state.status as keyof typeof STATUS_LABEL]}
+          color={props.state.status === "saving" ? "primary" : "gray"}
+        >
+          <StatusIcon status={props.state.status} />
         </Status>
-      );
-    case "dirty":
-      return (
-        <Status label="未保存の変更があります">
-          <CloudIcon />
-        </Status>
-      );
-    case "saving":
-      return (
-        <Status label="保存中…" color="primary">
-          <CloudUploadIcon />
-        </Status>
-      );
-    case "offline":
-      return (
-        <RetryStatus label={OFFLINE_SAVE_MESSAGE} color="orange" onRetry={state.retry}>
-          <CloudOffIcon />
-        </RetryStatus>
-      );
-    case "error":
-      return (
-        <RetryStatus label={problemLabel(state) ?? ""} color="red" onRetry={state.retry}>
-          <CloudExclamationIcon />
-        </RetryStatus>
-      );
-  }
+      </Match>
+    </Switch>
+  );
 }
 
-// クリックできない状態 (saved / dirty)
-function Status({
-  label,
-  color = "gray",
-  children,
-}: {
-  label: string;
-  color?: "gray" | "primary";
-  children: ReactNode;
-}) {
+function StatusIcon(props: { status: SaveStatus }) {
+  return (
+    <Switch>
+      <Match when={props.status === "saved"}>
+        <CloudCheckIcon />
+      </Match>
+      <Match when={props.status === "dirty"}>
+        <CloudIcon />
+      </Match>
+      <Match when={props.status === "saving"}>
+        <CloudUploadIcon />
+      </Match>
+      <Match when={props.status === "offline"}>
+        <CloudOffIcon />
+      </Match>
+      <Match when={props.status === "error"}>
+        <CloudExclamationIcon />
+      </Match>
+    </Switch>
+  );
+}
+
+// クリックできない状態 (saved / dirty / saving)
+function Status(props: { label: string; color: "gray" | "primary"; children: JSX.Element }) {
   return (
     <>
-      <Tooltip label={label}>
-        <span className={`${classes.icon} ${classes[color]}`} aria-hidden="true">
-          {children}
-        </span>
+      <Tooltip label={props.label}>
+        {(trigger) => (
+          <span {...trigger} class={[classes.icon, classes[props.color]]} aria-hidden="true">
+            {props.children}
+          </span>
+        )}
       </Tooltip>
-      <VisuallyHidden>{label}</VisuallyHidden>
+      <VisuallyHidden>{props.label}</VisuallyHidden>
     </>
   );
 }
 
 // クリックで再試行する状態 (offline / error)。ボタンの役割はそのまま (role を上書きしない)
-function RetryStatus({
-  label,
-  color,
-  onRetry,
-  children,
-}: {
+function RetryStatus(props: {
   label: string;
   color: "orange" | "red";
   onRetry: () => void;
-  children: ReactNode;
+  children: JSX.Element;
 }) {
   return (
     <>
-      <VisuallyHidden>{label}</VisuallyHidden>
-      <Tooltip label={`${label} (クリックで再試行)`}>
-        <IconButton
-          variant="subtle"
-          color={color}
-          size="sm"
-          aria-label="保存を再試行"
-          onClick={onRetry}
-        >
-          {children}
-        </IconButton>
+      <VisuallyHidden>{props.label}</VisuallyHidden>
+      <Tooltip label={`${props.label} (クリックで再試行)`}>
+        {(trigger) => (
+          <IconButton
+            {...trigger}
+            variant="subtle"
+            color={props.color}
+            size="sm"
+            aria-label="保存を再試行"
+            onClick={() => props.onRetry()}
+          >
+            {props.children}
+          </IconButton>
+        )}
       </Tooltip>
     </>
   );

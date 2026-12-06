@@ -197,7 +197,7 @@ function shortenedLinkRange(t: Text, owner: HTMLElement): [start: number, end: n
   return link && owner.contains(link) ? posRange(link) : null;
 }
 
-// react-markdown がブロック要素の間に入れる整形用の改行 (元テキストの範囲の外にあることがある)
+// 表示 (pipeline.ts / MarkdownView) でブロック要素の間に入る整形用の改行 (元テキストの範囲の外にあることがある)
 const isFormatting = (t: Text) => t.data.trim() === "";
 
 /** node の中 (node 自身を含む) で最後の本文テキストノード */

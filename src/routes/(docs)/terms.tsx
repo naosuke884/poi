@@ -1,5 +1,4 @@
 import { SUB_PAGES } from "@shared/site";
-import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { OPERATOR_NAME } from "@/components/contact";
 import { ContactLink } from "@/components/ContactLink";
@@ -7,11 +6,7 @@ import { ContactLink } from "@/components/ContactLink";
 import { DocPage } from "./-components/DocPage";
 
 // 利用規約 (ログイン不要)
-export const Route = createFileRoute("/(docs)/terms")({
-  component: Terms,
-});
-
-function Terms() {
+export default function TermsPage() {
   return (
     <DocPage title={SUB_PAGES["/terms"].name} updatedAt="2026 年 11 月 22 日">
       <p>
@@ -50,7 +45,7 @@ function Terms() {
         <li>
           運営者は、本サービスに保存された内容の独自のバックアップを行わず、削除された内容の復元の依頼にも応じません。
           基盤サービスの仕組みにより削除後も一定期間 Cloudflare 上に残ることについては、
-          <Link to="/privacy">プライバシーポリシー</Link>に定めます。
+          <a href="/privacy">プライバシーポリシー</a>に定めます。
         </li>
         <li>
           本サービスは現状有姿で提供されます。運営者は、本サービスが中断しないこと、誤りがないこと、
@@ -96,7 +91,7 @@ function Terms() {
       <h2>第 8 条 (個人情報)</h2>
       <p>
         利用者の個人情報の取り扱いについては、
-        <Link to="/privacy">プライバシーポリシー</Link>
+        <a href="/privacy">プライバシーポリシー</a>
         に定めます。
       </p>
 
@@ -106,7 +101,7 @@ function Terms() {
         (保存、同期、表示
         (リンク先のページの題名の取得と、タグの名前を外部の分類サービスに送ってのアイコンの選択を含みます)、障害の調査、不正な利用への対応)
         でのみ、その内容を取り扱います。運営者がその内容を閲覧する場合については、
-        <Link to="/privacy">プライバシーポリシー</Link>に定めます。
+        <a href="/privacy">プライバシーポリシー</a>に定めます。
       </p>
 
       <h2>第 10 条 (規約の変更)</h2>

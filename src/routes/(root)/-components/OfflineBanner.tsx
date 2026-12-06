@@ -1,4 +1,5 @@
-import { useRouter } from "@tanstack/react-router";
+import { revalidate } from "@solidjs/router";
+import { Show } from "solid-js";
 
 import { Alert } from "@/components/Alert";
 
@@ -8,7 +9,7 @@ import classes from "./OfflineBanner.module.css";
 
 /**
  * navigator.onLine が false の間、ヘッダー下に「オフラインです」バナーを出す。
- * オフライン → オンラインに戻ったら router.invalidate() で表示中ルートの loader を再実行し、
+ * オフライン → オンラインに戻ったら revalidate() で表示中のページのデータを取り直し、
  * キャッシュから表示していた板を最新のデータで置き換える (キャッシュもその時点で上書きされる)。
  * 未保存分の再送は Board 側が online イベントで行う。
  *
@@ -18,16 +19,15 @@ import classes from "./OfflineBanner.module.css";
  */
 export function OfflineBanner() {
   const online = useOnline();
-  const router = useRouter();
-  useOnBackOnline(() => void router.invalidate());
+  useOnBackOnline(() => revalidate());
 
   return (
     <div role="status">
-      {!online && (
-        <Alert tone="attention" title="オフラインです" role="note" className={classes.alert}>
+      <Show when={!online()}>
+        <Alert tone="attention" title="オフラインです" role="note" class={classes.alert}>
           表示しているのは前回取得した内容です。編集はオンラインに戻ってから保存されます。
         </Alert>
-      )}
+      </Show>
     </div>
   );
 }

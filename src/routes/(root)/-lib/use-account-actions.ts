@@ -1,5 +1,5 @@
-import { useRouter } from "@tanstack/react-router";
-import { useState } from "react";
+import { revalidate, useNavigate } from "@solidjs/router";
+import { createSignal } from "solid-js";
 
 import { authClient, startGoogleLogin } from "@/lib/auth-client";
 import { clearOfflineCaches } from "@/lib/offline-caches";
@@ -32,11 +32,11 @@ type Attempt = string | null | "leaving";
  * この端末でログイン中の他アカウントの一覧。実行中の操作 (runningAction) と失敗の文言 (actionError) を持つ
  */
 export function useAccountActions() {
-  const router = useRouter();
-  const [runningAction, setRunningAction] = useState<RunningAction | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const [runningAction, setRunningAction] = createSignal<RunningAction | null>(null);
+  const [actionError, setActionError] = createSignal<string | null>(null);
   // この端末でログイン中のアカウント (multiSession)。メニューを開くたびに取り直す
-  const [deviceSessions, setDeviceSessions] = useState<DeviceSessions>([]);
+  const [deviceSessions, setDeviceSessions] = createSignal<DeviceSessions>([]);
 
   /**
    * 操作の共通の流れ: 前のエラーを消して実行中にし、attempt を試す。
@@ -46,7 +46,7 @@ export function useAccountActions() {
     action: RunningAction,
     failMessage: string,
     attempt: () => Promise<Attempt>,
-    after?: () => Promise<void>,
+    after?: () => void,
   ) => {
     setActionError(null);
     setRunningAction(action);
@@ -57,17 +57,17 @@ export function useAccountActions() {
       result = failMessage;
     }
     if (result === "leaving") return;
-    if (result === null) await after?.();
+    if (result === null) after?.();
     else setActionError(result);
     setRunningAction(null);
   };
 
   // ログアウト / アカウント削除の後始末: この端末に残るオフライン閲覧用のキャッシュを消し
-  // (userIds を省略すると全ユーザーの分)、板 (loader) を取り直してランディングへ戻る
-  const clearCachesAndGoHome = async (userIds?: string[]) => {
+  // (userIds を省略すると全ユーザーの分)、表示中のデータ (板) を取り直してランディングへ戻る
+  const clearCachesAndGoHome = (userIds?: string[]) => {
     clearOfflineCaches(userIds);
-    await router.invalidate();
-    await router.navigate({ to: "/" });
+    revalidate();
+    navigate("/");
   };
 
   // メニューを開いたときに他アカウントの一覧を取り直す (切り替え直後・別タブでの追加を拾う)。
@@ -92,8 +92,8 @@ export function useAccountActions() {
           ? "切り替えられませんでした。もう一度そのアカウントでログインしてください"
           : null;
       },
-      // useSession は setActive が再取得を発火する。板 (loader) はここで取り直す
-      () => router.invalidate(),
+      // useSession は setActive が再取得を発火する。表示中のデータ (板) はここで取り直す
+      () => revalidate(),
     );
 
   // もう 1 つの Google アカウントでログインする (今のセッションは cookie に残り、切り替えで戻れる)

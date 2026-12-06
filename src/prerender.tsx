@@ -1,16 +1,16 @@
 import { PRERENDERED_PAGES } from "@shared/site";
-import { createMemoryHistory } from "@tanstack/react-router";
-import { renderToString } from "react-dom/server";
+import { createRequestEvent, renderToStream } from "@solidjs/web";
+import { provideRequestEvent } from "@solidjs/web/storage";
 
-import { App, createAppRouter } from "./app";
+import { App, Router } from "./router";
 
 export type PrerenderedPage = {
   /** dist/client に出すファイル名 */
   file: string;
   /** #root に入れる HTML */
   markup: string;
-  /** 描いたルートの id ("/(docs)/docs/guide" の形)。そのルートのチャンクの CSS を探すのに使う */
-  routeId: string;
+  /** 描いたルートのソースのディレクトリかファイル名の語幹 ("src/routes/(docs)/docs/guide" の形)。そのルートのチャンクの CSS を探すのに使う */
+  source: string;
 };
 
 /**
@@ -21,12 +21,21 @@ export type PrerenderedPage = {
 export async function renderPages(): Promise<PrerenderedPage[]> {
   const pages: PrerenderedPage[] = [];
   for (const [pathname, file] of Object.entries(PRERENDERED_PAGES)) {
-    const router = createAppRouter(createMemoryHistory({ initialEntries: [pathname] }), {
-      ssr: true,
-    });
-    await router.load();
-    const routeId = router.state.matches.at(-1)!.routeId;
-    pages.push({ file, markup: renderToString(<App router={router} />), routeId });
+    // サーバーではルーターは履歴ではなく、リクエストの URL を今のパスとして描く
+    const event = createRequestEvent(new Request(new URL(pathname, "https://poi.invalid")));
+    // renderToString は使わない: 遅延読み込みのページ (lazy) が読み終わるのを待たずに投げる。
+    // await した renderToStream は、すべての読み込みが済んでから HTML 全体を返す。
+    // noScripts: ハイドレーション用のインラインスクリプトを出さない (CSP の script-src 'self' に引っかかる)。
+    // manifest: サーバーで lazy を描くのに要る。CSS は prerender-pages.ts がチャンクをたどって集めるので空にする
+    const markup = await provideRequestEvent(event, () =>
+      renderToStream(() => <App />, { noScripts: true, manifest: {} }),
+    );
+    if (event.response.status !== undefined) {
+      throw new Error(`${pathname} の描画が転送した (${event.response.status})`);
+    }
+    const source = Router.match(pathname).at(-1)?.info?.source;
+    if (source === undefined) throw new Error(`${pathname} のルートに info.source が無い`);
+    pages.push({ file, markup: String(markup), source });
   }
   return pages;
 }

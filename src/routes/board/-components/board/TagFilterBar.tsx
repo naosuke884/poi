@@ -1,5 +1,5 @@
 import type { TagIcon } from "@shared/constants";
-import { memo, type Ref, type RefObject, useEffect, useRef, useState } from "react";
+import { type Accessor, createEffect, createSignal, For, Show } from "solid-js";
 
 import { TagIconSvg } from "@/components/TagIcon";
 
@@ -20,29 +20,7 @@ import classes from "./TagFilterBar.module.css";
  * タグが 1 つも無ければ Board はこれを出さない (タグを使わない人の板は今までどおり)。
  * ref は外側の要素 (Board は、フォーカスの行き先が無くなったときに選んでいるボタンへ移す)
  */
-export const TagFilterBar = memo(TagFilterBarView, (prev, next) => {
-  // 板は 1 文字打つごとに描き直す。選べるタグ (tags) は中身が変わったときだけ作り直されるので、同じ配列なら描き直さない
-  // (タグの数だけボタンとアイコンがある)。filter は選ぶたびに作り直されるので中身で比べる
-  return (
-    prev.tags === next.tags &&
-    prev.untagged === next.untagged &&
-    sameFilter(prev.filter, next.filter) &&
-    prev.onChange === next.onChange &&
-    prev.onCopy === next.onCopy &&
-    prev.canCopy === next.canCopy &&
-    prev.ref === next.ref
-  );
-});
-
-function TagFilterBarView({
-  tags,
-  untagged,
-  filter,
-  onChange,
-  onCopy,
-  canCopy,
-  ref,
-}: {
+export function TagFilterBar(props: {
   /** 出すタグ (並べる順) */
   tags: Tag[];
   /** 「タグなし」を出すか */
@@ -53,66 +31,91 @@ function TagFilterBarView({
   onCopy: () => Promise<void>;
   /** コピーできるもの (書いてある、出ているセクション) があるか */
   canCopy: boolean;
-  ref?: Ref<HTMLDivElement>;
+  ref?: (el: HTMLDivElement) => void;
 }) {
   // タグの札と同じ形のボタン。選んでいるものだけを札の灰色で塗る
-  const item = (label: string, value: TagFilter, icon?: TagIcon) => (
+  const Item = (item: { label: string; value: TagFilter; icon?: TagIcon }) => (
     <button
       type="button"
-      className={classes.item}
-      aria-pressed={sameFilter(filter, value)}
-      onClick={() => onChange(value)}
+      class={classes.item}
+      // 真偽値で渡すと false で属性ごと消え、押していないことが伝わらない (ただのボタンになる)
+      aria-pressed={sameFilter(props.filter, item.value) ? "true" : "false"}
+      onClick={() => props.onChange(item.value)}
     >
-      {value.kind === "tag" && <TagIconSvg icon={icon} size={14} />}
-      {label}
+      <Show when={item.value.kind === "tag"}>
+        <TagIconSvg icon={item.icon} size={14} />
+      </Show>
+      {item.label}
     </button>
   );
-  const { ref: scrollerRef, overflow } = useScrollEdges(tags);
-  useKeepPressedInView(scrollerRef, tags);
+  let scroller: HTMLDivElement | undefined;
+  const tags = () => props.tags;
+  const overflow = useScrollEdges(() => scroller, tags);
+  useKeepPressedInView(() => scroller, tags);
+  useKeepFocusOnReorder(() => scroller, tags);
   // 読み上げ用の対象の名前。何をまとめてコピーするのかを、選んでいる絞り込みで言う (板の空の表示と同じ言い方)
-  const target =
-    filter.kind === "all"
+  const target = () => {
+    const filter = props.filter;
+    return filter.kind === "all"
       ? "すべて"
       : filter.kind === "untagged"
         ? "タグなし"
-        : `「${tags.find((t) => t.id === filter.tagId)?.name ?? ""}」`;
+        : `「${props.tags.find((t) => t.id === filter.tagId)?.name ?? ""}」`;
+  };
+  const copyShown = async () => {
+    await props.onCopy();
+    return "コピーしました";
+  };
   return (
-    <div ref={ref} className={classes.root}>
-      <div className={classes.bar}>
-        <div role="group" aria-label="タグで絞り込む" className={classes.group}>
+    <div ref={(el) => props.ref?.(el)} class={classes.root}>
+      <div class={classes.bar}>
+        <div role="group" aria-label="タグで絞り込む" class={classes.group}>
           {/* 「すべて」「タグなし」は送らずに左に留める (タグの奥まで送っても、すぐ全体に戻れるように) */}
-          <div className={classes.fixed}>
-            {item("すべて", { kind: "all" })}
-            {untagged && item("タグなし", { kind: "untagged" })}
+          <div class={classes.fixed}>
+            <Item label="すべて" value={{ kind: "all" }} />
+            <Show when={props.untagged}>
+              <Item label="タグなし" value={{ kind: "untagged" }} />
+            </Show>
           </div>
           {/* 出すタグが無いとき (どのタグにもメモが無い) は、何とも区切らない線だけが残らないようにする */}
-          {tags.length > 0 && <div className={classes.divider} />}
+          <Show when={props.tags.length > 0}>
+            <div class={classes.divider} />
+          </Show>
           <div
-            className={classes.tags}
-            data-more-start={overflow.start ? "" : undefined}
-            data-more-end={overflow.end ? "" : undefined}
+            class={classes.tags}
+            data-more-start={overflow().start ? "" : undefined}
+            data-more-end={overflow().end ? "" : undefined}
           >
-            <div ref={scrollerRef} className={classes.scroller}>
-              {tags.map((tag) => (
-                <span key={tag.id} className={classes.slot}>
-                  {item(tag.name, { kind: "tag", tagId: tag.id }, tag.icon)}
-                </span>
-              ))}
+            <div
+              ref={(el) => {
+                scroller = el;
+              }}
+              class={classes.scroller}
+            >
+              {/* id で対応させる: 名前を変えたタグや取り直した一覧でも、ボタンは作り直さずに中身だけ変える */}
+              <For each={props.tags} keyed={(tag) => tag.id}>
+                {(tag) => (
+                  <span class={classes.slot}>
+                    <Item
+                      label={tag().name}
+                      value={{ kind: "tag", tagId: tag().id }}
+                      icon={tag().icon}
+                    />
+                  </span>
+                )}
+              </For>
             </div>
           </div>
         </div>
         {/* 絞り込みのボタンの仲間ではないので、group の外に置く (aria-pressed も付けない) */}
-        <div className={`${classes.divider} ${classes.dividerEnd}`} />
-        <div className={classes.copy}>
+        <div class={[classes.divider, classes.dividerEnd]} />
+        <div class={classes.copy}>
           <ActionButton
             size="md"
             tooltip="まとめてコピー"
-            label={`${target}のメモをまとめてコピー`}
-            disabled={!canCopy}
-            run={async () => {
-              await onCopy();
-              return "コピーしました";
-            }}
+            label={`${target()}のメモをまとめてコピー`}
+            disabled={!props.canCopy}
+            run={copyShown}
           >
             <CopyIcon />
           </ActionButton>
@@ -128,48 +131,69 @@ function TagFilterBarView({
  * スクロールの外へ隠れて何で絞り込んでいるか見えなくなる。
  * scrollIntoView を使わないのは、縦 (ページ) まで動かしてしまうため
  */
-function useKeepPressedInView(ref: RefObject<HTMLDivElement | null>, tags: unknown) {
-  useEffect(() => {
-    const el = ref.current;
-    const pressed = el?.querySelector('[aria-pressed="true"]');
-    if (!el || !pressed) return;
+function useKeepPressedInView(el: Accessor<HTMLElement | undefined>, tags: Accessor<unknown>) {
+  createEffect(tags, () => {
+    const scroller = el();
+    const pressed = scroller?.querySelector('[aria-pressed="true"]');
+    if (!scroller || !pressed) return;
     // 端のぼかし (scroll-padding で同じ幅を取ってある) の下に入らない所まで送る
-    const style = getComputedStyle(el);
-    const box = el.getBoundingClientRect();
+    const style = getComputedStyle(scroller);
+    const box = scroller.getBoundingClientRect();
     const start = box.left + (parseFloat(style.scrollPaddingLeft) || 0);
     const end = box.right - (parseFloat(style.scrollPaddingRight) || 0);
     const item = pressed.getBoundingClientRect();
-    if (item.left < start) el.scrollLeft -= start - item.left;
-    else if (item.right > end) el.scrollLeft += item.right - end;
-  }, [ref, tags]);
+    if (item.left < start) scroller.scrollLeft -= start - item.left;
+    else if (item.right > end) scroller.scrollLeft += item.right - end;
+  });
 }
 
 /**
- * 横にスクロールする要素の、左右にまだ隠れたぶんがあるか (スクロール・大きさ・中身が変わるたびに見直す)。
- * content は中身 (並べるタグ)。中身が変わったときだけ作り直される配列で、板は 1 文字ごとに描き直すので、そのたびに付け直さない
+ * 並びが変わったとき、並べ替えで動いたボタンにあったフォーカスを戻す。
+ * 並べ替えでは要素を付け直して動かすので、そこにあったフォーカスが body に落ちる
+ * (押したタブが前へ動いたとき、続けてキーボードで操作できなくなる)。
+ * 並べ替える前のフォーカスは、一覧を見直すとき (画面を書き換える前) に読んでおく
  */
-function useScrollEdges(content: unknown) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [overflow, setOverflow] = useState({ start: false, end: false });
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+function useKeepFocusOnReorder(el: Accessor<HTMLElement | undefined>, tags: Accessor<unknown>) {
+  createEffect(
+    () => (tags(), document.activeElement),
+    (before) => {
+      const lost = document.activeElement === null || document.activeElement === document.body;
+      if (lost && before instanceof HTMLElement && before.isConnected && el()?.contains(before)) {
+        before.focus({ preventScroll: true });
+      }
+    },
+  );
+}
+
+/**
+ * 横にスクロールする要素 (el) の、左右にまだ隠れたぶんがあるか (スクロール・大きさ・中身が変わるたびに見直す)。
+ * content は中身 (並べるタグ)。中身が変わったときだけ作り直される配列で、板は 1 文字ごとに描き直すので、そのたびに付け直さない。
+ * 付けるのを最初の 1 回だけにしないのは、中身が変わって増えた子の大きさの変化も拾うため
+ */
+function useScrollEdges(el: Accessor<HTMLElement | undefined>, content: Accessor<unknown>) {
+  const [overflow, setOverflow] = createSignal(
+    { start: false, end: false },
+    { equals: (a, b) => a.start === b.start && a.end === b.end },
+  );
+  createEffect(content, () => {
+    const scroller = el();
+    if (!scroller) return;
     const update = () => {
       // 端数のずれ (拡大表示など) で、端まで送っても 1px 残ることがある
-      const start = el.scrollLeft > 1;
-      const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
-      setOverflow((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+      const start = scroller.scrollLeft > 1;
+      const end = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1;
+      setOverflow({ start, end });
     };
     update();
-    el.addEventListener("scroll", update, { passive: true });
+    scroller.addEventListener("scroll", update, { passive: true });
     // ResizeObserver の無い環境 (テストの jsdom) では、スクロールのたびの見直しだけにする
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    observer?.observe(el);
-    for (const child of el.children) observer?.observe(child);
+    observer?.observe(scroller);
+    for (const child of scroller.children) observer?.observe(child);
     return () => {
-      el.removeEventListener("scroll", update);
+      scroller.removeEventListener("scroll", update);
       observer?.disconnect();
     };
-  }, [content]);
-  return { ref, overflow };
+  });
+  return overflow;
 }

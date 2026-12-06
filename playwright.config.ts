@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = 5174;
 const baseURL = `http://localhost:${PORT}`;
 // 本番ビルド (vp preview) で見るテスト (production.spec.ts) 用。public/_headers の CSP は vp dev では付かず
-// (dev は React Refresh のインラインスクリプトも入れるので、付けても本番と同じにはならない)、vp preview なら付く。
+// (dev は Solid のプラグインが開発用のスクリプト (virtual:solid-performance-tracks) も入れるので、付けても本番と同じにはならない)、vp preview なら付く。
 // verifying-in-app skill の手動の preview (:4173) とぶつからないよう、隣のポートにする
 const PREVIEW_PORT = 4174;
 const PRODUCTION_SPEC = "production.spec.ts";

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { StrictMode, useState } from "react";
+import { createSignal } from "solid-js";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { act, mount } from "@/lib/render-test";
@@ -24,14 +24,14 @@ afterEach(() => {
 
 /** 開くボタンとモーダル。onClose で閉じる (呼び出し側の state を false にする) */
 function Harness() {
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = createSignal(false);
   return (
     <>
       <button type="button" onClick={() => setOpened(true)}>
         開く
       </button>
       <Modal
-        opened={opened}
+        opened={opened()}
         onClose={() => {
           onClose();
           setOpened(false);
@@ -53,13 +53,8 @@ const button = (name: string) =>
   );
 const dialog = () => document.querySelector("dialog");
 
-// アプリと同じく StrictMode で描く (開発時に effect が 2 回走っても開閉がずれないことも確かめる)
 async function renderHarness() {
-  ({ unmount } = mount(() => (
-    <StrictMode>
-      <Harness />
-    </StrictMode>
-  )));
+  ({ unmount } = mount(() => <Harness />));
   await act();
 }
 

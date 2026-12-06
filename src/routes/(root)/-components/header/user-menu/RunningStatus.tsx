@@ -1,3 +1,5 @@
+import { Show } from "solid-js";
+
 import { Loader } from "@/components/Loader";
 import { VisuallyHidden } from "@/components/VisuallyHidden";
 
@@ -9,12 +11,14 @@ import { RUNNING_LABELS, type RunningAction } from "../../../-lib/use-account-ac
  * role="status" の入れ物は常にマウントしておき、文言だけを出し入れする (#125)。
  * Loader 自体は role の無い span で aria-label が読まれないので、読み上げの対象から外してある (aria-hidden)
  */
-export function RunningStatus({ action }: { action: RunningAction | null }) {
+export function RunningStatus(props: { action: RunningAction | null }) {
   return (
     <>
-      {action && <Loader size="xs" />}
+      <Show when={props.action}>
+        <Loader size="xs" />
+      </Show>
       <VisuallyHidden role="status" aria-live="polite">
-        {action ? RUNNING_LABELS[action] : ""}
+        {props.action ? RUNNING_LABELS[props.action] : ""}
       </VisuallyHidden>
     </>
   );

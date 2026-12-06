@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { actSync, mount } from "@/lib/render-test";
@@ -18,10 +17,10 @@ const sections: EditableSection[] = [
 
 let hook: ReturnType<typeof useUndoableDelete>;
 function Probe() {
-  const latestRef = useRef(sections);
+  const latestRef = { current: sections };
   hook = useUndoableDelete({
     latestRef,
-    focusLater: () => {},
+    focus: () => {},
     update: (next) => {
       latestRef.current = next;
     },
@@ -47,9 +46,9 @@ describe("useUndoableDelete (issue #112)", () => {
   it("何もしなければ UNDO_DELETE_MS で消える", () => {
     remove();
     advance(UNDO_DELETE_MS - 1);
-    expect(hook.deleted?.removed.section.key).toBe("b");
+    expect(hook.deleted()?.removed.section.key).toBe("b");
     advance(1);
-    expect(hook.deleted).toBeNull();
+    expect(hook.deleted()).toBeNull();
   });
 
   it("ホバーやフォーカスがある間は消えず、両方離れてから数え直す", () => {
@@ -57,16 +56,16 @@ describe("useUndoableDelete (issue #112)", () => {
     actSync(() => hook.holdUndo("hover", true));
     actSync(() => hook.holdUndo("focus", true));
     advance(UNDO_DELETE_MS * 3);
-    expect(hook.deleted).not.toBeNull();
+    expect(hook.deleted()).not.toBeNull();
     // ホバーが外れても、フォーカスが残っていれば止めたまま
     actSync(() => hook.holdUndo("hover", false));
     advance(UNDO_DELETE_MS * 3);
-    expect(hook.deleted).not.toBeNull();
+    expect(hook.deleted()).not.toBeNull();
     actSync(() => hook.holdUndo("focus", false));
     advance(UNDO_DELETE_MS - 1);
-    expect(hook.deleted).not.toBeNull();
+    expect(hook.deleted()).not.toBeNull();
     advance(1);
-    expect(hook.deleted).toBeNull();
+    expect(hook.deleted()).toBeNull();
   });
 
   it("マウスで消したときは削除の直後に前後へフォーカスを戻し、キーボードでは閉じたときに戻す", () => {
@@ -78,11 +77,11 @@ describe("useUndoableDelete (issue #112)", () => {
     ({ unmount } = mount(() => <Probe />));
     back.mockClear();
     remove(back, true);
-    expect(hook.deleted?.focusUndo).toBe(true);
+    expect(hook.deleted()?.focusUndo).toBe(true);
     expect(back).not.toHaveBeenCalled();
     actSync(() => hook.holdUndo("focus", true));
     actSync(() => hook.closeUndo());
-    expect(hook.deleted).toBeNull();
+    expect(hook.deleted()).toBeNull();
     expect(back).toHaveBeenCalledTimes(1);
   });
 

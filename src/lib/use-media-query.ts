@@ -1,17 +1,19 @@
-import { useSyncExternalStore } from "react";
+import type { Accessor } from "solid-js";
+
+import { fromExternalStore } from "./external-store";
 
 // matchMedia が無い環境 (プリレンダーの Node、jsdom) では serverValue を返す
 const hasMatchMedia = () =>
   typeof window !== "undefined" && typeof window.matchMedia === "function";
 
 /**
- * メディアクエリが一致しているか。変わると再描画する。
- * useEffect で読み直す形にしないのは、初回の描画から実際の値を使いたいため
+ * メディアクエリが一致しているか。変わると新しい値になる。
+ * 描いた後に読み直す形にしないのは、初回の描画から実際の値を使いたいため
  * (描いた後に直すと、違う値の表示が一度出てしまう)。
- * ハイドレーション中だけは serverValue を使い、プリレンダーの HTML と食い違わないようにする
+ * ビルド時のプリレンダーでは serverValue を使う
  */
-export function useMediaQuery(query: string, serverValue = false): boolean {
-  return useSyncExternalStore(
+export function useMediaQuery(query: string, serverValue = false): Accessor<boolean> {
+  return fromExternalStore(
     (onChange) => {
       if (!hasMatchMedia()) return () => {};
       const list = window.matchMedia(query);
@@ -19,6 +21,6 @@ export function useMediaQuery(query: string, serverValue = false): boolean {
       return () => list.removeEventListener("change", onChange);
     },
     () => (hasMatchMedia() ? window.matchMedia(query).matches : serverValue),
-    () => serverValue,
+    serverValue,
   );
 }

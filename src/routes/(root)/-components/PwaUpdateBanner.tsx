@@ -1,4 +1,5 @@
-import { useRegisterSW } from "virtual:pwa-register/react";
+import { Show } from "solid-js";
+import { useRegisterSW } from "virtual:pwa-register/solid";
 
 import { BottomLeftNotice } from "@/components/BottomLeftNotice";
 import { Button } from "@/components/Button";
@@ -22,14 +23,14 @@ export function PwaUpdateBanner() {
     onRegisterError: (error) => console.error("[pwa] service worker registration failed", error),
   });
 
-  if (!needRefresh) return null;
-
   return (
-    // 通知は左下に揃える。左下角は板の「削除の取り消し」通知 (Board.tsx) が使うので、その上に出す
-    <BottomLeftNotice raised title="更新があります" onClose={() => setNeedRefresh(false)}>
-      <Button size="xs" className={classes.reload} onClick={() => void updateServiceWorker(true)}>
-        リロード
-      </Button>
-    </BottomLeftNotice>
+    <Show when={needRefresh()}>
+      {/* 通知は左下に揃える。左下角は板の「削除の取り消し」通知 (Board.tsx) が使うので、その上に出す */}
+      <BottomLeftNotice raised title="更新があります" onClose={() => setNeedRefresh(false)}>
+        <Button size="xs" class={classes.reload} onClick={() => void updateServiceWorker(true)}>
+          リロード
+        </Button>
+      </BottomLeftNotice>
+    </Show>
   );
 }

@@ -1,7 +1,7 @@
 // ホーム画面への追加 (PWA インストール) の状態を持つモジュール。
 //
 // Chromium 系は「インストールできる」と判断した時点で beforeinstallprompt を 1 度だけ投げてくる。
-// これは React のマウントより先に飛んでくることがあるので、受け取りはコンポーネントではなく
+// これは画面の描画より先に飛んでくることがあるので、受け取りはコンポーネントではなく
 // モジュール読み込み時 (main.tsx から import) に済ませておく。
 // 既定のミニ情報バーは preventDefault() で抑え、メニューから押されたときに prompt() する。
 // 状態の移り変わりは nextInstallState。ここでは window のイベントと、prompt() を使ったことを渡すだけ。
@@ -54,7 +54,7 @@ export function nextInstallState(state: InstallState, event: InstallEvent): Inst
 }
 
 let deferred: BeforeInstallPromptEvent | null = null;
-// 購読する側 (useInstallState) は変わっていなければ同じ参照を受け取る必要があるので、変化したときだけ作り直す
+// 変わっていないのに作り直すと、購読する側 (useInstallState) が同じ内容で描き直すので、変化したときだけ作り直して知らせる
 let snapshot: InstallState = { canPrompt: false, installed: false };
 const listeners = new Set<() => void>();
 
