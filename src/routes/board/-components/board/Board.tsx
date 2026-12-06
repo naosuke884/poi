@@ -208,7 +208,8 @@ export function Board({
     if (next) update(next);
   };
 
-  // 表示のチェックボックス: 元テキストの [ ] / [x] を書き換え、入力と同じく保存する (編集には入らない)
+  // 切り替え用の保存の経路を別に作らず、入力と同じ change に渡す (別の場所で保存されたときの取り込みや
+  // 未保存の扱いを入力と揃えるため)
   const toggleTask = (key: string, itemStart: number, checked: boolean) => {
     const s = latestRef.current.find((s) => s.key === key);
     const value = s && setTaskChecked(s.content, itemStart, checked);

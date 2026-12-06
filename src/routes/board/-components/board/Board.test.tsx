@@ -687,6 +687,17 @@ describe("Board", () => {
       ]);
     });
 
+    it("チェックボックスにフォーカスがあるときも、↓ で次のセクションの表示へ移る", async () => {
+      await mount([{ content: "- [ ] a" }, { content: "b" }]);
+      checkbox(0).focus();
+      await act(async () => {
+        checkbox(0).dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+        );
+      });
+      expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^セクション 2 \(/);
+    });
+
     it("閲覧だけの板 (オフライン) では押せない", async () => {
       await mount([{ content: "- [ ] a" }]);
       await act(async () => {
