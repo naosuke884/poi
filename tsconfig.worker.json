@@ -21,5 +21,7 @@
     "paths": { "@shared/*": ["./shared/*"] }
   },
   "include": ["worker", "worker-configuration.d.ts", "better-auth.config.ts"],
+  // src を import するテスト (tsconfig.worker-src-test.json で見る)
+  "exclude": ["worker/board/concurrent-saves.test.ts"],
   "references": [{ "path": "./tsconfig.shared.json" }]
 }
