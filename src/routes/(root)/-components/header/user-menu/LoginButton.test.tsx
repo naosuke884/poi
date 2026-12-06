@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { act, mount } from "@/lib/render-test";
 
 import { installDialogPolyfill } from "../../dialog-test";
 
@@ -10,22 +10,17 @@ vi.mock("@/lib/auth-client", () => ({ startGoogleLogin: () => startGoogleLogin()
 
 const { LoginButton } = await import("./LoginButton");
 
-let root: Root;
-let container: HTMLDivElement;
+let container: HTMLElement;
+let unmount: () => void;
 
 beforeAll(() => {
   installDialogPolyfill();
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 beforeEach(() => {
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-  act(() => root.render(<LoginButton />));
+  ({ container, unmount } = mount(() => <LoginButton />));
 });
 afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
+  unmount();
   startGoogleLogin.mockReset();
 });
 

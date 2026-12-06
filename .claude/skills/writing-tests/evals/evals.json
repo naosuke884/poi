@@ -57,7 +57,7 @@
       "files": [],
       "assertions": [
         "The test file is src/routes/(root)/-components/header/user-menu/UserMenu.test.tsx",
-        "Does not vi.mock @tanstack/react-router; uses a real router (createTestRouter / WithRouter from @/lib/router-test or a real createRouter)",
+        "Does not vi.mock @tanstack/react-router; uses a real router (createTestRouter / WithRouter from @/lib/render-test or a real createRouter)",
         "Does not vi.mock @/lib/offline-caches, ./use-account-actions or any other module of our own; only @/lib/auth-client and/or @/lib/api are replaced",
         "The auth/API replacement is a stateful fake (holds sessions/users) rather than bare vi.fn() stubs verified with toHaveBeenCalled*",
         "Asserts navigation through router state (e.g. router.state.location.pathname === '/') rather than a navigate spy",

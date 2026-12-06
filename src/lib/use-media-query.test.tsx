@@ -1,18 +1,13 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
+import { actSync, mount } from "./render-test";
 import { useMediaQuery } from "./use-media-query";
 
-beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
-
 const original = window.matchMedia;
-let root: Root | undefined;
+let unmount = () => {};
 afterEach(() => {
-  act(() => root?.unmount());
+  unmount();
   window.matchMedia = original;
 });
 
@@ -23,8 +18,7 @@ function renderQuery(query: string, serverValue?: boolean) {
     result.current = useMediaQuery(query, serverValue);
     return null;
   }
-  root = createRoot(document.createElement("div"));
-  act(() => root!.render(<Probe />));
+  ({ unmount } = mount(() => <Probe />));
   return result;
 }
 
@@ -56,7 +50,7 @@ describe("useMediaQuery", () => {
   it("一致が変わると新しい値で描画し直す", () => {
     const set = fakeMatchMedia(false);
     const result = renderQuery("(hover: none)");
-    act(() => set(true));
+    actSync(() => set(true));
     expect(result.current).toBe(true);
   });
 

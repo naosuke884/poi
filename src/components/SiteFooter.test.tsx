@@ -1,36 +1,26 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { createTestRouter, WithRouter } from "@/lib/router-test";
+import { createTestRouter, mount } from "@/lib/render-test";
 
 import { CONTACT_URL } from "./contact";
 import { SiteFooter } from "./SiteFooter";
 
-let root: Root;
-let container: HTMLDivElement;
-
-beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
-beforeEach(() => {
-  container = document.createElement("div");
-  root = createRoot(container);
-});
+let unmount: () => void;
 afterEach(() => {
-  act(() => root.unmount());
+  unmount();
 });
 
 describe("SiteFooter", () => {
   it("「問い合わせ」のリンクから、問い合わせ先へのメールを書き始められる", () => {
-    act(() =>
-      root.render(
-        <WithRouter router={createTestRouter()}>
-          <SiteFooter />
-        </WithRouter>,
-      ),
-    );
+    const { WithRouter } = createTestRouter();
+    const mounted = mount(() => (
+      <WithRouter>
+        <SiteFooter />
+      </WithRouter>
+    ));
+    unmount = mounted.unmount;
+    const { container } = mounted;
     const contact = [...container.querySelectorAll("a")].find(
       (a) => a.textContent === "問い合わせ",
     );

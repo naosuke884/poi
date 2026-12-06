@@ -1,37 +1,27 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { createTestRouter, WithRouter } from "@/lib/router-test";
+import { createTestRouter, mount } from "@/lib/render-test";
 
 import { DocPage } from "./DocPage";
 
-let root: Root;
-let container: HTMLDivElement;
-
-beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
-beforeEach(() => {
-  container = document.createElement("div");
-  root = createRoot(container);
-});
+let unmount: () => void;
 afterEach(() => {
-  act(() => root.unmount());
+  unmount();
 });
 
 describe("DocPage", () => {
   it("フッターを出し、もう一方の規約へ移れるようにする (issue #139)", () => {
-    act(() =>
-      root.render(
-        <WithRouter router={createTestRouter()}>
-          <DocPage title="利用規約" updatedAt="2026 年 9 月 24 日">
-            <p>本文</p>
-          </DocPage>
-        </WithRouter>,
-      ),
-    );
+    const { WithRouter } = createTestRouter();
+    const mounted = mount(() => (
+      <WithRouter>
+        <DocPage title="利用規約" updatedAt="2026 年 9 月 24 日">
+          <p>本文</p>
+        </DocPage>
+      </WithRouter>
+    ));
+    unmount = mounted.unmount;
+    const { container } = mounted;
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual(expect.arrayContaining(["/", "/terms", "/privacy"]));
     expect(document.title).toBe("利用規約 | poi");

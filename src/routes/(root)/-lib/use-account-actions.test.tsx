@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { boardCacheKey } from "@/lib/offline-caches";
-import { createTestRouter, WithRouter } from "@/lib/router-test";
+import { act, createTestRouter, mount } from "@/lib/render-test";
 import { readCachedUser, writeCachedUser } from "@/lib/session-cache";
 
 type Reply = "ok" | "error" | "offline";
@@ -74,12 +72,7 @@ function Probe() {
 }
 
 let router: ReturnType<typeof createTestRouter>;
-// 表示中のページのデータ (板) を取得した回数
-let loads = 0;
-
-beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
+let unmount: () => void;
 beforeEach(async () => {
   server.users = ["me", "other"];
   server.sessions = [
@@ -90,16 +83,17 @@ beforeEach(async () => {
   server.googleLoginStarted = false;
   server.reply = {};
   localStorage.clear();
-  router = createTestRouter({ initialPath: "/board", loader: () => void loads++ });
-  await router.load();
-  loads = 0;
-  await act(async () =>
-    createRoot(document.createElement("div")).render(
-      <WithRouter router={router}>
-        <Probe />
-      </WithRouter>,
-    ),
-  );
+  router = createTestRouter("/board");
+  const { WithRouter } = router;
+  ({ unmount } = mount(() => (
+    <WithRouter>
+      <Probe />
+    </WithRouter>
+  )));
+  await act();
+});
+afterEach(() => {
+  unmount();
 });
 
 // この端末に残るオフライン閲覧用のキャッシュ (ログイン中のユーザーと、2 アカウント分の板) を置く
@@ -114,7 +108,7 @@ describe("useAccountActions", () => {
   it("切り替えに成功したら板を取り直す", async () => {
     await act(() => actions.switchAccount("t"));
     expect(server.activeToken).toBe("t");
-    expect(loads).toBe(1);
+    expect(router.state.loads).toBe(1);
     expect(actions.runningAction).toBeNull();
     expect(actions.actionError).toBeNull();
   });
@@ -124,7 +118,7 @@ describe("useAccountActions", () => {
     await act(() => actions.switchAccount("t"));
     expect(actions.actionError).toMatch(/もう一度そのアカウントでログイン/);
     expect(server.activeToken).toBe("mine");
-    expect(loads).toBe(0);
+    expect(router.state.loads).toBe(0);
 
     server.reply.setActive = "offline";
     await act(() => actions.switchAccount("t"));
@@ -145,7 +139,7 @@ describe("useAccountActions", () => {
     expect(readCachedUser()).toBeNull();
     expect(hasBoardCache("me")).toBe(false);
     expect(hasBoardCache("other")).toBe(false);
-    expect(router.state.location.pathname).toBe("/");
+    expect(router.path()).toBe("/");
   });
 
   it("ログアウトに失敗したらキャッシュは消さない", async () => {
@@ -165,7 +159,7 @@ describe("useAccountActions", () => {
     expect(readCachedUser()).not.toBeNull();
     expect(hasBoardCache("me")).toBe(true);
     expect(hasBoardCache("other")).toBe(true);
-    expect(router.state.location.pathname).toBe("/board");
+    expect(router.path()).toBe("/board");
     expect(actions.actionError).toMatch(/ログアウトできませんでした/);
     expect(actions.runningAction).toBeNull();
   });

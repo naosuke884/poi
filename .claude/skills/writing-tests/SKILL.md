@@ -41,7 +41,7 @@ Prefer the cheapest test that observes the behaviour.
 |---|---|---|
 | Domain decisions: diffing, merging, splitting, limits, parsing, expiry | Pure test of the functions the module exports for real callers. Node env, no doubles | `worker/board/board-sync.test.ts`, `src/routes/board/-lib/sections/board-ops.test.ts`, `.../data/board.test.ts`, `.../editor/minimal-change.test.ts`, `shared/in-app-browser.test.ts` |
 | Something needing DOM / localStorage / a CodeMirror view | Same, with `// @vitest-environment jsdom` | `.../editor/list-editing.test.ts`, `.../data/board-cache.test.ts`, `.../markdown/markdown-source-offset.test.ts` |
-| A hook, component or loader that talks to the API, auth or router | jsdom, real router (`@/lib/router-test`), fake server for API / auth | `src/routes/(root)/-lib/use-account-actions.test.tsx`, `.../data/board-loader.test.ts`, `OfflineBanner.test.tsx` |
+| A hook, component or loader that talks to the API, auth or router | jsdom, real router (`@/lib/render-test`), fake server for API / auth | `src/routes/(root)/-lib/use-account-actions.test.tsx`, `.../data/board-loader.test.ts`, `OfflineBanner.test.tsx` |
 | Editing → sections on screen → autosave PUT, conflicts, expiry | jsdom integration test of the whole `Board` | `src/routes/board/-components/board/Board.test.tsx` ([harness](references/board-harness.md)) |
 | A worker route's SQL, D1 limits, status codes | Route test on a fresh local D1 per test | `worker/board/routes.test.ts` |
 | Worker wiring in `index.ts` (Better Auth handler, headers on every response) | `worker.fetch` on a fresh local D1, test secrets, signed session cookie | `worker/index.test.ts` |
@@ -83,18 +83,17 @@ expect(readCachedBoard("me")?.sections).toEqual(sections); // not: expect(get).t
 - After the mocks, load the module under test with top-level `const { X } = await import("./x")`.
 - **`vi.mock` on a path that doesn't exist is not an error**: the test silently runs against the real module. After moving or renaming files, run `node .claude/skills/route-colocation/scripts/check-placement.mjs`, which flags unresolved `vi.mock` paths.
 
-## Real router: `@/lib/router-test`
+## Real router: `@/lib/render-test`
 
 Never mock `@tanstack/react-router`. Wrap the tree in a real router:
 
 ```tsx
-const router = createTestRouter({ initialPath: "/board", loader: () => void loads++ });
-await router.load();
-loads = 0;
-root.render(<WithRouter router={router}>{/* the component */}</WithRouter>);
+const { WithRouter, path, state } = createTestRouter("/board");
+const { unmount } = mount(() => <WithRouter>{/* the component */}</WithRouter>);
+await act();
 // …
-expect(router.state.location.pathname).toBe("/"); // navigated home
-expect(loads).toBe(1);                            // data reloaded (router.invalidate())
+expect(path()).toBe("/");       // navigated home
+expect(state.loads).toBe(1);    // data reloaded after the first display (router.invalidate())
 ```
 
 `WithRouter` passes only the router context (`RouterContextProvider`), so the component renders as is. It works with `Link`, `useRouter`, `useBlocker`, `useRouterState`. To test a page's routing itself (focus on navigation, route components), build a small route tree with `createRouter` + `RouterProvider`, as `use-focus-on-navigate.test.tsx` does.
@@ -102,7 +101,7 @@ expect(loads).toBe(1);                            // data reloaded (router.inval
 ## jsdom tests (hooks, components, Board, CodeMirror)
 
 - Put `// @vitest-environment jsdom` on **line 1**. Without it the file runs in node and `document` / `localStorage` are undefined.
-- Render with `createRoot` + `act` from `react`, and set `globalThis.IS_REACT_ACT_ENVIRONMENT = true` in `beforeAll`. To test a hook, render a tiny `Probe` component that stores the hook's return value in a module variable (`use-account-actions.test.tsx`).
+- Render with `mount(() => <X />)` from `@/lib/render-test` (it appends a container to `body`; call the returned `unmount` in `afterEach`). Wrap interactions in the helper's `await act(fn)`, which runs `fn`, waits one timer turn and flushes; under `vi.useFakeTimers` use `actSync(fn)`. Tests that re-render the same root with new props still create their own root for now. To test a hook, render a tiny `Probe` component that stores the hook's return value in a module variable (`use-account-actions.test.tsx`).
 - Components render as they are, with no provider. Board needs `HeaderSlotProvider` + `HeaderSlotTarget`, because its add button lives in the header slot.
 - jsdom lacks layout. Copy Board.test's `beforeAll` stubs when mounting anything with CodeMirror. `useMediaQuery` (`@/lib/use-media-query`) falls back to its `serverValue` when `window.matchMedia` is missing; stub `matchMedia` only to test a media-query branch (UserMenu.test). Scroll position and visual-line behaviour cannot be tested in jsdom: check them in the running app (`verifying-in-app` skill).
 - jsdom has no `<dialog>` `showModal()` / `close()`. Call `installDialogPolyfill()` from `src/routes/(root)/-components/dialog-test.ts` in `beforeAll` when a test opens a `Modal` (directly or from the user menu, as UserMenu.test does).

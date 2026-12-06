@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createTestRouter, WithRouter } from "@/lib/router-test";
+import { act, createTestRouter, mount } from "@/lib/render-test";
 
 import { installDialogPolyfill } from "../../dialog-test";
 
@@ -30,9 +28,9 @@ vi.mock("@/lib/auth-client", () => ({
 
 const { UserMenu } = await import("./UserMenu");
 
-let root: Root;
-let container: HTMLDivElement;
-// 描画に使った方の act。モジュールを読み直したときは、その React の act に揃える
+let container: HTMLElement;
+let unmount: () => void;
+// 描画に使った方の act。モジュールを読み直したときは、読み直した方の act に揃える
 let run = act;
 
 const matchMediaNone = ((query: string) => ({
@@ -49,29 +47,22 @@ const matchMediaNone = ((query: string) => ({
 beforeAll(() => {
   window.matchMedia ??= matchMediaNone;
   installDialogPolyfill();
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 afterEach(() => {
-  run(() => root.unmount());
-  container.remove();
+  unmount();
   window.matchMedia = matchMediaNone;
   run = act;
 });
 
 async function renderMenu() {
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-  const router = createTestRouter({ initialPath: "/board" });
-  await router.load();
-  await run(async () =>
-    root.render(
-      <WithRouter router={router}>
-        <UserMenu />
-      </WithRouter>,
-    ),
-  );
+  const { WithRouter } = createTestRouter("/board");
+  ({ container, unmount } = mount(() => (
+    <WithRouter>
+      <UserMenu />
+    </WithRouter>
+  )));
+  await run();
 }
 
 function trigger() {
@@ -248,24 +239,16 @@ describe("ホーム画面に追加 (HAY-125)", () => {
       dispatchEvent: () => false,
     })) as typeof window.matchMedia;
     vi.resetModules();
-    const react = await import("react");
-    const { createRoot: createFreshRoot } = await import("react-dom/client");
-    const { createTestRouter: createFreshRouter, WithRouter: FreshRouter } =
-      await import("@/lib/router-test");
+    const fresh = await import("@/lib/render-test");
     const { UserMenu: FreshMenu } = await import("./UserMenu");
-    run = react.act;
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createFreshRoot(container);
-    const router = createFreshRouter({ initialPath: "/board" });
-    await router.load();
-    await run(async () =>
-      root.render(
-        <FreshRouter router={router}>
-          <FreshMenu />
-        </FreshRouter>,
-      ),
-    );
+    run = fresh.act;
+    const { WithRouter: FreshRouter } = fresh.createTestRouter("/board");
+    ({ container, unmount } = fresh.mount(() => (
+      <FreshRouter>
+        <FreshMenu />
+      </FreshRouter>
+    )));
+    await run();
   }
 
   function itemLabels() {

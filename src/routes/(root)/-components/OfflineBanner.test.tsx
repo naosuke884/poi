@@ -1,41 +1,33 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { createTestRouter, WithRouter } from "@/lib/router-test";
+import { act, createTestRouter, mount } from "@/lib/render-test";
 
 import { OfflineBanner } from "./OfflineBanner";
 
-let root: Root;
-// 表示中のページのデータを取得した回数
-let loads = 0;
-let container: HTMLDivElement;
+let router: ReturnType<typeof createTestRouter>;
+let container: HTMLElement;
+let unmount: () => void;
 let onLine = true;
 
 beforeAll(() => {
   Object.defineProperty(navigator, "onLine", { configurable: true, get: () => onLine });
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 beforeEach(async () => {
   onLine = true;
-  const router = createTestRouter({ loader: () => void loads++ });
-  await router.load();
-  loads = 0;
-  container = document.createElement("div");
-  root = createRoot(container);
-  await act(async () =>
-    root.render(
-      <WithRouter router={router}>
-        <OfflineBanner />
-      </WithRouter>,
-    ),
-  );
+  router = createTestRouter();
+  const { WithRouter } = router;
+  ({ container, unmount } = mount(() => (
+    <WithRouter>
+      <OfflineBanner />
+    </WithRouter>
+  )));
+  await act();
 });
 
 afterEach(() => {
-  act(() => root.unmount());
+  unmount();
 });
 
 const goOnline = (value: boolean) =>
@@ -61,6 +53,6 @@ describe("OfflineBanner", () => {
     expect(container.querySelector('[role="status"]')).toBe(region);
     expect(region?.textContent).toBe("");
     // オンラインに戻ったら、表示中のページのデータを 1 回取り直す
-    expect(loads).toBe(1);
+    expect(router.state.loads).toBe(1);
   });
 });

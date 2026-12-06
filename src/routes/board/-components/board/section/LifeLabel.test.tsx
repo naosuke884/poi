@@ -1,31 +1,23 @@
 // @vitest-environment jsdom
 import { DAY_MS } from "@shared/constants";
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
+
+import { mount } from "@/lib/render-test";
 
 import { LifeLabel } from "./LifeLabel";
 
-let container: HTMLDivElement;
-let root: Root;
-
-beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
-
-beforeEach(() => {
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-});
+let container: HTMLElement;
+let unmount = () => {};
 
 afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
+  unmount();
 });
 
-const render = (props: Parameters<typeof LifeLabel>[0]) =>
-  act(() => root.render(<LifeLabel {...props} />));
+/** props で描き直す (前に描いたものは外す) */
+const render = (props: Parameters<typeof LifeLabel>[0]) => {
+  unmount();
+  ({ container, unmount } = mount(() => <LifeLabel {...props} />));
+};
 
 describe("LifeLabel", () => {
   const now = Date.parse("2026-09-28T00:00:00Z");

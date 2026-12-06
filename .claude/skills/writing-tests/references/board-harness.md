@@ -16,17 +16,17 @@
 - New ids come back as `new-<put#>-<n>`. Rows are stamped with `CREATED` (the current time): the offline cache drops rows older than 30 days by `createdAt`, so a fixed old date would empty it.
 - `putReply`: `"offline"` makes `$put` throw `TypeError("Failed to fetch")` (server unreachable), `500` / `429` return that status (`Internal` / `TooManyRequests`). Reset to `"ok"` in `beforeEach`.
 - `onLine` backs `navigator.onLine` (`false` = the device knows it is offline, so nothing is sent). Dispatch `new Event("online")` inside `act` to trigger the resend.
-- The `保存できないとき (HAY-54)` block stubs `window.confirm` to record the leave-page prompt, and reads where navigation ended from `router.history.location` (with `WithRouter` there is no Transitioner, so `router.state` lags behind once a blocker is registered).
+- The `保存できないとき (HAY-54)` block stubs `window.confirm` to record the leave-page prompt, and reads where navigation ended from `router.path()`.
 
 ## Router
 
-Board runs inside a real router: `mount` creates `createTestRouter({ loader })` from `@/lib/router-test` and wraps the tree in `WithRouter`, so `useBlocker` and `router.invalidate()` are the real ones. `loads` counts how often the current page's data was reloaded (e.g. `expect(loads).toBe(1)` after the account was switched in another tab).
+Board runs inside a real router: `mount` creates `createTestRouter()` from `@/lib/render-test` and wraps the tree in its `WithRouter`, so `useBlocker` and `router.invalidate()` are the real ones. `router.state.loads` counts how often the current page's data was reloaded after the first display (e.g. `expect(router.state.loads).toBe(1)` after the account was switched in another tab). `navigate` (taken with `useNavigate` inside the router) moves to another page.
 
 ## Helpers
 
 | Helper | What it does |
 |---|---|
-| `mount(sections, userId?)` | Creates the root and the router (resets `loads`), fills defaults (`id-<i>`, far-future `expiresAt`), sets `server` to revision `r0`, renders inside `WithRouter` + `HeaderSlotProvider` / `HeaderSlotTarget` |
+| `mount(sections, userId?)` | Creates the root and the router, fills defaults (`id-<i>`, far-future `expiresAt`), sets `server` to revision `r0`, renders inside `WithRouter` + `HeaderSlotProvider` / `HeaderSlotTarget` |
 | `render()` | Re-renders with the same initial sections; Board is not recreated |
 | `undoButton()` / `filterLabels()` | The 「元に戻す」 button of the delete notice (portalled to `body`), and the filter bar's button texts in order |
 | `addSection()` | Clicks the header's `セクションを追加` button |

@@ -1,30 +1,25 @@
 // @vitest-environment jsdom
-import { act, StrictMode, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { StrictMode, useState } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { act, mount } from "@/lib/render-test";
 
 import { installDialogPolyfill } from "./dialog-test";
 import { Modal } from "./Modal";
 
-let root: Root;
-let container: HTMLDivElement;
+let unmount = () => {};
 const onClose = vi.fn();
 
 beforeAll(() => {
   installDialogPolyfill();
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
 });
 
 afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
+  unmount();
 });
 
 /** 開くボタンとモーダル。onClose で閉じる (呼び出し側の state を false にする) */
@@ -59,14 +54,14 @@ const button = (name: string) =>
 const dialog = () => document.querySelector("dialog");
 
 // アプリと同じく StrictMode で描く (開発時に effect が 2 回走っても開閉がずれないことも確かめる)
-const renderHarness = () =>
-  act(async () =>
-    root.render(
-      <StrictMode>
-        <Harness />
-      </StrictMode>,
-    ),
-  );
+async function renderHarness() {
+  ({ unmount } = mount(() => (
+    <StrictMode>
+      <Harness />
+    </StrictMode>
+  )));
+  await act();
+}
 
 async function openModal() {
   await renderHarness();

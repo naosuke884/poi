@@ -1,34 +1,23 @@
 // @vitest-environment jsdom
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { createTestRouter, WithRouter } from "@/lib/router-test";
+import { createTestRouter, mount } from "@/lib/render-test";
 
 import { NotFound } from "./NotFound";
 
-let root: Root;
-let container: HTMLDivElement;
-
-beforeAll(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
-beforeEach(() => {
-  container = document.createElement("div");
-  root = createRoot(container);
-});
+let container: HTMLElement;
+let unmount = () => {};
 afterEach(() => {
-  act(() => root.unmount());
+  unmount();
 });
 
 function renderNotFound() {
-  act(() =>
-    root.render(
-      <WithRouter router={createTestRouter()}>
-        <NotFound />
-      </WithRouter>,
-    ),
-  );
+  const { WithRouter } = createTestRouter();
+  ({ container, unmount } = mount(() => (
+    <WithRouter>
+      <NotFound />
+    </WithRouter>
+  )));
 }
 
 describe("NotFound", () => {
