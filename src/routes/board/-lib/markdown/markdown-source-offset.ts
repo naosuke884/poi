@@ -104,7 +104,8 @@ function locateDisplayedText(region: string, text: string, cursor: number): numb
   // 改行を含まないテキストでは行頭を飛ばさない。飛ばすと、記号の中の同じ文字に当たる
   if (!text.includes("\n")) return null;
   // 始まりは cursor の行の中だけで探す。後ろの行まで探すと、同じ行が並ぶ長いコードで合わないとき、
-  // 行の数の 2 乗の回数だけ突き合わせることになる
+  // 行の数の 2 乗の回数だけ突き合わせることになる。段落の改行は remark-breaks で別のテキストに分かれるので、
+  // 改行を含むテキストはコードの中身だけで、cursor の行から始まる
   const lineEnd = region.indexOf("\n", cursor);
   for (let start = cursor; start <= (lineEnd < 0 ? region.length : lineEnd); start++) {
     const map = alignSkippingLinePrefixes(region, text, start);
