@@ -5,7 +5,6 @@ import {
   createUniqueId,
   For,
   Match,
-  onCleanup,
   onSettled,
   Show,
   Switch,
@@ -80,14 +79,14 @@ export function SectionTags(props: {
   // 閉じたか (登録の返事を待つ間に、外を押して閉じられることがある。タグを付けた拍子にこのセクションが
   // 絞り込みから外れ、その反映で閉じられることもある)
   let closed = false;
-  onCleanup(() => {
-    closed = true;
-  });
   // 開いたらすぐ打てるように入力欄へ (autofocus は描いた後に差し込んだ要素では効かない)。
   // あわせて一覧を取り直す (別の端末で登録・削除されたタグを反映する。取れなければ手元の一覧のまま)
   onSettled(() => {
     input?.focus();
     props.handlers.reloadTags().catch(() => {});
+    return () => {
+      closed = true;
+    };
   });
 
   // 探すのも登録する形 (先頭の # や余分な空白を落とした形) で。入力欄は TAG_MAX_LENGTH 文字までなので、

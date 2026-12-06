@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal, onCleanup, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 
 import { IconButton, type IconButtonSize } from "@/components/IconButton";
 import { CheckIcon, Svg, XIcon } from "@/components/TablerIcon";
@@ -40,7 +40,7 @@ export function ActionButton(props: {
   // 走っている間の二度押しは busy() では止めない: 書いた値は反映 (flush) されるまで読めないので、
   // 続けて届いたクリックが走り出す前の値を読むことがある
   let running = false;
-  onCleanup(() => clearTimeout(timer));
+  onSettled(() => () => clearTimeout(timer));
 
   const show = (f: Feedback) => {
     setFeedback(f);
