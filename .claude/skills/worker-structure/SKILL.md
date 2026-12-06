@@ -60,6 +60,7 @@ shared/         code used by both src and worker (constants, limits, pure helper
    Mounting on `api` (not `app`) is what puts it into `ApiType`, which the frontend client is typed from.
 3. Call it from src via `api` in `src/lib/api.ts` (`hc<ApiType>("/api")`): `api.foo.$get()`, `api.foo.$put({ json })`.
    Derive response types with `InferResponseType<typeof api.foo.$get, 200>` instead of redeclaring them (see `BoardSection` in `src/routes/board/-lib/data/board.ts`).
+   An endpoint the browser opens directly (a download link `<a href="/api/...">`) needs `target="_self"` on the link (`download` or `rel="external"` also work): the SPA's router (@solidjs/router) takes over every same-origin `<a>` click and would look for an `/api/...` page instead of sending the request.
 
 ### Auth
 

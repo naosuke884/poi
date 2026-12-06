@@ -1,6 +1,6 @@
 ---
 name: route-colocation
-description: Where to put components, hooks, logic, and tests in poi's frontend (src/) — colocation along TanStack Router routes. Use when creating, moving, or deleting files under src/; when adding or splitting routes or pages; when a piece is about to be used from another page or from the header; or when unsure where something belongs (which route's -components / -lib, or src/components / src/lib). Read it for any task that adds a new .tsx / .ts under src/, even if placement is not mentioned.
+description: Where to put components, hooks, logic, and tests in poi's frontend (src/) — colocation along the routes (@solidjs/router, table in src/router.tsx). Use when creating, moving, or deleting files under src/; when adding or splitting routes or pages; when a piece is about to be used from another page or from the header; or when unsure where something belongs (which route's -components / -lib, or src/components / src/lib). Read it for any task that adds a new .tsx / .ts under src/, even if placement is not mentioned.
 ---
 
 # Colocation along routes
@@ -11,7 +11,7 @@ Only things used across route directories go in `src/components` / `src/lib`.
 This way, where a file lives tells you which pages use it, and deleting a page means deleting its directory.
 `src/components` / `src/lib` hold only what is genuinely shared, so changing something there is a signal to think about its reach.
 
-Treat `__root` as a route too; its pieces go in `routes/(root)/` (an otherwise empty route group, so it has the same shape as every other route).
+Treat the root layout (the header and the page column around every page) as a route too; its pieces go in `routes/(root)/` (a route group with no page, so it has the same shape as every other route). The layout itself is `routes/(root)/-components/RootLayout.tsx`, which `src/router.tsx` wraps around every page.
 
 Placement can be checked mechanically with `scripts/check-placement.mjs` (run from the repository root):
 
@@ -27,21 +27,21 @@ For an existing piece, pass it to the script above as `<file>` to see its users 
 
 | Used from | Put it in |
 |---|---|
-| `__root` only (layout, header) | `routes/(root)/-components/` (UI) / `routes/(root)/-lib/` (hooks, logic) |
+| The root layout only (layout, header) | `routes/(root)/-components/` (UI) / `routes/(root)/-lib/` (hooks, logic) |
 | One route directory only (including routes nested under it) | That directory's `-components/` / `-lib/`. If shared between nested child routes, the parent directory's `-components/` / `-lib/` |
-| Several route directories, or `main.tsx` and a route | `src/components/` (UI) / `src/lib/` (hooks, logic) |
-| `main.tsx` only | Directly under `src/` (next to `main.tsx`) |
+| Several route directories, or `main.tsx` / `router.tsx` and a route | `src/components/` (UI) / `src/lib/` (hooks, logic) |
+| `main.tsx` / `router.tsx` only | Directly under `src/` (next to `main.tsx`) |
 | A file in `src/lib` (whether or not routes use it too) | `src/lib/` (`src/lib` cannot import from inside routes) |
 
 - Tests sit next to the file under test as `<name>.test.ts(x)` (move the test along with its target)
 - Helpers used only by tests are named `<name>-test.ts(x)` (e.g. `src/lib/render-test.tsx`, `worker/d1-test.ts`). Vitest does not collect them, and the placement check treats them as test files, so they may sit in `src/lib/` without production importers
 - CSS Modules sit in the same folder as the component that uses them and are imported as `./X.module.css`
 - Inside `-components/` / `-lib/`, you may nest further folders that mirror how the users are structured.
-  Nested folder names need no `-` (the parent `-components/` already excludes everything under it from route generation). Once `-lib/` grows, group its files into folders by topic
-- Never put a `.tsx` / `.ts` piece directly in a route directory. Any file not starting with `-` is generated as a route and adds a URL
+  Nested folder names need no `-` (the parent `-components/` already marks everything under it as pieces). Once `-lib/` grows, group its files into folders by topic
+- Never put a `.tsx` / `.ts` piece directly in a route directory. Only pages go there: a module with a default export that `src/router.tsx` imports
 - Things used by both src and worker (constants, validation limits, etc.) go in `shared/` at the repository root and are imported via `@shared/`
 
-When adding or splitting routes or pages, also read [references/routes.md](references/routes.md) (when to use a route group vs. `<name>/index.tsx`, and how to keep heavy page code out of other pages' first load).
+When adding or splitting routes or pages, also read [references/routes.md](references/routes.md) (adding a row to the route table in `src/router.tsx`, when to use a route group vs. `<name>/index.tsx`, and how to keep heavy page code out of other pages' first load).
 
 ### When the users change, move the file
 
@@ -74,21 +74,21 @@ The same goes for `main.tsx`'s startup sweep of expired sections from that cache
 
 ### Things shown in the header
 
-When a button or indicator that depends on page state should appear in the header, do not make it a header (`__root`) piece. Build it on the page side and insert it with `<HeaderSlot>`.
+When a button or indicator that depends on page state should appear in the header, do not make it a header (root layout) piece. Build it on the page side and insert it with `<HeaderSlot>`.
 See [references/header-slot.md](references/header-slot.md).
 
 ## Import style
 
-- Within the same route directory, use relative paths (`./`, `../`). From `__root.tsx`, `(root)/` is also `./(root)/...`
+- Within the same route directory, use relative paths (`./`, `../`). `src/router.tsx` imports pages and route pieces as `./routes/...`
 - Refer to `src/components` / `src/lib` via `@/` (`@/lib/...`, `@/components/...`)
 
 ## After moving or adding files
 
 1. Run `node .claude/skills/route-colocation/scripts/check-placement.mjs`. It finds:
    - Placements that don't match their users, and pieces no longer used anywhere
-   - Pieces placed directly in a route directory
+   - Files directly in a route directory that are not pages (a default export imported by `src/router.tsx`)
    - `import` / `import()` / `vi.mock` paths that don't resolve (`vi.mock` on a nonexistent path is not an error, so the test passes without mocking anything)
    - File paths written in comments that no longer exist (it looks in src / worker / shared / config files)
 2. If you renamed something, search for leftovers of the old name in comments etc. with `grep -rn "<old name>" src worker shared` (the script only checks paths)
-3. Make `npm run typecheck && npm run lint && npm test && npm run build` pass
-4. `src/routeTree.gen.ts` is generated; never edit it by hand. If it changed, commit it as is
+3. If you added, moved or deleted a page, update its row in `src/router.tsx` (and `PAGE_PATHS` in `shared/site.ts`; see [references/routes.md](references/routes.md))
+4. Make `npm run typecheck && npm run lint && npm test && npm run build` pass

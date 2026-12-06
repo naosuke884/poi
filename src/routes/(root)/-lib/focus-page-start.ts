@@ -1,6 +1,6 @@
 /**
  * 移った先のページの h1 (無ければ本文 #main) にフォーカスを移す。
- * h1 は tabIndex={-1} を付けておく (付いていないとフォーカスできず #main に移る)
+ * h1 は tabindex={-1} を付けておく (付いていないとフォーカスできず #main に移る)
  */
 export function focusPageStart(main: HTMLElement) {
   const heading = main.querySelector<HTMLElement>("h1");

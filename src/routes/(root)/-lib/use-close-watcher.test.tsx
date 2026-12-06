@@ -39,7 +39,7 @@ const [opened, setOpened] = createSignal(false);
 const [onCloseProp, setOnCloseProp] = createSignal<() => void>(() => () => {});
 
 let unmount = () => {};
-/** 初めは描き、2 回目からは描いたものの props を変える (React で同じ場所に描き直すのと同じ) */
+/** 初めは描き、2 回目からは描いたものの props を変える (同じ部品のまま、新しい props を受け取る) */
 let mounted = false;
 const render = (nextOpened: boolean, onClose: () => void) => {
   actSync(() => {

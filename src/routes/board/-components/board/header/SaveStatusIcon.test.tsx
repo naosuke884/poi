@@ -25,7 +25,7 @@ const show = (status: SaveStatus | null, errorMessage: string | null = null) => 
   const next: SaveState | null = status && { status, errorMessage, retry: () => {} };
   return act(() => {
     setState(next);
-    // 初めの 1 回だけ描く (React の root.render と同じく、2 回目からは同じ部品に新しい state を渡す)
+    // 初めの 1 回だけ描く (2 回目からは同じ部品に新しい state を渡す)
     if (!unmount) ({ container, unmount } = mount(() => <SaveStatusIcon state={state()} />));
   });
 };

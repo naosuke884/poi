@@ -2,7 +2,7 @@ import { isServer } from "@solidjs/web";
 import { type Accessor, createSignal, onSettled } from "solid-js";
 
 /**
- * 外の仕組み (購読できる値) を Solid の値として読む (React の useSyncExternalStore の代わり)。
+ * 外の仕組み (購読できる値) を Solid の値として読む。
  * 描いている間は購読し、消えたら購読をやめる。server は Node で描くとき (プリレンダー) の値
  */
 export function fromExternalStore<T>(

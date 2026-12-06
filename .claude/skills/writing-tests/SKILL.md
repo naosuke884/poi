@@ -5,9 +5,11 @@ description: How to write and run tests in poi, following the classical (Detroit
 
 # Writing tests in poi
 
-Tests are Vitest 4, configured in `vitest.config.ts`: one project, **node environment by default**, `@/`, `@worker/`, `@shared/` resolved from tsconfig paths.
-Collected files: `src/**/*.test.{ts,tsx}`, `worker/**/*.test.ts`, `shared/**/*.test.ts`. Nothing else runs (a `worker/**/*.test.tsx` would be silently skipped).
-There is no setup file and no Testing Library; each test file sets up what it needs, so read a neighbouring test before writing a new one.
+Tests are Vitest 4, configured in `vitest.config.ts` as two projects, both resolving `@/`, `@worker/`, `@shared/` from tsconfig paths:
+- `src`: `src/**/*.test.{ts,tsx}`, compiled by the Solid plugin and run in **jsdom**. Its only setup file, `src/lib/jsdom-stubs-test.ts`, stubs the jsdom gaps the router hits on every navigation (`scrollTo`, `scrollIntoView`).
+- `node`: `worker/**/*.test.ts`, `shared/**/*.test.ts`, `lint-plugins/**/*.test.ts`, in node, without the Solid plugin.
+
+Nothing else runs (a `worker/**/*.test.tsx` would be silently skipped). There is no Testing Library; each test file sets up what it needs, so read a neighbouring test before writing a new one.
 
 Placement (next to the file under test as `<name>.test.ts(x)`, moving with it) is covered by the `route-colocation` skill for src/ and `worker-structure` for worker/.
 
@@ -18,10 +20,10 @@ Test titles and comments are in Japanese. A title states the behaviour the test 
 The project follows the classical (Detroit) school of unit testing. Everything below follows from three rules.
 
 1. **A test checks a unit of behaviour, not a unit of code.** One behaviour may run through several modules, hooks and components. The *tests* are isolated from each other (no shared state, any order). The *code under test* is not isolated from its collaborators.
-2. **In-process collaborators are real.** Our own modules, React components (children included), TanStack Router, localStorage, CodeMirror, the shared UI pieces in `src/components` all run for real. Replace only dependencies that live **outside the process**:
+2. **In-process collaborators are real.** Our own modules, Solid components (children included), @solidjs/router, localStorage, CodeMirror, the shared UI pieces in `src/components` all run for real. Replace only dependencies that live **outside the process**:
    - From the frontend: the Worker API (`@/lib/api`) and the Better Auth client (`@/lib/auth-client`), which talk HTTP. Replace them with a **stateful fake server** (below).
    - From the worker: D1 is out of process, but only this app uses it, so it is not faked. Each test gets its own fresh local D1 (below). Mocking it would hide production limits: `18eac46` (#76) fixed saves failing on D1's 100-bound-parameter limit, which only a real D1 shows.
-3. **Assert outcomes, not calls.** Check return values, state (D1 rows, the fake server's data, localStorage, `router.state.location`), and what is on screen. Don't check that a collaborator was called with certain arguments.
+3. **Assert outcomes, not calls.** Check return values, state (D1 rows, the fake server's data, localStorage, the router's current path), and what is on screen. Don't check that a collaborator was called with certain arguments.
 
 **Why:** a test that pins internal calls fails when the code is refactored even though nothing a user could notice changed. It also passes when the calls are made but the outcome is wrong. Tests that only see outcomes fail when, and only when, behaviour changes.
 
@@ -39,8 +41,8 @@ Prefer the cheapest test that observes the behaviour.
 
 | What changed | Test | Examples |
 |---|---|---|
-| Domain decisions: diffing, merging, splitting, limits, parsing, expiry | Pure test of the functions the module exports for real callers. Node env, no doubles | `worker/board/board-sync.test.ts`, `src/routes/board/-lib/sections/board-ops.test.ts`, `.../data/board.test.ts`, `.../editor/minimal-change.test.ts`, `shared/in-app-browser.test.ts` |
-| Something needing DOM / localStorage / a CodeMirror view | Same, with `// @vitest-environment jsdom` | `.../editor/list-editing.test.ts`, `.../data/board-cache.test.ts`, `.../markdown/markdown-source-offset.test.ts` |
+| Domain decisions: diffing, merging, splitting, limits, parsing, expiry | Pure test of the functions the module exports for real callers. No doubles | `worker/board/board-sync.test.ts`, `src/routes/board/-lib/sections/board-ops.test.ts`, `.../data/board.test.ts`, `.../editor/minimal-change.test.ts`, `shared/in-app-browser.test.ts` |
+| Something needing DOM / localStorage / a CodeMirror view | Same (every src test runs in jsdom) | `.../editor/list-editing.test.ts`, `.../data/board-cache.test.ts`, `.../markdown/markdown-source-offset.test.ts` |
 | A hook, component or loader that talks to the API, auth or router | jsdom, real router (`@/lib/render-test`), fake server for API / auth | `src/routes/(root)/-lib/use-account-actions.test.tsx`, `.../data/board-loader.test.ts`, `OfflineBanner.test.tsx` |
 | Editing → sections on screen → autosave PUT, conflicts, expiry | jsdom integration test of the whole `Board` | `src/routes/board/-components/board/Board.test.tsx` ([harness](references/board-harness.md)) |
 | A worker route's SQL, D1 limits, status codes | Route test on a fresh local D1 per test | `worker/board/routes.test.ts` |
@@ -85,29 +87,32 @@ expect(readCachedBoard("me")?.sections).toEqual(sections); // not: expect(get).t
 
 ## Real router: `@/lib/render-test`
 
-Never mock `@tanstack/react-router`. Wrap the tree in a real router:
+Never mock `@solidjs/router`. Wrap the tree in a real router from `createTestRouter` (a memory history, and one catch-all route that renders the children as they are):
 
 ```tsx
-const { WithRouter, path, state } = createTestRouter("/board");
-const { unmount } = mount(() => <WithRouter>{/* the component */}</WithRouter>);
+const router = createTestRouter("/board");
+const { unmount } = mount(() => <router.WithRouter>{/* the component */}</router.WithRouter>);
 await act();
 // …
-expect(path()).toBe("/");       // navigated home
-expect(state.loads).toBe(1);    // data reloaded after the first display (router.invalidate())
+expect(router.path()).toBe("/");       // navigated home
+expect(router.state.loads).toBe(1);    // the shown page's data was reloaded (revalidate()) after the first display
 ```
 
-`WithRouter` passes only the router context (`RouterContextProvider`), so the component renders as is. It works with `Link`, `useRouter`, `useBlocker`, `useRouterState`. To test a page's routing itself (focus on navigation, route components), build a small route tree with `createRouter` + `RouterProvider`, as `use-focus-on-navigate.test.tsx` does.
+Inside `WithRouter`, `useNavigate`, `useLocation`, `useBeforeLeave`, `revalidate()` and same-origin `<a href>` clicks are the real ones. `path()` is read from the history, so it shows where a navigation went even before the screen follows. To test a page's routing itself (focus on navigation, lazy pages), build a small table with `createRouter({ history: memoryHistory("/"), routes })` and mount `<Router>{(props) => <Layout>{props.children}</Layout>}</Router>`, as `use-focus-on-navigate.test.tsx` does.
+
+jsdom resolves an `<a href>` against `document.baseURI`, not the memory history: in a router test, `href="#main"` goes to `/#main` whatever the path. Use absolute hrefs.
 
 ## jsdom tests (hooks, components, Board, CodeMirror)
 
-- Put `// @vitest-environment jsdom` on **line 1**. Without it the file runs in node and `document` / `localStorage` are undefined.
-- Render with `mount(() => <X />)` from `@/lib/render-test` (it appends a container to `body`; call the returned `unmount` in `afterEach`). Wrap interactions in the helper's `await act(fn)`, which runs `fn`, waits one timer turn and flushes; under `vi.useFakeTimers` use `actSync(fn)`. Tests that re-render the same root with new props still create their own root for now. To test a hook, render a tiny `Probe` component that stores the hook's return value in a module variable (`use-account-actions.test.tsx`).
+- Render with `mount(() => <X />)` from `@/lib/render-test` (it appends a container to `body` and flushes; call the returned `unmount` in `afterEach`). Wrap interactions in the helper's `await act(fn)`, which runs `fn`, waits one timer turn and flushes; under `vi.useFakeTimers` use `actSync(fn)`, which flushes without waiting.
+- A component renders once; changing its props means changing signals it reads. Keep the props in module-level signals (`createSignal` outside the component), pass `prop={value()}`, and change them inside `act` / `actSync` (`SaveStatusIcon.test.tsx`, `use-close-watcher.test.tsx`). A component that reads a prop only once, such as `Board`, has to be unmounted and mounted again instead (Board.test's `render`).
+- To test a hook, render a tiny `Probe` component that stores the hook's return value in a module variable (`use-account-actions.test.tsx`). Values that change are returned as accessors; call them to read the current value.
 - Components render as they are, with no provider. Board needs `HeaderSlotProvider` + `HeaderSlotTarget`, because its add button lives in the header slot.
 - jsdom lacks layout. Copy Board.test's `beforeAll` stubs when mounting anything with CodeMirror. `useMediaQuery` (`@/lib/use-media-query`) falls back to its `serverValue` when `window.matchMedia` is missing; stub `matchMedia` only to test a media-query branch (UserMenu.test). Scroll position and visual-line behaviour cannot be tested in jsdom: check them in the running app (`verifying-in-app` skill).
 - jsdom has no `<dialog>` `showModal()` / `close()`. Call `installDialogPolyfill()` from `src/routes/(root)/-components/dialog-test.ts` in `beforeAll` when a test opens a `Modal` (directly or from the user menu, as UserMenu.test does).
 - Drive CodeMirror through its API, not synthetic typing. Find the view with `EditorView.findFromDOM(container.querySelector(".cm-editor"))`, then `view.dispatch({ changes, selection, userEvent: "input.type" })`, or dispatch a `KeyboardEvent("keydown")` on `view.contentDOM` for keymap commands. For editor commands alone, create a bare `EditorView` with a `|` cursor marker and destroy it in `afterEach` (`list-editing.test.ts`).
 - Timers are real in component tests. Board.test waits for autosave (`AUTOSAVE_DELAY_MS = 1000` in `use-board-autosave.ts`) with `waitForSave()`, which is `act` + a 1100 ms `setTimeout`. If you change the delay, change that helper.
-- Reset shared state in `beforeEach`: `localStorage.clear()`, the fake server. Unmount in `afterEach`. If a test unmounts itself, create a fresh root for `afterEach` (see "自動保存を待たずに離れても").
+- Reset shared state in `beforeEach`: `localStorage.clear()`, the fake server, module-level prop signals. Unmount in `afterEach`. If a test unmounts itself, make the `afterEach` unmount a no-op once it has run (Board.test's `unmount`).
 
 ## Worker tests on a fresh D1 per test
 

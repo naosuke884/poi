@@ -26,7 +26,7 @@
 }
 
 /* 既定の h1 (34px) だと番号と張り合うので、ドキュメントのページと同じ大きさまで縮める。
-   ページを移ったときのフォーカス先 (tabIndex={-1}。#121) だが、操作できる物ではないので枠は出さない */
+   ページを移ったときのフォーカス先 (tabindex={-1}。#121) だが、操作できる物ではないので枠は出さない */
 .title {
   composes: title from "../../../components/typography.module.css";
   font-size: clamp(1.5rem, 1rem + 2vw, 1.75rem);

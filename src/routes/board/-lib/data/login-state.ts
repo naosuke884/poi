@@ -5,14 +5,15 @@ import { type CachedUser, readCachedUser, writeCachedUser } from "@/lib/session-
 
 // ログイン状態 (loadBoardPage が板の取得に使う)。
 // オンラインなら Better Auth のセッション、オフラインなら前回キャッシュしたユーザー情報 (未ログインなら null)。
-// どちらも user.id / name / image を持つので、loader や画面はこの形だけを見ればよい。
+// どちらも user.id / name / image を持つので、板の取得や画面はこの形だけを見ればよい。
 export type LoginContext = { session: { user: CachedUser } | null };
 
-// ログイン状態を調べる。未ログインなら session: null (板の loader がランディングへ戻す)。
-// beforeLoad ではなく loader の中で呼ぶ: beforeLoad だと、これが済むまで画面のチャンクの取得が始まらないため (issue #110)。
+// ログイン状態を調べる。未ログインなら session: null (板のページがランディングへ戻す)。
+// 板を開く前の判定で待たず、板のデータの取得 (ルートの preload) の中で呼ぶ: 先に待つと、これが済むまで
+// 画面のチャンクの取得が始まらないため (issue #110)。
 //
 // オフライン (getSession の fetch 自体が失敗) のときは、前回ログイン時にキャッシュした
-// ユーザー情報で通す。loader 側はキャッシュ済みの板を表示する (board-cache.ts)。
+// ユーザー情報で通す。板の取得はキャッシュ済みの板を返す (board-cache.ts)。
 // サーバが「未ログイン」と答えた場合は端末のキャッシュを消して未ログイン扱いにする。
 // サーバがエラーを返した場合は未ログイン扱いにせず投げる: ユーザー情報のキャッシュが残ったままランディングへ戻すと、
 // ランディングがそれを見て板へ転送し、行き来が止まらなくなる (issue #156)

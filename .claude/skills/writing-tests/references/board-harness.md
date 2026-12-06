@@ -20,14 +20,15 @@
 
 ## Router
 
-Board runs inside a real router: `mount` creates `createTestRouter()` from `@/lib/render-test` and wraps the tree in its `WithRouter`, so `useBlocker` and `router.invalidate()` are the real ones. `router.state.loads` counts how often the current page's data was reloaded after the first display (e.g. `expect(router.state.loads).toBe(1)` after the account was switched in another tab). `navigate` (taken with `useNavigate` inside the router) moves to another page.
+Board runs inside a real router: `mount` creates `createTestRouter()` from `@/lib/render-test` and `render` wraps the tree in its `WithRouter`, so `useBeforeLeave` and `revalidate()` are the real ones. `router.state.loads` counts how often the current page's data was reloaded after the first display (e.g. `expect(router.state.loads).toBe(1)` after the account was switched in another tab). `router.path()` is the current path. `navigate` (taken with `useNavigate` inside the router by `NavigateProbe`) moves to another page.
 
 ## Helpers
 
 | Helper | What it does |
 |---|---|
-| `mount(sections, userId?)` | Creates the root and the router, fills defaults (`id-<i>`, far-future `expiresAt`), sets `server` to revision `r0`, renders inside `WithRouter` + `HeaderSlotProvider` / `HeaderSlotTarget` |
-| `render()` | Re-renders with the same initial sections; Board is not recreated |
+| `mount(sections, userId?)` | Creates the router, fills defaults (`id-<i>`, far-future `expiresAt`), sets `server` to revision `r0`, and calls `render` |
+| `render(userId?, readOnly?)` | Unmounts the current Board and mounts a new one with the same initial sections, inside `WithRouter` + `HeaderSlotProvider` / `HeaderSlotTarget`. Board reads its props once, so changing `userId` or `readOnly` means rendering again |
+| `unmount()` | Unmounts the Board (the unmount save runs). `afterEach` calls it too; it does nothing once it has run |
 | `undoButton()` / `filterLabels()` | The 「元に戻す」 button of the delete notice (portalled to `body`), and the filter bar's button texts in order |
 | `addSection()` | Clicks the header's `セクションを追加` button |
 | `editor()` / `type(text)` / `key(k)` | Gets the focused CodeMirror view, inserts at the cursor with `userEvent: "input.type"`, or dispatches a keydown on `contentDOM` |

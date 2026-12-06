@@ -23,7 +23,7 @@ export interface ButtonStyle {
   className?: string;
 }
 
-/** ボタンのクラス名。リンクをボタンの見た目にするとき (<Link className={buttonClass({ variant: "light" })}>) に使う */
+/** ボタンのクラス名。リンクをボタンの見た目にするとき (<a class={buttonClass({ variant: "light" })}>) に使う */
 export function buttonClass({
   variant = "filled",
   size = "sm",

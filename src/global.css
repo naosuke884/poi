@@ -27,7 +27,7 @@ body {
 
 /*
  * フォーカスリングはキーボード操作のときだけ出す。
- * :where で詳細度を 0 にするのは、部品の CSS Module の指定 (tabIndex={-1} の見出しの outline: none など) を
+ * :where で詳細度を 0 にするのは、部品の CSS Module の指定 (tabindex={-1} の見出しの outline: none など) を
  * 上書きしないため
  */
 :where(:focus-visible) {

@@ -1,7 +1,7 @@
 # poi
 
 A temporary place for memos: users delete sections once they've dealt with them, and the rest delete themselves 30 days after they were written (fixed; no setting).
-One Cloudflare Worker serves the React SPA and the Hono API, backed by D1 (see README.md).
+One Cloudflare Worker serves the Solid SPA and the Hono API, backed by D1 (see README.md).
 
 ## Checks
 

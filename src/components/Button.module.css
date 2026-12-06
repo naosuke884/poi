@@ -1,4 +1,4 @@
-/* ボタンの見た目。<button> にも、ボタンの形をしたリンク (<Link className={buttonClass(…)}>) にも付ける */
+/* ボタンの見た目。<button> にも、ボタンの形をしたリンク (<a class={buttonClass(…)}>) にも付ける */
 .button {
   --button-height: 2.25rem;
   --button-padding-x: 1.125rem;
