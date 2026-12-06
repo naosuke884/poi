@@ -1,4 +1,4 @@
-import { type Accessor, createEffect } from "solid-js";
+import { type Accessor, onSettled } from "solid-js";
 
 import { fromExternalStore } from "@/lib/external-store";
 
@@ -23,11 +23,17 @@ export function useOnline(): Accessor<boolean> {
 
 /**
  * オフライン → オンラインに戻った瞬間 (エッジ) にだけ callback を呼ぶ。
- * 最初の表示ではオンラインでも呼ばない (前の値が無い)
+ * 最初の表示ではオンラインでも呼ばない (前の値が無い)。
+ * useOnline の値を effect で見て呼ぶ形にはしない: callback は呼ぶ側の値 (セッションの失敗など) を読むので、
+ * effect の後半で呼ぶと、その読み取りが追従されないまま (Solid が警告する) になる。イベントのハンドラから呼ぶ
  */
 export function useOnBackOnline(callback: () => void) {
-  const online = useOnline();
-  createEffect(online, (now, before) => {
-    if (before === false && now) callback();
+  onSettled(() => {
+    let wasOffline = !navigator.onLine;
+    return subscribe(() => {
+      const online = navigator.onLine;
+      if (online && wasOffline) callback();
+      wasOffline = !online;
+    });
   });
 }
