@@ -6,6 +6,7 @@ import {
   memo,
   type Ref,
   useContext,
+  useLayoutEffect,
   useRef,
 } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
@@ -48,10 +49,18 @@ const ToggleTaskContext = createContext<((itemStart: number, checked: boolean) =
  */
 function TaskCheckbox(props: ComponentProps<"input">) {
   const onToggle = useContext(ToggleTaskContext);
+  const ref = useRef<HTMLInputElement>(null);
+  // React は切り替えで checked のプロパティだけを変え、属性は最初の値のまま残す。スクショ (modern-screenshot) は
+  // 属性を写すので、属性 (defaultChecked) も合わせる。key で作り直して属性を合わせないのは、
+  // キーボードで押したときにチェックボックスからフォーカスが外れるため
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.defaultChecked = props.checked ?? false;
+  }, [props.checked]);
   if (!onToggle) return <input {...props} aria-label="完了" />;
   return (
     <input
       {...props}
+      ref={ref}
       disabled={false}
       aria-label="完了"
       onChange={(e) => {
