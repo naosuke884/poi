@@ -19,7 +19,7 @@ main is protected: every change lands through a pull request (no direct pushes, 
 5. Wait for the merge (`gh pr checks --watch`, `gh pr view --json state`), check that CI and Deploy ran on main, then update the local main (the `syncing-main` skill).
 
 - Rebase, not squash, so each commit's header and `Fixes HAY-N` survive. When a branch falls behind, rebase onto `origin/main` and `git push --force-with-lease`.
-- PRs from Cursor are not auto-merged: review them and leave the merge to the user. Don't use `/ship`.
+- Don't use `/ship`.
 
 ## Conventions
 
