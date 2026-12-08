@@ -117,7 +117,8 @@ jsdom resolves an `<a href>` against `document.baseURI`, not the memory history:
 ## Worker tests on a fresh D1 per test
 
 `worker/d1-test.ts` exports `test`, Vitest's `test` extended with a `db` fixture. A test that takes `db` gets a new local D1 (`getPlatformProxy({ persist: false })`, workerd's SQLite with production's limits) with every `drizzle/*.sql` migration applied, and it is disposed when the test ends.
-Nothing carries over between tests, so there is no `beforeEach` cleanup. Each D1 costs about 0.3 s, and fixtures are lazy: a test that doesn't take `db` doesn't start one.
+Nothing carries over between tests, so there is no `beforeEach` cleanup. Each D1 costs about 0.3 s (over 1 s when the whole suite runs in parallel).
+`d1-test.ts` also registers a `beforeEach` that takes `db`, so the D1 is started under that hook's 30 s timeout instead of the test's 5 s one (Vitest counts fixture setup against the test timeout, and parallel workerd starts on CI went past 5 s: HAY-251). As a consequence, every test in a file that imports this `test` gets a D1, even one that doesn't take `db`; put such tests in a file that uses Vitest's plain `test`.
 
 `worker/board/routes.test.ts` is the template:
 1. Build each file's own fixtures on top with the builder form, e.g. `const it = test.extend("board", async ({ db }) => { /* insert the user */ return boardClient(db); })`. Keep per-test state such as the last revision inside the fixture, not in module variables.

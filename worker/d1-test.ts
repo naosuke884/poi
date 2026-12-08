@@ -26,3 +26,14 @@ export const test = base.extend("db", async ({}, { onCleanup }) => {
   await applyMigrations(proxy.env.DB);
   return proxy.env.DB;
 });
+
+/**
+ * D1 は beforeEach で立て、その時間切れ (30 秒) で待つ。テストは beforeEach が立てた同じ D1 を受け取る。
+ * フィクスチャはテスト本体と同じ時間切れ (5 秒) の中で準備されるが、Vitest にはフィクスチャだけに別の時間切れを
+ * 付ける手段が無い。CI では並列のワーカーが同時に workerd を立てて準備が 5 秒を超え、本体は一瞬で終わるテストが
+ * 落ちていた (HAY-251)。testTimeout を延ばすと本体の遅さまで見逃し、並列数を絞るとテスト全体が遅くなるので、どちらも取らない。
+ * 代わりに、このファイルの test を読むファイルでは、db を受け取らないテストにも D1 を立てる
+ */
+test.beforeEach(({ db }) => {
+  void db;
+}, 30_000);
