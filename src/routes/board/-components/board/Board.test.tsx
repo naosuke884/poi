@@ -1957,6 +1957,19 @@ describe("Board: 書式のツールバー", () => {
     await key("Escape");
     expect(toolbar()).toBeNull();
   });
+
+  it("番号付きリストの後ろのチェックボックスのボタンで、行をタスクにする", async () => {
+    await mount([{ content: "牛乳" }]);
+    await act(async () => {
+      container.querySelector<HTMLElement>('div[aria-label^="セクション 1"]')!.click();
+    });
+    const labels = [...toolbar()!.querySelectorAll("button")].map((b) =>
+      b.getAttribute("aria-label"),
+    );
+    expect(labels.indexOf("チェックボックス")).toBe(labels.indexOf("番号付きリスト") + 1);
+    await act(async () => tool("チェックボックス").click());
+    expect(editor().state.doc.toString()).toBe("- [ ] 牛乳");
+  });
 });
 
 describe("Board: リンクの題名", () => {

@@ -2,18 +2,20 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { type Command, EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { toggleHeading, toggleList } from "./format-commands";
+import { toggleHeading, toggleList, toggleTask } from "./format-commands";
 
-// 書式のツールバーのコマンドの結果をテキストで確かめる。doc の `|` がカーソル位置、`[` `]` が選択の範囲
+// 書式のツールバーのコマンドの結果をテキストで確かめる。doc の `|` がカーソル位置、`[` `]` が選択の範囲。
+// タスクの `[ ]` を書く doc では、選択の範囲を `{` `}` で書く (brackets)
 
 const views: EditorView[] = [];
 afterEach(() => {
   for (const v of views.splice(0)) v.destroy();
 });
 
-function run(command: Command, doc: string): string {
-  const marks = { cursor: doc.indexOf("|"), from: doc.indexOf("["), to: doc.indexOf("]") };
-  const plain = doc.replace(/[|[\]]/g, "");
+function run(command: Command, doc: string, brackets: "[]" | "{}" = "[]"): string {
+  const [open, close] = brackets;
+  const marks = { cursor: doc.indexOf("|"), from: doc.indexOf(open!), to: doc.indexOf(close!) };
+  const plain = doc.replaceAll("|", "").replaceAll(open!, "").replaceAll(close!, "");
   const selection =
     marks.from >= 0
       ? EditorSelection.range(marks.from, marks.to - 1)
@@ -87,5 +89,42 @@ describe("toggleList", () => {
 
   it("一部の行だけが箇条書きなら、全部を箇条書きにそろえる", () => {
     expect(run(toggleList("bullet"), "[- 牛乳\n卵]")).toBe("- 牛乳\n- 卵|");
+  });
+});
+
+describe("toggleTask", () => {
+  const task = (doc: string) => run(toggleTask, doc, "{}");
+
+  it("カーソルのある行をタスクにし、カーソルは本文の同じ位置に残す", () => {
+    expect(task("牛|乳")).toBe("- [ ] 牛|乳");
+  });
+
+  it("空の行にカーソルを置いて押したら、その行をタスクにする", () => {
+    expect(task("牛乳\n|")).toBe("牛乳\n- [ ] |");
+  });
+
+  it("触れている行がすべてタスクなら、チェックの状態や記号の種類によらず記号と [ ] を外す (インデントは残す)", () => {
+    expect(task("{- [ ] 牛乳\n* [x] 卵\n\t+ [X] パン\n1. [ ] 米}")).toBe("牛乳\n卵\n\tパン\n米|");
+    expect(task("- [ ]|")).toBe("|");
+  });
+
+  it("一部の行だけがタスクなら、タスクでない行をタスクにし、タスクの行はチェックの状態ごとそのまま", () => {
+    expect(task("{- [x] 牛乳\n卵}")).toBe("- [x] 牛乳\n- [ ] 卵|");
+  });
+
+  it("箇条書き・番号付きリストの行はインデントを残して `- [ ] ` に付け替える", () => {
+    expect(task("{- 牛乳\n\t2. 卵}")).toBe("- [ ] 牛乳\n\t- [ ] 卵|");
+  });
+
+  it("見出しの行は # とインデントを外してタスクにする", () => {
+    expect(task("  ## 買い物|")).toBe("- [ ] 買い物|");
+  });
+
+  it("記号の後の [ ] が空白も行末も伴わない行はタスクとみなさない", () => {
+    expect(task("- [ ]牛乳|")).toBe("- [ ] [ ]牛乳|");
+  });
+
+  it("選択の途中の空行はタスクにしない", () => {
+    expect(task("{牛乳\n\n卵}")).toBe("- [ ] 牛乳\n\n- [ ] 卵|");
   });
 });
