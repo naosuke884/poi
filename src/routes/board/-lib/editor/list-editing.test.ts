@@ -91,6 +91,27 @@ describe("Enter (insertNewlineContinueList)", () => {
     expect(text(view)).toBe("- a\n\n\n|");
   });
 
+  it("タスクの行は次の行も未チェックのタスクで続ける", () => {
+    expect(run(insertNewlineContinueList, "- [ ] a|")).toBe("- [ ] a\n- [ ] |");
+    expect(run(insertNewlineContinueList, "\t2.  [x]\ta|")).toBe("\t2.  [x]\ta\n\t3.  [ ] |");
+    expect(run(insertNewlineContinueList, "* [X] a|b")).toBe("* [X] a\n* [ ] |b");
+  });
+
+  it("[ ] の後ろに空白の無い行はタスクとして続けない", () => {
+    expect(run(insertNewlineContinueList, "- [ ]a|")).toBe("- [ ]a\n- |");
+  });
+
+  it("空のタスクは空の項目と同じに扱う", () => {
+    expect(run(insertNewlineContinueList, "- a\n\t- [ ] |")).toBe("- a\n- [ ] |");
+    expect(run(insertNewlineContinueList, "- [ ] a\n- [ ] |")).toBe("- [ ] a\n\n|");
+    expect(run(insertNewlineContinueList, "- [x]|")).toBe("|");
+  });
+
+  it("[ ] の後ろの空白より前で Enter すると普通の改行", () => {
+    expect(run(insertNewlineContinueList, "- [|x] a")).toBe("- [\n|x] a");
+    expect(run(insertNewlineContinueList, "- [ ]| a")).toBe("- [ ]\n| a");
+  });
+
   it("リストの外は普通の改行", () => {
     expect(run(insertNewlineContinueList, "# 見出し|")).toBe("# 見出し\n|");
   });
