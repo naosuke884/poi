@@ -18,6 +18,13 @@ const PREFIX_RE = new RegExp(
 const HEADING_PREFIX_RE = /^#{1,6}[ \t]*$/;
 const BULLET_PREFIX_RE = /^[-+*][ \t]+$/;
 const ORDERED_PREFIX_RE = /^\d{1,9}[.)][ \t]+$/;
+// タスクの行の頭: 記号 + 空白 + [ ] / [x] / [X] + 空白か行末 (表示の markdown-task-toggle.ts の TASK_ITEM_RE と同じ形)。
+// PREFIX_RE に足さないのは、足すと箇条書き・見出しのボタンが [ ] ごと記号として扱い、挙動が変わるため
+const TASK_MARKER_SOURCE = String.raw`(?:${LIST_MARKER_SOURCE})[ \t]+\[[ xX]\](?:[ \t]+|$)`;
+const TASK_PREFIX_RE = new RegExp(
+  String.raw`^([ \t]*)(${TASK_MARKER_SOURCE}|#{1,6}(?:[ \t]+|$)|(?:${LIST_MARKER_SOURCE})[ \t]+)?`,
+);
+const TASK_MARKER_RE = new RegExp(`^${TASK_MARKER_SOURCE}`);
 
 /**
  * 書式を付ける行: カーソル / 選択が触れている行のうち、空でない行。全部が空なら (空の行にカーソルを置いて押した)、その行。
@@ -31,24 +38,24 @@ function targetLines(view: EditorView) {
 
 /**
  * 行の頭の記号を付け替える。prefixFor は各行の今の記号 (インデントの後ろの部分) を見て、新しい頭 (インデントを含む) を返す。
+ * null を返した行はそのまま。記号の範囲は prefixRe ([1] がインデント、[2] が記号) で決める。
  * カーソルは本文の同じ位置に残す (記号の前に置き去りにしない)
  */
 function replacePrefixes(
   view: EditorView,
-  prefixFor: (line: { indent: string; marker: string }) => string,
+  prefixFor: (line: { indent: string; marker: string }) => string | null,
+  prefixRe: RegExp = PREFIX_RE,
 ): boolean {
   if (view.composing) return true;
   const { state } = view;
   const lines = targetLines(view);
   const changes = state.changes(
-    lines.map((line) => {
-      const m = PREFIX_RE.exec(line.text)!;
+    lines.flatMap((line) => {
+      const m = prefixRe.exec(line.text)!;
       const [whole, indent = "", marker = ""] = m;
-      return {
-        from: line.from,
-        to: line.from + whole.length,
-        insert: prefixFor({ indent, marker }),
-      };
+      const insert = prefixFor({ indent, marker });
+      if (insert === null) return [];
+      return [{ from: line.from, to: line.from + whole.length, insert }];
     }),
   );
   view.dispatch({
@@ -101,3 +108,24 @@ export function toggleList(kind: "bullet" | "ordered"): Command {
     });
   };
 }
+
+/**
+ * タスク (`- [ ] `) にする。触れている行がどれもタスクなら、記号と [ ] を外す (インデントは残す)。
+ * すでにタスクの行はチェックの状態を保つためそのまま。ほかの箇条書きの記号は付け替え、見出しの # は外す
+ */
+export const toggleTask: Command = (view) => {
+  const lines = targetLines(view);
+  const already = lines.every((line) =>
+    TASK_MARKER_RE.test(TASK_PREFIX_RE.exec(line.text)![2] ?? ""),
+  );
+  return replacePrefixes(
+    view,
+    ({ indent, marker }) => {
+      if (already) return indent;
+      if (TASK_MARKER_RE.test(marker)) return null;
+      // 見出しはインデントしないので、見出しからタスクにするときはインデントも無し
+      return `${HEADING_PREFIX_RE.test(marker) ? "" : indent}- [ ] `;
+    },
+    TASK_PREFIX_RE,
+  );
+};

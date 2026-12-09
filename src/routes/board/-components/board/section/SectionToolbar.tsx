@@ -5,7 +5,7 @@ import type { JSX } from "@solidjs/web";
 import { Svg } from "@/components/TablerIcon";
 import { Tooltip } from "@/components/Tooltip";
 
-import { toggleHeading, toggleList } from "../../../-lib/editor/format-commands";
+import { toggleHeading, toggleList, toggleTask } from "../../../-lib/editor/format-commands";
 import { indentLess, indentMoreOrInsertTab } from "../../../-lib/editor/list-indent";
 import { keepEditorFocus } from "../../../-lib/keep-editor-focus";
 
@@ -17,7 +17,7 @@ const BULLET_LIST = toggleList("bullet");
 const ORDERED_LIST = toggleList("ordered");
 
 /**
- * 編集中のセクションの下に出す、書式のツールバー。見出し・箇条書き・インデントと、元に戻す / やり直す。
+ * 編集中のセクションの下に出す、書式のツールバー。見出し・箇条書き・チェックボックス・インデントと、元に戻す / やり直す。
  * キーボードなら記号 (# や -) や Tab で書けるが、スマホでは打ちにくいので、押すだけで付け替えられるようにする。
  * どのボタンも mousedown を止めて、エディタからフォーカスを外さない (外れると編集が終わり、キーボードも閉じる)。
  * 編集を終えるボタンは置かない (他の場所を押すか Esc で終わる)
@@ -54,6 +54,7 @@ export function SectionToolbar(props: {
         <span aria-hidden="true" class={classes.separator} />
         {tool("箇条書き", BULLET_LIST, <ListIcon />)}
         {tool("番号付きリスト", ORDERED_LIST, <ListNumbersIcon />)}
+        {tool("チェックボックス", toggleTask, <ListCheckIcon />)}
         {tool("インデントを下げる", indentMoreOrInsertTab, <IndentIncreaseIcon />)}
         {tool("インデントを戻す", indentLess, <IndentDecreaseIcon />)}
         <span aria-hidden="true" class={classes.separator} />
@@ -85,6 +86,19 @@ function ListNumbersIcon() {
       <path d="M12 18h8" />
       <path d="M4 16a2 2 0 1 1 4 0c0 .591 -.5 1 -1 1.5l-3 2.5h4" />
       <path d="M6 10v-6l-2 2" />
+    </Svg>
+  );
+}
+
+function ListCheckIcon() {
+  return (
+    <Svg size={18}>
+      <path d="M3.5 5.5l1.5 1.5l2.5 -2.5" />
+      <path d="M3.5 11.5l1.5 1.5l2.5 -2.5" />
+      <path d="M3.5 17.5l1.5 1.5l2.5 -2.5" />
+      <path d="M11 6l9 0" />
+      <path d="M11 12l9 0" />
+      <path d="M11 18l9 0" />
     </Svg>
   );
 }
