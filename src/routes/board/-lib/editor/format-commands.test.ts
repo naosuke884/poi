@@ -90,6 +90,20 @@ describe("toggleList", () => {
   it("一部の行だけが箇条書きなら、全部を箇条書きにそろえる", () => {
     expect(run(toggleList("bullet"), "[- 牛乳\n卵]")).toBe("- 牛乳\n- 卵|");
   });
+
+  it("タスクの行で記号を外すときは [ ] と後ろの空白も外し、カーソルは本文の同じ位置に残す", () => {
+    expect(run(toggleList("bullet"), "- [ ] 買|う", "{}")).toBe("買|う");
+    expect(run(toggleList("ordered"), "\t1. [x] 買う|", "{}")).toBe("\t買う|");
+    expect(run(toggleList("bullet"), "{- [X] 牛乳\n- 卵}", "{}")).toBe("牛乳\n卵|");
+  });
+
+  it("タスクの行に記号を付け替えるときは [ ] とチェックの状態を残す", () => {
+    expect(run(toggleList("ordered"), "- [x] 買う|", "{}")).toBe("1. [x] 買う|");
+  });
+
+  it("記号の後の [ ] が空白も行末も伴わない行はタスクとみなさず、記号だけを外す", () => {
+    expect(run(toggleList("bullet"), "- [ ]買う|", "{}")).toBe("[ ]買う|");
+  });
 });
 
 describe("toggleTask", () => {

@@ -85,6 +85,7 @@ export function toggleHeading(level: number): Command {
 
 /**
  * 箇条書き (bullet は `- `、ordered は `1. ` から順に) にする。触れている行がどれもその種類の箇条書きなら、記号を外す。
+ * タスクの行は記号を外すときだけ [ ] も一緒に外す (残すと `[ ] 買う` という本文になる)。
  * インデント (階層) は残し、見出しの # は外す
  */
 export function toggleList(kind: "bullet" | "ordered"): Command {
@@ -92,20 +93,26 @@ export function toggleList(kind: "bullet" | "ordered"): Command {
   return (view) => {
     const lines = targetLines(view);
     const already = lines.every((line) => re.test(PREFIX_RE.exec(line.text)![2] ?? ""));
+    // 付ける・付け替えるときは PREFIX_RE で記号だけを替え、[ ] とチェックの状態は残す
+    const prefixRe = already ? TASK_PREFIX_RE : PREFIX_RE;
     // 番号は階層 (インデントの桁。タブと空白が混ざっていても) ごとに数える。浅い階層に戻ったら、それより深い階層は数え直す
     const counts: { columns: number; n: number }[] = [];
-    return replacePrefixes(view, ({ indent, marker }) => {
-      // 見出しはインデントしないので、見出しから箇条書きにするときはインデントも無し
-      const keep = HEADING_PREFIX_RE.test(marker) ? "" : indent;
-      if (already) return keep;
-      if (kind === "bullet") return `${keep}- `;
-      const columns = indentColumns(keep);
-      while (counts.length > 0 && counts.at(-1)!.columns > columns) counts.pop();
-      const level = counts.at(-1);
-      if (level?.columns === columns) level.n++;
-      else counts.push({ columns, n: 1 });
-      return `${keep}${counts.at(-1)!.n}. `;
-    });
+    return replacePrefixes(
+      view,
+      ({ indent, marker }) => {
+        // 見出しはインデントしないので、見出しから箇条書きにするときはインデントも無し
+        const keep = HEADING_PREFIX_RE.test(marker) ? "" : indent;
+        if (already) return keep;
+        if (kind === "bullet") return `${keep}- `;
+        const columns = indentColumns(keep);
+        while (counts.length > 0 && counts.at(-1)!.columns > columns) counts.pop();
+        const level = counts.at(-1);
+        if (level?.columns === columns) level.n++;
+        else counts.push({ columns, n: 1 });
+        return `${keep}${counts.at(-1)!.n}. `;
+      },
+      prefixRe,
+    );
   };
 }
 
