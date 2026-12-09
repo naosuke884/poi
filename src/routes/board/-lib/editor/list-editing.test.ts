@@ -151,7 +151,7 @@ describe("Backspace / Delete (deleteListMarkerBackward / Forward)", () => {
     expect(run(deleteListMarkerBackward, "- a\n\t- |b")).toBe("- a\n- |b");
   });
 
-  it("doc の先頭 (セクションの結合) と記号より右では何もしない", () => {
+  it("doc の先頭と記号より右では何もしない", () => {
     const view = editor("|- a");
     expect(deleteListMarkerBackward(view)).toBe(false);
     expect(run(deleteListMarkerBackward, "- a|")).toBe("- a|");

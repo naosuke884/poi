@@ -1,11 +1,10 @@
 import { BOARD_MAX_LENGTH, SECTION_SEPARATOR } from "@shared/constants";
 import { describe, expect, it } from "vite-plus/test";
 
-import { type EditableSection, newSection } from "../data/board";
+import type { EditableSection } from "../data/board";
 import {
   appendSection,
   changeSection,
-  mergeSections,
   removeSection,
   restoreSection,
   sectionMaxLength,
@@ -35,63 +34,6 @@ describe("changeSection", () => {
 
   it("知らない key なら null", () => {
     expect(changeSection([saved("a", "x")], "zz", "")).toBeNull();
-  });
-});
-
-describe("mergeSections", () => {
-  /** 登録済みのタグの id */
-  const registered = new Set(["x", "y"]);
-  it("前が id を、フォーカスのある方が key を保ち、カーソルはつなぎ目", () => {
-    const r = mergeSections(
-      [saved("a", "x"), saved("b", "yz"), saved("c", "w")],
-      0,
-      "b",
-      registered,
-    )!;
-    expect(r.next).toEqual([
-      {
-        key: "b",
-        id: "id-a",
-        createdAt: "created-a",
-        expiresAt: "exp-a",
-        content: "xyz",
-        tagId: null,
-      },
-      saved("c", "w"),
-    ]);
-    expect(r.focus).toEqual({ key: "b", offset: 1 });
-  });
-
-  it("前がまだ保存していないセクションなら、後ろの id と期限を保つ (期限を延ばさない)", () => {
-    const r = mergeSections([newSection(""), saved("b", "y")], 0, "b", registered)!;
-    expect(r.next).toEqual([
-      {
-        key: "b",
-        id: "id-b",
-        createdAt: "created-b",
-        expiresAt: "exp-b",
-        content: "y",
-        tagId: null,
-      },
-    ]);
-  });
-
-  it("前のセクションのタグを残し、前に無ければ後ろのタグを付ける", () => {
-    const tagged = (key: string, tagId: string | null) => ({ ...saved(key, key), tagId });
-    expect(
-      mergeSections([tagged("a", "x"), tagged("b", "y")], 0, "a", registered)!.next[0]!.tagId,
-    ).toBe("x");
-    expect(
-      mergeSections([tagged("a", null), tagged("b", "y")], 0, "a", registered)!.next[0]!.tagId,
-    ).toBe("y");
-    // 前のタグが登録に無い (別の場所で登録を消された。画面ではタグなし) ときも、後ろのタグを付ける
-    expect(
-      mergeSections([tagged("a", "gone"), tagged("b", "y")], 0, "a", registered)!.next[0]!.tagId,
-    ).toBe("y");
-  });
-
-  it("隣が無ければ null", () => {
-    expect(mergeSections([saved("a", "x")], 0, "a", registered)).toBeNull();
   });
 });
 

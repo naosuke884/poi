@@ -49,8 +49,6 @@ beforeEach(async () => {
       onChange={() => {}}
       onFocus={() => {}}
       onBlur={() => {}}
-      onBackspaceAtStart={() => {}}
-      onDeleteAtEnd={() => {}}
       onArrowUpAtFirstLine={() => false}
       onArrowDownAtLastLine={() => false}
       onEscape={() => {}}

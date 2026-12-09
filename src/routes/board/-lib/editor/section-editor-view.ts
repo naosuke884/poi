@@ -54,10 +54,6 @@ export type EditorCallbacks = {
   /** フォーカスが外れた。anchor はそのときのカーソルの位置と画面上の高さ (座標が取れなければ null)。
    * Board は Markdown 表示に戻したあと、同じ場所が同じ高さに来るようスクロールを合わせる */
   onBlur(anchor: EditAnchor | null): void;
-  /** 先頭で Backspace (選択なし)。Board が前のセクションと結合する */
-  onBackspaceAtStart(): void;
-  /** 末尾で Delete (選択なし)。Board が次のセクションと結合する */
-  onDeleteAtEnd(): void;
   /** 最初の (表示上の) 行で ↑。false を返せば通常の動き (移動先が無いとき) */
   onArrowUpAtFirstLine(): boolean;
   /** 最後の (表示上の) 行で ↓。false を返せば通常の動き */
@@ -72,7 +68,7 @@ export type EditorCallbacks = {
   getMaxLength(): number;
 };
 
-// Board からの value の同期 (結合 / 取り消し) で入れた変更の印。onChange で Board に戻さない・履歴に積まない・
+// Board からの value の同期 (取り消しなど) で入れた変更の印。onChange で Board に戻さない・履歴に積まない・
 // 文字数上限で弾かない (弾くと Board の state と doc が食い違う)
 const externalSync = Annotation.define<boolean>();
 
@@ -193,7 +189,7 @@ export function editorExtensions(config: Extension, callbacks: () => EditorCallb
       bottom: view.defaultLineHeight * CURSOR_ROOM_LINES,
     })),
     // 文字数上限 (Textarea の maxLength 相当。板全体の上限を超えないよう、Board が他のセクションのぶんを
-    // 引いて返す)。減る (または同じ長さの) 変更は常に通す: IME や結合で上限を
+    // 引いて返す)。減る (または同じ長さの) 変更は常に通す: IME や取り消しで上限を
     // 超えた後に 1 文字ずつ消して戻れるように (textarea の maxLength も削除は弾かない)。
     // 増える変更でも IME の変換中は通す (弾くと変換が壊れる。超過分は保存時の検証で分かる)。
     // transactionFilter は後に登録したものから先に動くので、Prec.highest で最後に動かし、
@@ -224,7 +220,7 @@ export function editorExtensions(config: Extension, callbacks: () => EditorCallb
 }
 
 /**
- * Board からの value をエディタに入れる (結合 / 取り消し。自分の入力は onChange で Board に渡したものが
+ * Board からの value をエディタに入れる (取り消しなど。自分の入力は onChange で Board に渡したものが
  * そのまま返ってくるので一致し、何もしない)。
  * 変更は前後の共通部分を除いた最小の範囲にする: 全置換だと履歴 (Ctrl+Z) の位置の対応が崩れる
  */
@@ -309,11 +305,9 @@ function sameVisualRow(view: EditorView, a: number, b: number, forward: boolean)
 function boundaryKeymap(callbacks: () => EditorCallbacks): KeyBinding[] {
   const backspace = (view: EditorView) => {
     if (view.composing) return false;
-    const head = cursorOf(view);
-    if (head === 0) {
-      callbacks().onBackspaceAtStart();
-      return true;
-    }
+    // 先頭では何もしない。前のセクションと結合しないのは、押し間違いでセクションが消え、タグと期限も片方のものに
+    // なるため (消すのは × ボタンだけ)。false を返さないのは、CodeMirror の既定の削除を走らせないため
+    if (cursorOf(view) === 0) return true;
     // 記号より左では記号やインデントをまとめて扱う (src/routes/board/-lib/editor/list-markers.ts)。
     // それ以外は 1 文字ずつ (行頭の空白をインデント単位でまとめて消さない。Textarea と同じ)
     return deleteListMarkerBackward(view) || deleteCharBackwardStrict(view);
@@ -325,10 +319,8 @@ function boundaryKeymap(callbacks: () => EditorCallbacks): KeyBinding[] {
     {
       key: "Delete",
       run(view) {
-        if (cursorOf(view) === view.state.doc.length) {
-          callbacks().onDeleteAtEnd();
-          return true;
-        }
+        // 末尾では何もしない (先頭の Backspace と同じ理由)
+        if (cursorOf(view) === view.state.doc.length) return true;
         // 行末では次の行の記号ごと結合する (src/routes/board/-lib/editor/list-markers.ts)。それ以外は通常の削除
         return deleteListMarkerForward(view);
       },

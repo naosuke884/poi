@@ -51,7 +51,7 @@ const usableFilter = (stored: TagFilter, byId: ReadonlyMap<string, Tag>): TagFil
  * readOnly (オフラインでキャッシュから表示している) の間は、一覧が無くなったことにしない (キャッシュの一覧は古いことがある)。
  * userId と readOnly は開いている間は変わらない (変わるときは Board ごと作り直される)。
  * 描くものは tags / byId / filter (書いたものは反映 (flush) されてから出る) から、ハンドラが読むものは
- * isShown / tagOf / byIdNow (書いたそばから最新) から取る
+ * isShown / tagOf (書いたそばから最新) から取る
  */
 export function useBoardTags(options: { initial: Tag[]; userId: string; readOnly: boolean }) {
   const { initial, userId, readOnly } = options;
@@ -161,8 +161,6 @@ export function useBoardTags(options: { initial: Tag[]; userId: string; readOnly
     setFilter,
     /** 今の絞り込みに当てはまる (画面に出す) セクションか。描画を待たずに最新の一覧と絞り込みで答える */
     isShown: (s: Pick<EditableSection, "tagId">) => matchesFilter(s, filterNow(), byIdNow),
-    /** 今の登録済みのタグ (id → タグ)。描き直しを待たずに最新 */
-    byIdNow: () => byIdNow,
     /**
      * requestedAt (performance.now()) に取りに行った板に手元の変更を重ねるとき、登録済みとして扱うタグの id:
      * その板と一緒に届いた一覧 (list) と、その後にこの画面が初めて知ったタグ。後者を足すのは、取りに行った後に
