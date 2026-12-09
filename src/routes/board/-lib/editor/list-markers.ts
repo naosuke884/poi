@@ -127,7 +127,7 @@ export const spaceAfterHashStartsHeading = EditorView.inputHandler.of((view, fro
  * 項目の記号より左 (行頭〜本文の先頭) での Backspace。記号を 1 文字ずつ削らず、まとめて扱う:
  * - インデントがあれば 1 段戻す (Shift+Tab と同じ)
  * - なければ記号を消して普通の行に戻す (本文はそのまま。もう一度 Backspace で前の行と結合する)
- * doc の先頭 (セクションの結合。SectionEditor が Board に渡す) と記号より右では false (通常の 1 文字削除に任せる)
+ * doc の先頭 (セクションの境界。SectionEditor が先に止める) と記号より右では false (通常の 1 文字削除に任せる)
  */
 export const deleteListMarkerBackward: Command = (view) => {
   const head = cursorOf(view);

@@ -15,7 +15,7 @@ describe("minimalChange", () => {
     expect(minimalChange("abcdef", "abXYef")).toEqual({ from: 2, to: 4, insert: "XY" });
   });
 
-  it("末尾への追加 (結合) は挿入だけ", () => {
+  it("末尾への追加は挿入だけ", () => {
     expect(minimalChange("- a", "- a- b")).toEqual({ from: 3, to: 3, insert: "- b" });
   });
 

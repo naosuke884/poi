@@ -96,7 +96,7 @@ export function SectionEditor(props: Props) {
     };
   });
 
-  // value の同期。カーソルを置く側 (useSectionFocus の focus。結合や元に戻すも update の後にこれを呼ぶ) は
+  // value の同期。カーソルを置く側 (useSectionFocus の focus。元に戻すなども update の後にこれを呼ぶ) は
   // 置く前に flush() し、そこでこの effect が先に走るので、focus の時点で doc は新しい値になっている
   // (この順序に依存している)
   createEffect(

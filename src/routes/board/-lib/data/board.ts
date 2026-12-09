@@ -19,8 +19,6 @@ export type DraftSection = {
 /**
  * 画面上の 1 セクション (編集中ならエディタ (SectionEditor)、それ以外は Markdown 表示)。
  * key は一覧の key (`<For keyed>`) とエディタの参照に使う画面内だけの識別子 (id は保存するまで無いので別に持つ)。
- * 結合ではフォーカスのあるエディタの DOM を使い回すため、key と id は別々に引き継がれる
- * (key はフォーカスのある方に、id は前のセクションに付く。前がまだ保存していなければ後ろのものを保つ)。
  * id / createdAt / expiresAt はサーバに保存済みのときだけ入る
  */
 export type EditableSection = {
@@ -134,9 +132,6 @@ export function overLimitMessage(draft: DraftSection[]): string | null {
  * - 送ったセクションにはサーバの id と期限を付ける (保存中の入力 (content) はそのまま残す)。
  *   タグはサーバの保存したものにする (登録に無いタグはサーバが外す)。ただし保存中に付け替えていれば手元のまま。
  *   サーバが外したタグを画面に残すと、保存済みの控え (サーバの行) といつまでも食い違い、保存を繰り返す
- * - 保存中に結合されて、送ったときと違う id を持った (mergeSections が前のセクションか保存済みの方の id を残した)
- *   ときは、その id のままにする (送ったときの id の行で上書きすると、次の保存で残すはずの行が消され、
- *   その内容が後ろのセクションの (より遅い) 期限で残ったり、新しい期限で作り直されたりする)
  * - 送っていない (空だった) セクションはサーバから消えているので id を外す
  * - サーバが期限切れとして作らなかったセクション (null。画面の知らないうちに期限を過ぎたときなど: issue #94) は
  *   画面から外す。ただし前回の保存の後に書き換えていたものは、入力を失わないよう id を外して残す
@@ -148,16 +143,12 @@ export function applySaved(
   updated: (BoardSection | null)[],
   saved: DraftSection[],
 ): EditableSection[] {
-  const byKey = new Map(
-    draft.map((d, i) => [d.key, { sentId: d.id, sentTag: d.tagId, u: updated[i] }]),
-  );
+  const byKey = new Map(draft.map((d, i) => [d.key, { sentTag: d.tagId, u: updated[i] }]));
   const edited = editedSince(saved);
   const next: EditableSection[] = [];
   for (const s of sections) {
-    const { sentId, sentTag, u } = byKey.get(s.key) ?? {};
-    if (u && s.id !== sentId) {
-      next.push(s);
-    } else if (u) {
+    const { sentTag, u } = byKey.get(s.key) ?? {};
+    if (u) {
       const tagId = s.tagId === sentTag ? (u.tagId ?? null) : s.tagId;
       next.push({ ...s, id: u.id, tagId, createdAt: u.createdAt, expiresAt: u.expiresAt });
     } else if (u === null && !edited(s)) {

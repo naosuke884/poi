@@ -21,12 +21,7 @@ import {
   joinSectionsText,
   renderSectionImage,
 } from "../../-lib/section-export";
-import {
-  appendSection,
-  changeSection,
-  mergeSections,
-  sectionMaxLength,
-} from "../../-lib/sections/board-ops";
+import { appendSection, changeSection, sectionMaxLength } from "../../-lib/sections/board-ops";
 import { useBoardSections } from "../../-lib/sections/use-board-sections";
 import { useSectionFocus } from "../../-lib/sections/use-section-focus";
 import { useUndoableDelete } from "../../-lib/sections/use-undoable-delete";
@@ -68,13 +63,10 @@ const PLACEHOLDER = [
  * クリックするとその場所にカーソルを置いてエディタに戻る)。内容はそのまま Markdown テキストとして保存する
  * - セクションは「セクションを追加」(PC 幅ではヘッダー、狭い画面では右下のボタン) で増やす。空行はいくつ続けても
  *   同じセクションの中に残る (入力で分ける仕組みは無くした: 空行を続けたいだけのときに勝手に分かれたため)。
- *   先頭で Backspace / 末尾で Delete で隣と結合、↑↓ で隣のセクションへ移る (Notion のブロック風)。
+ *   ↑↓ で隣のセクションへ移る (Notion のブロック風)。
  *   Tab / Shift+Tab はインデント操作、Esc で編集をやめる (Markdown 表示に戻り、そこにフォーカスが移る。
  *   その状態の ↑↓ で隣のセクションの表示へ移り、Enter で編集に戻る)。
  *   境界の判定はエディタが行い (SectionEditor のコールバック)、ここでは何をするかだけ決める。
- *   結合ではフォーカスのあるエディタの DOM (key) をそのまま使い回し、カーソルだけ動かす
- *   (エディタを作り直してフォーカスを移すと、タッチ端末ではキーボードが閉じたり新しいエディタに
- *   フォーカスが渡らなかったりする)
  * - 各セクションが自分の id を持つので、保存はそのまま PUT /api/board に送るだけ (id が期限を引き継ぐ)。
  *   空のセクションは送らない (画面には残る)
  * - 入力停止から 1 秒後に丸ごと保存する (自動保存。useBoardAutosave)。保存状態はヘッダーのアイコン
@@ -216,31 +208,11 @@ export function Board(props: {
     if (value) change(key, value);
   };
 
-  // i 番目と i+1 番目をつなげ、カーソルをつなぎ目に置く
-  const merge = (i: number, focused: string) => {
-    const r = mergeSections(latestRef.current, i, focused, tags.byIdNow());
-    if (!r) return;
-    update(r.next);
-    focus(r.focus.key, r.focus.offset);
-  };
-
-  // 隣のセクションとの結合 / 移動。境界にいるかの判定 (選択なし・IME 変換中でない・先頭 / 末尾 / 表示上の
-  // 最初 / 最後の行) は SectionEditor が行い、ここは隣が無ければ何もしない (↑↓ は false を返して通常の動きに任せる)
-  // 結合するのは、板の並びですぐ隣にあって画面にも出ているセクションだけ。絞り込みで間のセクションが
-  // 隠れているときは結合しない (見えていないセクションとつながったり、並びが入れ替わったりするため)
-  const backspaceAtStart = (key: string) => {
-    const i = indexOf(key);
-    const prev = latestRef.current[i - 1];
-    if (prev && isVisible(prev)) merge(i - 1, key);
-  };
-  const deleteAtEnd = (key: string) => {
-    const i = indexOf(key);
-    const next = i >= 0 ? latestRef.current[i + 1] : undefined;
-    if (next && isVisible(next)) merge(i, key);
-  };
   /** 画面に出ている、dir の向きで隣のセクション (絞り込みで隠れているものと、skip に当てはまるものは飛ばす) */
   const visibleNeighbor = (key: string, dir: -1 | 1, skip?: (s: EditableSection) => boolean) =>
     neighborInFilter(latestRef.current, key, dir, (s) => isVisible(s) && !skip?.(s));
+  // 隣のセクションへの移動。境界にいるかの判定 (選択なし・IME 変換中でない・表示上の最初 / 最後の行) は
+  // SectionEditor が行い、ここは隣が無ければ false を返して通常の動きに任せる
   const arrowUpAtFirstLine = (key: string) => {
     const prev = visibleNeighbor(key, -1);
     if (!prev) return false;
@@ -352,8 +324,6 @@ export function Board(props: {
     startEditing: setEditingKey,
     blur: onBlur,
     exitEditing,
-    backspaceAtStart,
-    deleteAtEnd,
     arrowUpAtFirstLine,
     arrowDownAtLastLine,
     // 編集に移るときは、その場所を画面の上のほうに出す (下のほうをタップしたとき、

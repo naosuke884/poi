@@ -19,7 +19,7 @@ export function useSectionFocus(options: {
   setEditingKey: (key: string | null) => void;
 }) {
   const { latestRef, setEditingKey } = options;
-  // key → エディタのハンドル。結合 / ↑↓ の後にカーソルを移すのに使う
+  // key → エディタのハンドル。↑↓ などの後にカーソルを移すのに使う
   const editors = new Map<string, SectionEditorHandle>();
   // key → Markdown 表示の要素 (スクショの対象)
   const views = new Map<string, HTMLDivElement>();
@@ -36,7 +36,7 @@ export function useSectionFocus(options: {
     return clientTopAtSourceOffset(view, content, pos);
   };
   /**
-   * key のセクションを編集中にして、カーソルを pos に置く。先に書いた板の内容 (結合・取り消しなど) も
+   * key のセクションを編集中にして、カーソルを pos に置く。先に書いた板の内容 (取り消しなど) も
    * エディタに反映してから置くので、pos は新しい内容に対するもの。
    * place を渡さないときは、切り替える前に同じ場所が描かれていた高さ (= 見ていた位置) を保つ。
    * エディタの中の ↑↓ で隣のセクションへ移るときがこれ (移動先は隣なので、動かさないほうが続けて書きやすい)

@@ -1,18 +1,11 @@
 import { BOARD_MAX_LENGTH, SECTION_SEPARATOR } from "@shared/constants";
 
 import { type EditableSection, newSection } from "../data/board";
-import { effectiveTagId } from "../tag-filter";
 
 /**
  * 板のセクション配列の編集操作 (画面や DOM に触らない純粋関数)。
  * Board / useUndoableDelete はここで次の配列とカーソルの行き先を求め、フォーカスの移動と
  * update (状態の更新 + 自動保存の予約) だけを行う。
- *
- * key と id の引き継ぎ規則: 結合では key (= 画面上のエディタの DOM) はフォーカスのある方に、
- * id / createdAt / expiresAt (= サーバ上の行と期限) は前のセクションに (前が未保存なら後ろのものを) 付ける。フォーカスのある
- * エディタを作り直さずに済ませるため (作り直すとタッチ端末でキーボードが閉じる)。
- *
- * タグの引き継ぎ規則: 結合では、前のセクションのタグを残す (前に無ければ後ろのタグ)
  */
 
 /** カーソルを置く先 (描画後に置く) */
@@ -50,37 +43,6 @@ export function changeSection(
 ): EditableSection[] | null {
   if (!cur.some((s) => s.key === key)) return null;
   return cur.map((s) => (s.key === key ? { ...s, content: value } : s));
-}
-
-/**
- * i 番目と i+1 番目をつなげる。前のセクションが id (期限) を保ち、フォーカスのある方 (focusedKey) が
- * key を保つ。前がまだ保存していない (id が無い) セクションなら、後ろの id (期限) を保つ (前の id を取ると、
- * 後ろの保存済みの行は消され、同じ内容が新しい期限で作り直される: 期限は延びない、を破る)。
- * カーソルはつなぎ目に置く。どちらかが無ければ null
- */
-export function mergeSections(
-  cur: EditableSection[],
-  i: number,
-  focusedKey: string,
-  registered: { has(id: string): boolean },
-): { next: EditableSection[]; focus: FocusTarget } | null {
-  const a = cur[i];
-  const b = cur[i + 1];
-  if (!a || !b) return null;
-  const saved = a.id !== null ? a : b;
-  const merged: EditableSection = {
-    key: focusedKey,
-    id: saved.id,
-    createdAt: saved.createdAt,
-    expiresAt: saved.expiresAt,
-    content: a.content + b.content,
-    // 画面に出ているタグを残す (登録に無い id は、画面ではタグなしなので後ろのタグを優先する)
-    tagId: effectiveTagId(a.tagId, registered) ?? effectiveTagId(b.tagId, registered),
-  };
-  return {
-    next: [...cur.slice(0, i), merged, ...cur.slice(i + 2)],
-    focus: { key: focusedKey, offset: a.content.length },
-  };
 }
 
 /**

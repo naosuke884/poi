@@ -42,7 +42,6 @@ export default function GuidePage() {
           書いたセクションは押すと (キーボードでは Enter で) 書き直せます。書き終わったら Esc
           キーか、セクションの外を押すと表示に戻ります。
         </li>
-        <li>セクションの先頭で Backspace キーを押すと、前のセクションとつながります。</li>
       </ul>
 
       <h2>Markdown で書く</h2>

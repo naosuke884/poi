@@ -32,9 +32,6 @@ export type SectionHandlers = {
   blur(key: string, anchor: EditAnchor | null): void;
   /** Esc で編集をやめた */
   exitEditing(key: string): void;
-  /** 先頭で Backspace (前と結合) / 末尾で Delete (次と結合) */
-  backspaceAtStart(key: string): void;
-  deleteAtEnd(key: string): void;
   /** 最初 / 最後の行で ↑↓ (隣へ移る)。移る先が無ければ false */
   arrowUpAtFirstLine(key: string): boolean;
   arrowDownAtLastLine(key: string): boolean;
@@ -160,8 +157,6 @@ export function SectionRow(props: {
         onChange={(value) => h().change(key, value)}
         onFocus={() => h().startEditing(key)}
         onBlur={(anchor) => h().blur(key, anchor)}
-        onBackspaceAtStart={() => h().backspaceAtStart(key)}
-        onDeleteAtEnd={() => h().deleteAtEnd(key)}
         onArrowUpAtFirstLine={() => h().arrowUpAtFirstLine(key)}
         onArrowDownAtLastLine={() => h().arrowDownAtLastLine(key)}
         onEscape={() => h().exitEditing(key)}

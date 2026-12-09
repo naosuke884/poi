@@ -244,24 +244,6 @@ describe("applySaved", () => {
     ]);
   });
 
-  it("保存中に保存済みのセクションどうしを結合し、id が前のセクションのものに変わったら、その id のままにする", () => {
-    // 保存中に a (id 1) と b (id 2) を、フォーカスのある b の key で結合した (id は前の a のもの)
-    const merged = { ...section("b", "1", "xy") };
-    const r = applySaved(
-      [merged],
-      [
-        { key: "a", id: "1", tagId: null },
-        { key: "b", id: "2", tagId: null },
-      ],
-      [row("1", "x"), row("2", "y")],
-      [
-        { id: "1", content: "x", tagId: null },
-        { id: "2", content: "y", tagId: null },
-      ],
-    );
-    expect(r.map((s) => [s.key, s.id])).toEqual([["b", "1"]]);
-  });
-
   it("期限切れで作られなかったもののうち、前回の保存の後にタグだけを変えていたものは外す (新しい期限で作り直さない)", () => {
     const r = applySaved(
       [{ ...section("a", "1", "x"), tagId: "home" }, section("b", "2", "y")],
@@ -298,19 +280,6 @@ describe("applySaved", () => {
     expect(r.map((s) => [s.key, s.tagId])).toEqual([
       ["a", null],
       ["b", "付け替えた"],
-    ]);
-  });
-
-  it("新しいセクションとして送ったものが、保存中に保存済みのセクションと結合されていたら、残した保存済みの id のままにする", () => {
-    // a を新しいセクションとして送っている間に、後ろの保存済みの b ("2") と結合した (key は a、id は b のもの)
-    const r = applySaved(
-      [section("a", "2", "xy")],
-      [{ key: "a", id: null, tagId: null }],
-      [row("new-1", "x")],
-      [{ id: "2", content: "y", tagId: null }],
-    );
-    expect(r.map((s) => [s.key, s.id, s.createdAt])).toEqual([
-      ["a", "2", "2026-09-01T00:00:00.000Z"],
     ]);
   });
 

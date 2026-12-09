@@ -447,16 +447,31 @@ describe("Board", () => {
     expect(editor().state.doc.toString()).toBe("p\n\n\n\nq");
   });
 
-  it("先頭で Backspace すると前のセクションとつながる", async () => {
-    await mount([{ content: "- a" }]);
+  it("先頭で Backspace しても末尾で Delete しても、隣のセクションとつながらず何も消えない", async () => {
+    await mount([{ content: "a" }]);
     await addSection();
-    await type("- b");
+    await type("b");
     await act(async () => editor().dispatch({ selection: EditorSelection.cursor(0) }));
     await key("Backspace");
-    expect(container.querySelectorAll("[data-section]")).toHaveLength(1);
-    expect(editor().state.doc.toString()).toBe("- a- b");
+    // ↑ で前のセクションの末尾へ移って Delete
+    await key("ArrowUp");
+    expect(editor().state.selection.main.head).toBe(1);
+    await key("Delete");
+    expect(sectionTexts()).toEqual(["a", "b"]);
     await waitForSave();
-    expect(puts.at(-1)).toEqual([{ id: "id-0", content: "- a- b" }]);
+    expect(puts.at(-1)).toEqual([
+      { id: "id-0", content: "a" },
+      { id: null, content: "b" },
+    ]);
+  });
+
+  it("空のセクションで Backspace / Delete しても、セクションは消えない", async () => {
+    await mount([{ content: "a" }]);
+    await addSection();
+    await key("Backspace");
+    await key("Delete");
+    expect(sectionTexts()).toEqual(["a", ""]);
+    expect(editor().state.doc.toString()).toBe("");
   });
 
   describe("作ったセクションを画面に収める", () => {
