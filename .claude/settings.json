@@ -1,4 +1,7 @@
 {
+  "permissions": {
+    "allow": ["mcp__Linear"]
+  },
   "enabledPlugins": {
     "linear@naosuke884-plugins": true,
     "web-design-guidelines@naosuke884-plugins": true,
