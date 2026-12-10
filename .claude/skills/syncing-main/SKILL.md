@@ -54,6 +54,7 @@ Look at what the pull changed (`git diff --stat ORIG_HEAD HEAD`):
 | `src/**`, `worker/**`, `shared/**` | nothing; HMR / worker reload |
 | `package-lock.json` | `npm install`, then `scripts/dev-server.sh restart` |
 | new file under `drizzle/` | `npm run db:migrate:local` (never `--remote`) |
-| `wrangler.jsonc`, `.dev.vars`, `vite.config.ts` | nothing; the server restarts itself |
+| `cloudflare.config.ts`, `.dev.vars`, `vite.config.ts` | nothing; the server restarts itself |
+| `.wrangler/state` exists and `.cloudflare/state` does not (local D1 from before the switch to cf) | `scripts/dev-server.sh stop`, `mkdir -p .cloudflare && mv .wrangler/state .cloudflare/state`, then start it again (the layout is the same, so the user's local accounts and notes carry over) |
 
 Then confirm the change is served, e.g. `curl -s "http://localhost:5173/<path of a changed src file>" | grep <new text>`, or a screenshot with the `verifying-in-app` skill. Tell the user to reload the page.

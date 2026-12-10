@@ -5,7 +5,7 @@ One Cloudflare Worker serves the Solid SPA and the Hono API, backed by D1 (see R
 
 ## Checks
 
-- Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build` before committing (CI runs the same). On a fresh clone run `typecheck` first: it generates `worker-configuration.d.ts`, which `lint` needs.
+- Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build` before committing (CI runs the same). On a fresh clone run `typecheck` first: it generates `.cloudflare/types/index.d.ts`, which `lint` needs.
 - `npm run lint:fix` formats and autofixes. `npm run lint:jev` sends code to an external API and is not part of CI; treat its findings as candidates.
 
 ## Branches and merging

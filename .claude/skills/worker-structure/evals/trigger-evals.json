@@ -48,7 +48,7 @@
     "should_trigger": false
   },
   {
-    "query": "wrangler deploy したら本番が壊れた。ロールバックしたい",
+    "query": "cf deploy したら本番が壊れた。ロールバックしたい",
     "should_trigger": false
   },
   {

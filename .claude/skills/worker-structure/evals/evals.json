@@ -23,7 +23,7 @@
       "expected_output": "Second cron, branching handler, deletion function in auth context, tested.",
       "files": [],
       "assertions": [
-        "A daily cron expression is added to triggers.crons in wrangler.jsonc while keeping the existing hourly one",
+        "A daily cron expression is added as a triggers.scheduled entry in cloudflare.config.ts while keeping the existing hourly one",
         "The scheduled handler in worker/index.ts branches on controller.cron",
         "The deletion function lives in worker/auth/ (not in index.ts or board/)",
         "The deletion function takes db and now as parameters, and the handler stays a thin adapter",
@@ -35,14 +35,14 @@
       "id": 2,
       "name": "add-secret",
       "prompt": "これからメール送信に Resend を使う予定なので、RESEND_API_KEY を worker で使える secret として追加しておいて。まだ使う処理はなくていい。",
-      "expected_output": "Secret declared in env.d.ts, example file, auth config dummy Env; not in wrangler vars.",
+      "expected_output": "Secret declared as bindings.secret() in cloudflare.config.ts, example file, auth config dummy Env; no plaintext value in config; user told to set it in production before the deploy.",
       "files": [],
       "assertions": [
-        "RESEND_API_KEY's type is declared in worker/env.d.ts (merged into Env)",
+        "RESEND_API_KEY is declared as bindings.secret() in cloudflare.config.ts worker.env (or, if treated as optional, typed in worker/env.d.ts instead)",
         "RESEND_API_KEY is added to .dev.vars.example",
         "The dummy Env literal in better-auth.config.ts is updated so typecheck passes",
-        "The secret is not put in wrangler.jsonc vars (no plaintext secret in config)",
-        "Tells the user to set it with wrangler secret put (and in .dev.vars locally)",
+        "The secret is not put in cloudflare.config.ts as a plain-text binding (no plaintext secret in config)",
+        "Tells the user to set it with cf workers secrets update (and in .dev.vars locally), and that a declared secret missing in production stops the deploy",
         "npm run typecheck passes"
       ]
     }

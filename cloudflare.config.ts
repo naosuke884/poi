@@ -1,0 +1,66 @@
+import { bindings, defineConfig, triggers } from "cf/config";
+
+export default defineConfig({
+  worker: {
+    name: "poi",
+    compatibilityDate: "2026-08-27",
+    compatibilityFlags: ["nodejs_compat"],
+    entrypoint: "./worker/index.ts",
+    // メンテナの本番ドメイン (ゾーンが同じアカウントにあること)。入口を 1 つにするため workers.dev の URL は無効化している。
+    // セルフホストするときは自分のドメインに置き換えるか、domains を消して workersDev を true にする
+    domains: ["poinote.app"],
+    workersDev: false,
+    observability: { enabled: true },
+    assets: {
+      // 静的アセットに無いパスは Worker に渡す (worker/site/pages.ts が index.html を返し、知らないパスは 404 にする)。
+      // "single-page-application" だと存在しないパスにも index.html を 200 で返してしまう (ソフト 404。issue #141)
+      notFoundHandling: "none",
+      // /index.html・/landing.html を / や /landing へ転送しない (既定の auto-trailing-slash は転送する)。
+      // Service Worker の precache は /index.html を取りに行くが、転送されると / (Worker) がランディング
+      // (landing.html) を返し、板などのページの代わりに出る空の HTML がランディングになってしまう (issue #157)
+      htmlHandling: "none",
+      // / は、ログイン済み (セッション Cookie がある) なら板 (/board) へ 302 で転送するため Worker を通す
+      // (worker/site/pages.ts。issue #156)。パターンはパス全体との一致なので /* ではなく / だけに効く
+      runWorkerFirst: ["/", "/api/*"],
+    },
+    // 期限切れメモの物理削除 (worker/index.ts の scheduled ハンドラ) を毎時 0 分に実行する
+    triggers: [triggers.scheduled({ schedule: "0 * * * *" })],
+    env: {
+      ASSETS: bindings.assets(),
+      // 値はローカルでは .dev.vars、本番では Worker のシークレット (`npx cf workers secrets update <名前> --worker poi`) から入る。
+      // ここに書いたものしか .dev.vars から渡らず、本番に無ければデプロイが止まる。
+      // 任意のもの (TYPESAFE_API_KEY・BETTER_AUTH_URL) は、本番に無くてもデプロイできるよう書かず、型だけ worker/env.d.ts に置く
+      BETTER_AUTH_SECRET: bindings.secret(),
+      GOOGLE_CLIENT_ID: bindings.secret(),
+      GOOGLE_CLIENT_SECRET: bindings.secret(),
+      // メンテナの本番 D1 の id。セルフホストするときは `npx cf d1 create --name poi` で作った自分の id に置き換え
+      // (package.json の db:migrate:* の id も)、`npm run db:migrate:remote` でマイグレーションを適用する。
+      // Google の OAuth クライアントには `https://<ドメイン>/api/auth/callback/google` を redirect URI として追加する
+      DB: bindings.d1({ name: "poi", id: "95b1e126-5ae4-418a-8b4f-0c9de8c4533d" }),
+      // API のレート制限 (worker/rate-limit.ts、worker/index.ts で付ける)。数えるのは Cloudflare のロケーションごと。
+      // namespace はアカウント内で一意な整数 (同じ値の binding はカウンタを共有する)。ダッシュボードでの設定は要らない。
+      // period は 10 か 60 秒しか選べない。しきい値は HAY-34 で決めたもの
+      // PUT /api/board: ユーザーごと。自動保存は入力停止から 1 秒待つので、普通に書いていれば 10 秒で 10 回ほど
+      BOARD_RATE_LIMITER: bindings.rateLimit({
+        namespace: "1001",
+        simple: { limit: 20, period: 10 },
+      }),
+      // POST / PATCH / DELETE /api/tags: ユーザーごと。1002 は使わない (以前の SETTINGS_RATE_LIMITER の id。
+      // 前の版の Worker がまだ動いている間に同じ id を使うと、別の上限のカウンタと混ざる)
+      TAGS_RATE_LIMITER: bindings.rateLimit({
+        namespace: "1005",
+        simple: { limit: 30, period: 60 },
+      }),
+      // POST /api/link-preview: ユーザーごと (板を開くたびに、見えているリンクの数だけ来る)
+      LINK_PREVIEW_RATE_LIMITER: bindings.rateLimit({
+        namespace: "1004",
+        simple: { limit: 60, period: 60 },
+      }),
+      // /api/auth/*: IP アドレスごと (未ログインでも来るのでユーザーでは数えられない)
+      AUTH_RATE_LIMITER: bindings.rateLimit({
+        namespace: "1003",
+        simple: { limit: 30, period: 60 },
+      }),
+    },
+  },
+});

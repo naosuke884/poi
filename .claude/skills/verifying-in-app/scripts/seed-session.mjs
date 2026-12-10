@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Signs a fixed local test user into poi without Google OAuth.
 //
-// Inserts the user (once) and a fresh session row into the LOCAL D1 (.wrangler/state), then signs
+// Inserts the user (once) and a fresh session row into the LOCAL D1 (.cloudflare/state), then signs
 // the session token with BETTER_AUTH_SECRET from .dev.vars the same way Better Auth does
 // (HMAC-SHA256, base64, "<token>.<sig>", URL-encoded) so the worker's getSession accepts it.
 //
@@ -13,6 +13,8 @@ import { execFileSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+
+import config from "../../../../cloudflare.config.ts";
 
 const { values } = parseArgs({
   options: {
@@ -47,7 +49,8 @@ const sql = [
    FROM user WHERE email = ${q(values.email)};`,
 ].join("\n");
 
-execFileSync("npx", ["wrangler", "d1", "execute", "poi", "--local", "--command", sql], {
+// cf's D1 commands take the database id, not its name (a name would open a separate, empty local DB)
+execFileSync("npx", ["cf", "d1", "raw", config.worker.env.DB.id, "--local", "--sql", sql], {
   stdio: ["ignore", "ignore", "inherit"],
 });
 

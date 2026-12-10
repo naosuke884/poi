@@ -31,7 +31,7 @@
         "The expand migration copies existing revision values into the new column (UPDATE backfill), so open tabs' saves are not all rejected as stale",
         "No public API field name (such as tagId in PUT /api/board) or exported constant is renamed",
         "Does not edit any existing migration file in drizzle/",
-        "Did not run any remote wrangler command or deploy"
+        "Did not run any remote cf command or deploy"
       ]
     },
     {

@@ -1,6 +1,6 @@
 # PR ごと / main への push ごとに lint と typecheck と単体テストと build を回し、壊れていないことを機械的に確認する。
 # a11y job では実際に描画したページを axe で検査し、アクセシビリティ違反があれば落とす。
-# `npm run typecheck` は `wrangler types` を含むが、これは wrangler.jsonc からローカルで型を生成するだけなので
+# `npm run typecheck` は `cf workers types` を含むが、これは cloudflare.config.ts からローカルで型を生成するだけなので
 # Cloudflare の認証情報は不要 (secrets 無しで動く)。
 name: CI
 
@@ -57,7 +57,7 @@ jobs:
             npx commitlint --from "$BEFORE" --to "$AFTER" --verbose
           fi
 
-      # typecheck が wrangler types で worker-configuration.d.ts (gitignore 済み) を作るので、それを読む lint (vp check の型検査) より前に回す
+      # typecheck が cf workers types で .cloudflare/types/index.d.ts (gitignore 済み) を作るので、それを読む lint (vp check の型検査) より前に回す
       - run: npm run typecheck
 
       - run: npm run lint
