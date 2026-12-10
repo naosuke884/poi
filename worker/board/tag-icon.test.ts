@@ -3,6 +3,7 @@ import { describe, expect } from "vite-plus/test";
 
 import { test } from "../d1-test";
 import { createDb } from "../db";
+import { tagIcon } from "./schema";
 import { chooseTagIcon, tagIconKey } from "./tag-icon";
 
 type Reply = { answer: unknown; status?: number } | "network" | "timeout";
@@ -133,5 +134,38 @@ describe.concurrent("chooseTagIcon", () => {
     expect(await choose("あれ", jev)).toBe(TAG_ICON_FALLBACK);
     expect(await choose("これ", jev)).toBe(TAG_ICON_FALLBACK);
     expect(jev.asked()).toEqual(["あれ", "これ"]);
+  });
+
+  it.for([
+    ["Figma ", "brand-figma"],
+    ["notion", "brand-notion"],
+    ["SLACK", "brand-slack"],
+  ] as const)(
+    "名前がブランドと一致すれば、問い合わせもキャッシュもせずにロゴにする (%s)",
+    async ([name, logo], { choose, db }) => {
+      const jev = fakeJev();
+      expect(await choose(name, jev)).toBe(logo);
+      expect(jev.sent).toHaveLength(0);
+      expect(await createDb(db).select().from(tagIcon).all()).toEqual([]);
+    },
+  );
+
+  it("キーが無くても、名前がブランドと一致すればロゴにする", async ({ choose }) => {
+    expect(await choose("Slack", fakeJev(), { noKey: true })).toBe("brand-slack");
+  });
+
+  it.for(["フィグマ", "Slack 連携"])(
+    "ブランドと完全には一致しない名前 (%s) は、今までどおり問い合わせる",
+    async (name, { choose }) => {
+      const jev = fakeJev({ [tagIconKey(name)]: choice("work") });
+      expect(await choose(name, jev)).toBe("work");
+      expect(jev.asked()).toEqual([tagIconKey(name)]);
+    },
+  );
+
+  it("ロゴは Jev の候補に入れない", async ({ choose }) => {
+    const jev = fakeJev();
+    await choose("買い物", jev);
+    expect(Object.keys(jev.sent[0]!.body.questions.icon.criteria)).not.toContain("brand-slack");
   });
 });

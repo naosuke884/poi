@@ -25,7 +25,7 @@ export const TAG_MAX_LENGTH = 20;
 
 // タグのアイコン。登録したとき (と名前を変えたとき) に、名前に合うものをサーバが選ぶ (worker/board/tag-icon.ts)。
 // 値はモデルに選ばせる候補の説明 (この文を読んで選ぶので、どんな名前のタグに合うかを書く)。
-// 形は src/routes/board/-components/board/TagIcon.tsx に置く
+// 形は src/components/TagIcon.tsx に置く
 export const TAG_ICONS = {
   home: "家、住まい、家のこと、引っ越し",
   cleaning: "家事、掃除、洗濯",
@@ -210,7 +210,16 @@ export const TAG_ICONS = {
   recycle: "リサイクル、再利用",
   other: "上のどれにも当てはまらない",
 } as const;
-export type TagIcon = keyof typeof TAG_ICONS;
+// 名前 (worker/board/tag-icon.ts の tagIconKey) がキーと完全に一致したタグに付けるブランドのロゴ。
+// TAG_ICONS に入れて Jev に選ばせないのは、「デザイン」のように関係がありそうなだけの名前にもロゴが付きうるため
+export const TAG_BRAND_ICONS = {
+  figma: "brand-figma",
+  notion: "brand-notion",
+  slack: "brand-slack",
+} as const;
+export type TagIcon =
+  | keyof typeof TAG_ICONS
+  | (typeof TAG_BRAND_ICONS)[keyof typeof TAG_BRAND_ICONS];
 /** アイコンを選べなかったとき (選ぶ仕組みが無い・失敗した・どれにも当てはまらない) のアイコン */
 export const TAG_ICON_FALLBACK: TagIcon = "other";
 
