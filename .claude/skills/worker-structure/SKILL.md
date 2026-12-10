@@ -5,7 +5,7 @@ description: How poi's backend (worker/, a Hono app on a Cloudflare Worker) and 
 
 # Worker structure
 
-`worker/` is one Hono app deployed as a Cloudflare Worker (`wrangler.jsonc` `main: ./worker/index.ts`).
+`worker/` is one Hono app deployed as a Cloudflare Worker (`cloudflare.config.ts` `entrypoint: "./worker/index.ts"`).
 It is split into **contexts**, one directory per domain, each owning its routes, schema, and logic.
 Only the glue that wires contexts together sits at the root.
 
@@ -14,7 +14,7 @@ This way a context can be read, tested, and deleted as a unit, and the root stay
 ```
 worker/
   index.ts      app wiring: authMiddleware, /api/auth/*, route mounting, notFound, scheduled, ApiType
-  rate-limit.ts rateLimit middleware over the Workers Rate Limiting bindings (wrangler.jsonc ratelimits), applied in index.ts
+  rate-limit.ts rateLimit middleware over the Workers Rate Limiting bindings (cloudflare.config.ts bindings.rateLimit), applied in index.ts
   validate.ts   validate(target, schema): the zod validator that every context's routes use (400 { error, issues })
   db.ts         createDb / Db / merged schema (every context's schema.ts spread into one)
   types.ts      AppEnv (Bindings: Env, Variables: auth / user / session)
@@ -97,44 +97,42 @@ Two places set them, because Cloudflare serves static assets without running the
 
 | Responses | Where | What |
 |---|---|---|
-| `/api/*` (everything in `run_worker_first`) | `app.use("/api/*", secureHeaders(...))` in `worker/index.ts`, before `authMiddleware` so 401s, 404s and Better Auth's handler get it too | Hono defaults (nosniff, `Referrer-Policy: no-referrer`, COOP / CORP same-origin, ...) with `X-Frame-Options: DENY`; HSTS turned off (`strictTransportSecurity: false`). No CSP (JSON only). |
-| Everything else (`index.html`, `/assets/*`, `sw.js`, images, video, and the pages `site/pages.ts` serves, which pass on the headers of the `ASSETS.fetch("/")` response) | `public/_headers` (Vite copies it to `dist/client`; Cloudflare's asset server applies it and never serves the file) | `Content-Security-Policy` (enforced), `X-Frame-Options: DENY`, nosniff, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` |
+| `/api/*` (everything in `runWorkerFirst`) | `app.use("/api/*", secureHeaders(...))` in `worker/index.ts`, before `authMiddleware` so 401s, 404s and Better Auth's handler get it too | Hono defaults (nosniff, `Referrer-Policy: no-referrer`, COOP / CORP same-origin, ...) with `X-Frame-Options: DENY`; HSTS turned off (`strictTransportSecurity: false`). No CSP (JSON only). |
+| Everything else (`index.html`, `/assets/*`, `sw.js`, images, video, and the pages `site/pages.ts` serves, which pass on the headers of the `ASSETS.fetch("/")` response) | `public/_headers` (Vite copies it to the build's assets; Cloudflare's asset server applies it and never serves the file) | `Content-Security-Policy` (enforced), `X-Frame-Options: DENY`, nosniff, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` |
 
 - Keep `X-Frame-Options` identical in both (a test in `worker/index.test.ts` compares them). HSTS is set by the Cloudflare zone (SSL/TLS → Edge Certificates, which also overrides any HSTS the Worker or `_headers` would send), so neither sets it; change its max-age there.
 - The CSP is `script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`, enforced since HAY-36: the browser blocks a violating script / object / base / frame / form and logs it to the console (there is no report endpoint). No `style-src` (HAY-171 dropped `style-src 'self'`: CodeMirror's style-mod injects `<style>` elements, which it would block, and patching style-mod was not worth it) and no `default-src` (images from Google avatars, same-origin fetches and media are not restricted). `base-uri` is `'self'`, not `'none'`, because modern-screenshot (「画像にする」) sets a same-origin `<base>` to resolve fonts in CSS. `X-Frame-Options: DENY` stays for browsers that ignore `frame-ancestors`.
-- Before changing the CSP (or adding something it might block), verify against the built app: **`npm run dev` (Vite) does not apply `_headers`**, only `wrangler dev` on the build does:
+- Before changing the CSP (or adding something it might block), verify against the built app: **`npm run dev` (Vite) does not apply `_headers`**, only `vp preview` on the build does:
   ```sh
   npm run build
-  npx wrangler dev --config dist/poi/wrangler.json --port 8788 --persist-to .wrangler/state   # the build's config, the dev server's local D1
-  curl -sI http://localhost:8788/ | grep -i content-security
+  npx vp preview --port 4173 --strictPort   # the build in local workerd, the dev server's local D1
+  curl -sI http://localhost:4173/ | grep -i content-security
   ```
-  Then drive the pages with the Playwright sidecar (`verifying-in-app`, seed the session with `--origin http://localhost:8788`) and look for `securitypolicyviolation` events / CSP console messages. Stop it afterwards; `--config dist/poi/...` without `--persist-to` uses an empty D1 in `dist/poi/.wrangler`.
+  Then drive the pages with the Playwright sidecar (`verifying-in-app`, seed the session with `--origin http://localhost:4173`) and look for `securitypolicyviolation` events / CSP console messages. Stop it afterwards.
 - A new header for `/api/*` goes in the `secureHeaders` options; for pages, in `_headers`. Don't set page headers from the Worker: `/` and other assets never reach it.
 
 ## Pages (`site/`)
 
-`wrangler.jsonc` has `not_found_handling: "none"`, so a path with no static asset (`/terms`, `/privacy`, `/nope`, `/login`) reaches the Worker, and `app.notFound` hands non-`/api` paths to `servePage` (`site/pages.ts`).
+`cloudflare.config.ts` has `notFoundHandling: "none"`, so a path with no static asset (`/terms`, `/privacy`, `/nope`, `/login`) reaches the Worker, and `app.notFound` hands non-`/api` paths to `servePage` (`site/pages.ts`).
 It returns index.html with 200 for `PAGE_PATHS` (`shared/site.ts`), `/sitemap.xml` built from `PAGE_PATHS` (`site/sitemap.ts`), 301 for `PAGE_REDIRECTS` and trailing slashes, a bare 404 for paths with an extension, and index.html with 404 for anything else (no soft 404s). `/` itself is a static asset and never reaches the Worker.
 When adding a route under `src/routes`, add its path to `PAGE_PATHS` (the sitemap follows), or to `PAGE_REDIRECTS` if it only redirects; `site/pages.test.ts` fails otherwise.
 
 ## Scheduled work (Cron)
 
-- Crons are declared in `wrangler.jsonc` `triggers.crons` (currently `"0 * * * *"`) and all go to the one `scheduled` handler in `worker/index.ts`.
+- Crons are declared in `cloudflare.config.ts` `triggers` (currently `triggers.scheduled({ schedule: "0 * * * *" })`) and all go to the one `scheduled` handler in `worker/index.ts`.
 - Keep the handler a thin adapter: build the db with `createDb(env.DB)`, pass `new Date(controller.scheduledTime)`, call the context functions (`sweepExpiredMemos` in `board/sweep.ts`, `deleteExpiredAuthRecords` in `auth/sweep.ts`) as separate jobs so one failing does not skip the others, `console.log` each result, and `console.error` + rethrow on failure so Cron Events shows it (Workers Logs via `observability`). The function takes `db` and `now` so tests and other callers can reuse it.
-- A job with its own schedule (e.g. "once a day") gets its own expression in `triggers.crons`; don't fold it into the hourly sweep — that silently changes the frequency the user asked for and mixes two jobs' logs. Branch on `controller.cron` in the handler (constants for each expression, `console.warn` on an unknown one), and put the job's function in the context that owns the table (sessions → `auth/`) with a D1-backed test next to it, like `board/sweep.ts`.
-- Run it locally with the steps in the comment above `scheduled` (`npm run dev` (Vite) cannot trigger crons):
+- A job with its own schedule (e.g. "once a day") gets its own `triggers.scheduled(...)` entry; don't fold it into the hourly sweep — that silently changes the frequency the user asked for and mixes two jobs' logs. Branch on `controller.cron` in the handler (constants for each expression, `console.warn` on an unknown one), and put the job's function in the context that owns the table (sessions → `auth/`) with a D1-backed test next to it, like `board/sweep.ts`.
+- Run it locally against the dev server (`npm run dev`), as in the comment above `scheduled`:
   ```sh
-  npm run build
-  npx wrangler dev --config wrangler.jsonc --assets dist/client --test-scheduled --port 8788
-  curl "http://localhost:8788/__scheduled?cron=0+*+*+*+*"   # prints "Ran scheduled event"; the handler's log line appears in wrangler's output
+  curl -X POST "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?worker=poi" \
+    -H "Content-Type: application/json" -d '{"cron":"0 * * * *"}'   # {"success":true,...}; the handler's log line appears in the dev server's output
   ```
-  Use a port other than 5173 (the dev server) and stop it afterwards. wrangler's bundler resolves `@shared/*` through the root `tsconfig.json` `paths`. `/__scheduled` is in `assets.run_worker_first` for this.
 
 ## Env, bindings, secrets
 
-- `Env` is generated into `worker-configuration.d.ts` by `wrangler types` (git-ignored; `npm run typecheck` and `npm run cf-typegen` regenerate it). After adding a binding to `wrangler.jsonc`, rerun it instead of typing the binding by hand.
-- Secrets are not in `wrangler.jsonc`: declare their types in `worker/env.d.ts` (merged into `Env`), add the name to `.dev.vars.example`, set them locally in `.dev.vars` and in production with `npx wrangler secret put <NAME>`. Also add a dummy value to the `Env` literal in `better-auth.config.ts` (a required secret missing there fails `npm run typecheck`).
-- Rate limits are `ratelimits` bindings in `wrangler.jsonc` (no dashboard setup; `namespace_id` is any account-unique integer, `period` is 10 or 60 s), applied with `rateLimit(...)` in `worker/index.ts`: `/api/auth/*` per IP (`cf-connecting-ip`, before `authMiddleware`; only writes and the OAuth callback, never `get-session` and other GETs, which every page load and tab focus sends), `PUT /api/board`, `POST` / `PATCH` / `DELETE /api/tags` and `POST /api/link-preview` per user (after it). A new write endpoint gets its own binding and `app.on(...)` line there. `index.test.ts` passes fake limiters in its `Env`; add one there for a new binding.
+- `Env` is generated into `.cloudflare/types/index.d.ts` by `cf workers types` from `cloudflare.config.ts` `worker.env` (git-ignored; `npm run typecheck`, `npm run cf-typegen` and the dev server regenerate it). After adding a binding, rerun it instead of typing the binding by hand.
+- A required secret is `NAME: bindings.secret()` in `cloudflare.config.ts` `worker.env` (only declared secrets reach the Worker from `.dev.vars`, and a deploy stops if production lacks one). An optional one is not declared there (it would fail the deploy where it is unset); type it in `worker/env.d.ts` instead. Either way, add the name to `.dev.vars.example`, set it locally in `.dev.vars` and in production with `npx cf workers secrets update <NAME> --worker poi --text <value>`. Also add a dummy value to the `Env` literal in `better-auth.config.ts` (a required secret missing there fails `npm run typecheck`).
+- Rate limits are `bindings.rateLimit(...)` in `cloudflare.config.ts` (no dashboard setup; `namespace` is any account-unique integer, `period` is 10 or 60 s), applied with `rateLimit(...)` in `worker/index.ts`: `/api/auth/*` per IP (`cf-connecting-ip`, before `authMiddleware`; only writes and the OAuth callback, never `get-session` and other GETs, which every page load and tab focus sends), `PUT /api/board`, `POST` / `PATCH` / `DELETE /api/tags` and `POST /api/link-preview` per user (after it). A new write endpoint gets its own binding and `app.on(...)` line there. `index.test.ts` passes fake limiters in its `Env`; add one there for a new binding.
 - Access bindings only through `c.env` (routes) or the handler's `env` (scheduled); there is no global env.
 
 ## Imports
@@ -154,5 +152,5 @@ When adding a route under `src/routes`, add its path to `PAGE_PATHS` (the sitema
 
 ## After changing worker/ or shared/
 
-1. If you renamed or moved a file, `grep -rn "<old path or name>" src worker shared *.ts wrangler.jsonc` — comments across the repo cite worker paths (e.g. `worker/board/routes.ts` in `shared/constants.ts`), and `drizzle.config.ts` lists schema files.
+1. If you renamed or moved a file, `grep -rn "<old path or name>" src worker shared *.ts` — comments across the repo cite worker paths (e.g. `worker/board/routes.ts` in `shared/constants.ts`), and `drizzle.config.ts` lists schema files.
 2. Make `npm run typecheck && npm run lint && npm test && npm run build` pass. `typecheck` also checks src against the new `ApiType`, so a changed response shape surfaces there.

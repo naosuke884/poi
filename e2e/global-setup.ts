@@ -13,7 +13,7 @@ const PERSISTENCE_EMAIL = "e2e-persistence@example.com";
 // Google OAuth を通さずにログインする仕組みは verifying-in-app skill の seed-session.mjs を使う
 // (.dev.vars の BETTER_AUTH_SECRET でセッションに署名するので、.dev.vars が必要)
 export default function globalSetup() {
-  execFileSync("npx", ["wrangler", "d1", "migrations", "apply", "poi", "--local"], {
+  execFileSync("npm", ["run", "db:migrate:local"], {
     stdio: ["ignore", "ignore", "inherit"],
   });
   mkdirSync(dirname(STORAGE_STATE), { recursive: true });

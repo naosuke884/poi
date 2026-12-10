@@ -6,7 +6,7 @@ dist
 !.dev.vars.example
 *.local
 .DS_Store
-worker-configuration.d.ts
+.cloudflare
 .claude/worktrees
 # Claude Code の各自の設定 (*.local では settings.local.json に当たらない)
 .claude/settings.local.json

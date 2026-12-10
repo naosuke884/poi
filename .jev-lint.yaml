@@ -4,7 +4,7 @@
 
 files: [src, worker, shared, scripts, package.json, AGENTS.md]
 # 生成物は名前やコメントを人が決めていないので判定しても直せない
-exclude: [worker/auth/schema.ts, worker-configuration.d.ts]
+exclude: [worker/auth/schema.ts, .cloudflare/types/index.d.ts]
 
 # poi にない言語(go / python / rust / moonbit / vibe / sqlc)のルールは載せない。
 # markdown の文章品質ルール(document-is-slop など)は記事向けで、AGENTS.md やスキルのような参照文書を誤検知するので入れない。

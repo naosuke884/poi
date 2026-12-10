@@ -128,11 +128,11 @@ export default defineConfig({
   plugins: lazyPlugins(() => [
     solid(),
     cloudflare(),
-    // ランディングや使い方などを HTML にした landing.html・docs/guide.html などを dist/client に出す (issue #157)。
+    // ランディングや使い方などを HTML にした landing.html・docs/guide.html などをクライアントの出力先に出す (issue #157)。
     // VitePWA の precache に入るよう前に置く
     prerenderPages(),
-    // PWA: manifest.webmanifest と Service Worker (sw.js) を dist/client に生成する。
-    // cloudflare() がクライアントを dist/client に出力した後 (closeBundle) に動くので、この順で置く
+    // PWA: manifest.webmanifest と Service Worker (sw.js) をクライアントの出力先に生成する。
+    // cloudflare() がクライアントを出力した後 (closeBundle) に動くので、この順で置く
     VitePWA({
       // 新しい SW はユーザーが「リロード」を押すまで待機させる (prompt)。
       // autoUpdate (skipWaiting + clientsClaim) だと旧 precache が即座に消え、開いたままの旧ページの
@@ -174,14 +174,14 @@ export default defineConfig({
         // og.png は SNS のクローラー向け (index.html の og:image)。アプリでは使わないので precache しない
         globIgnores: ["og.png"],
         // ナビゲーションは index.html にフォールバック (SPA)。
-        // /api/* (認証付き) と /__scheduled (Cron のローカル実行) は SW を介さずネットワークへ。
+        // /api/* (認証付き) は SW を介さずネットワークへ。
         // 拡張子付きのパス (/og.png をブラウザで直接開いたときなど) もフォールバックせずネットワークへ
         navigateFallback: "/index.html",
         // / (末尾が / の URL) は precache の landing.html で返す (ランディングを描いた HTML。issue #157)。
         // precache の照合は navigateFallback より先なので、/ だけがこちらになる。
         // /docs/guide は Workbox の cleanURLs (既定で有効) が .html を補って precache の docs/guide.html で返す
         directoryIndex: LANDING_HTML,
-        navigateFallbackDenylist: [/^\/api\//, /^\/__scheduled/, /\.[a-z0-9]+$/i],
+        navigateFallbackDenylist: [/^\/api\//, /\.[a-z0-9]+$/i],
         // runtimeCaching は定義しない: precache 対象外 (= /api/* を含む) は SW がキャッシュせず
         // そのままネットワークに流れる (NetworkOnly 相当)。認証付きレスポンスをキャッシュ事故させないため
       },

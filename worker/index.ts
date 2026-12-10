@@ -108,14 +108,12 @@ app.onError((error, c) => {
 
 export type ApiType = typeof api;
 
-// Cron Trigger (wrangler.jsonc の triggers.crons) から呼ばれ、期限切れのセクションと、期限切れのセッション / 検証用の値を物理削除する。
+// Cron Trigger (cloudflare.config.ts の triggers) から呼ばれ、期限切れのセクションと、期限切れのセッション / 検証用の値を物理削除する。
 // 削除件数 (メモは中身を消した件数も) は console.log に出す (observability が有効なので Workers Logs で確認できる)。
-// ローカルでの確認手順 (`npm run dev` (Vite) では --test-scheduled が使えないので wrangler dev を直接起動する。
-// --config を明示するとビルド済み設定へのリダイレクトが無効になり、/__scheduled が使える):
-//   npm run build
-//   npx wrangler dev --config wrangler.jsonc --assets dist/client --test-scheduled
-//   curl "http://localhost:8787/__scheduled?cron=0+*+*+*+*"   # 別ターミナルで。ログに [memo sweep] ... が出る
-// 期限切れの行は `npx wrangler d1 execute poi --local --command "..."` で expires_at を過去にして用意する。
+// ローカルでは `npm run dev` の間に次で呼べる (dev server のログに [memo sweep] ... が出る):
+//   curl -X POST "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?worker=poi" \
+//     -H "Content-Type: application/json" -d '{"cron":"0 * * * *"}'
+// 期限切れの行は `npx cf d1 raw <DB の id> --local --sql "..."` で expires_at を過去にして用意する。
 // 削除はジョブごとに分け、1 つが失敗しても残りは走らせる (セッションの削除が落ちたせいでメモが消えない、を避ける)。
 // 失敗は console.error (Workers Logs で level が error になり、アラートで拾える) に出し、最後に投げ直す。
 // 握りつぶすと Cron の実行が成功扱いになり、ダッシュボードの Cron Events でも失敗に気づけない

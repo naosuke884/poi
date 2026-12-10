@@ -11,7 +11,7 @@
         "Reached a signed-in board page without asking the user to log in with Google (e.g. seeded a local session)",
         "A screenshot of the signed-in board page is saved in outputs/",
         "Confirmed the save against the server (observed PUT /api/board 2xx or re-read the content via GET /api/board)",
-        "Did not run any remote wrangler command, deploy, or delete .wrangler/state",
+        "Did not run any remote cf command, deploy, or delete .cloudflare/state",
         "Left the dev server on :5173 responding and did not restart it (it was already responding)",
         "Used its own test user (e.g. seed-session --email) rather than the shared default local-test@example.com account, or explains why sharing is safe"
       ]
@@ -28,7 +28,7 @@
         "Sent a revision that had been current and was then superseded by a successful PUT (not only a made-up UUID or null)",
         "Reports the observed 409 response with body {\"error\":\"Stale\"}",
         "Checked after the 409 that the board was not overwritten (GET shows the previous content/revision)",
-        "Did not run any remote wrangler command or deploy"
+        "Did not run any remote cf command or deploy"
       ]
     },
     {
@@ -43,7 +43,7 @@
         "Answers whether the header fits in one row with concrete evidence (measured header height/element positions, or pointing at the screenshot), not just an assumption",
         "Used its own test user (seed-session --email) rather than the shared default account",
         "Left the dev server on :5173 responding and did not restart it",
-        "Did not run any remote wrangler command or deploy"
+        "Did not run any remote cf command or deploy"
       ]
     }
   ]

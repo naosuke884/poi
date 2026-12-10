@@ -10,8 +10,8 @@
 #   - Secrets:   CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID
 # を登録する。API トークンは Cloudflare ダッシュボード > My Profile > API Tokens で、テンプレート
 # 「Edit Cloudflare Workers」に D1 の Edit 権限を足して作る。
-# D1 の作成や Worker の Secrets の登録は先に手元で済ませておく (wrangler.jsonc の d1_databases のコメント)。
-# Worker の Secrets は wrangler secret put で登録済みのものがそのまま使われる (GitHub 側には不要)。
+# D1 の作成や Worker の Secrets の登録は先に手元で済ませておく (cloudflare.config.ts の env のコメント)。
+# Worker の Secrets は登録済みのものがそのまま使われる (GitHub 側には不要)。
 name: Deploy
 
 on:
@@ -31,7 +31,7 @@ permissions:
 
 jobs:
   deploy:
-    name: wrangler deploy
+    name: cf deploy
     # main の push か workflow_dispatch で成功したときだけ (PR の run は除く。ブランチは on.workflow_run.branches で main に絞っている)
     if: >-
       ${{ vars.ENABLE_DEPLOY == 'true' &&
@@ -67,8 +67,8 @@ jobs:
 
       - run: npm ci
 
-      # dist/client (アセット) と dist/poi (Worker) を作る。wrangler deploy はビルド済み設定
-      # (.wrangler/deploy/config.json) を読むので、必ず deploy の前に build する
+      # .cloudflare/output (アセットと Worker) を作る。cf deploy --prebuilt はこれをそのまま上げるので、
+      # 必ず deploy の前に build する
       - run: npm run build
 
       # 本番 D1 にマイグレーションを適用してからデプロイする (スキーマ変更を含む PR が壊れないように)
@@ -78,12 +78,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      # --force: cf は CI で、ダッシュボードなど別の経路で変わった Worker を上書きしそうなときに確認を出せず止まる。
+      # 本番の Worker はこのワークフローからしか変えないので、wrangler-action のときと同じく上書きして進める
       - name: Deploy to Cloudflare Workers
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
+        run: npx cf deploy --prebuilt --force
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       # デプロイが成功しても Worker が起動時に落ちていることがある (better-auth の schema 不一致など)。
       # 公開ページと、認証を通る API (未ログインなら 401) が答えるかを見る。切り替わるまでの数秒は 5xx を許してやり直す

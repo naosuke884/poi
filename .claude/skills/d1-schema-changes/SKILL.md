@@ -5,7 +5,7 @@ description: How to change poi's database schema (Cloudflare D1 / SQLite via Dri
 
 # Changing the D1 schema
 
-The schema is TypeScript (Drizzle); drizzle-kit turns the diff into SQL files in `drizzle/`, and wrangler applies them.
+The schema is TypeScript (Drizzle); drizzle-kit turns the diff into SQL files in `drizzle/`, and `cf d1 migrations apply` applies them.
 Production runs **migrations first, then deploys the Worker**, so every migration must work with the Worker that is already running.
 Getting this wrong breaks production for everyone, and a pushed migration cannot be taken back — design the change before generating it.
 
@@ -17,7 +17,7 @@ Getting this wrong breaks production for everyone, and a pushed migration cannot
 | `worker/auth/schema.ts` | Better Auth tables (`user`, `session`, `account`, `verification`) | **No.** `npm run auth:schema` overwrites it (it is also excluded from lint and format in `vite.config.ts`) |
 | `drizzle.config.ts` | Points drizzle-kit at both schema files, output `./drizzle` | Rarely |
 | `drizzle/NNNN_<name>.sql` + `drizzle/meta/` | Generated migrations, snapshots, `_journal.json` | Only the `.sql`, only before it is pushed (see below) |
-| `wrangler.jsonc` `d1_databases` | `migrations_dir: "drizzle"` — wrangler reads the same files | No |
+| `package.json` `db:migrate:*` | `cf d1 migrations apply <D1 id> --dir drizzle` — cf reads the same files (the id is `worker.env.DB` in `cloudflare.config.ts`) | No |
 | `worker/db.ts` | Merges both schemas into the Drizzle client | When adding a new schema file |
 
 App tables reference `user.id` with `onDelete: "cascade"` so deleting a user deletes their data. Keep that for new per-user tables.
@@ -33,11 +33,11 @@ App tables reference `user.id` with `onDelete: "cascade"` so deleting a user del
    Never hand-write the `.sql`, snapshot, or `_journal.json` to get around a failing generate; the next generate diffs against the snapshot, so a hand-made one corrupts every later migration.
    Commit the `.sql`, the new `meta/NNNN_snapshot.json`, and the `_journal.json` change together, in the same commit as the code that needs them.
 3. Read the generated SQL. Check it against the rules below (especially: a table rebuild, a `NOT NULL` without default, a `DROP`).
-4. Apply to the local D1 used by `npm run dev` (`.wrangler/state`): `npm run db:migrate:local`. This runs against your existing local rows, which is the closest thing to production data you have.
+4. Apply to the local D1 used by `npm run dev` (`.cloudflare/state`): `npm run db:migrate:local`. This runs against your existing local rows, which is the closest thing to production data you have.
 5. Update code that depends on column order or lists columns (see "Code that must follow the schema").
 6. `npm run typecheck && npm run lint && npm test && npm run build`. `worker/board/routes.test.ts` applies every file in `drizzle/` to a fresh in-memory D1, so a migration that does not apply fails `npm test` (and CI).
 
-Never run `db:migrate:remote` or `wrangler deploy` yourself — the Deploy workflow does it after CI passes on main.
+Never run `db:migrate:remote` or `cf deploy` yourself — the Deploy workflow does it after CI passes on main.
 
 ### drizzle-kit prompts on renames
 
@@ -47,7 +47,7 @@ For a real rename, prefer expand/contract (below) over `RENAME COLUMN` — the r
 
 ## Production order: the old Worker sees the new schema
 
-`.github/workflows/deploy.yml` does `npm run build` → `npm run db:migrate:remote` → `wrangler deploy`.
+`.github/workflows/deploy.yml` does `npm run build` → `npm run db:migrate:remote` → `cf deploy --prebuilt`.
 Between the last two steps (and forever, if the deploy step fails), **the previous Worker runs against the new schema**.
 On top of that, installed PWAs keep sending requests shaped by the old client until they reload.
 
@@ -91,13 +91,13 @@ Deploys are serialized and never cancelled (`concurrency: deploy-production`) pr
 ## Code that must follow the schema
 
 - `worker/board/routes.ts`: the `insert(memo).select(...)` lists columns **in table-definition order** (a Drizzle constraint). Adding a `memo` column means adding it there in the same position.
-- `worker/board/sweep.ts` (hourly Cron, `triggers.crons` in `wrangler.jsonc`) clears the `content` of `memo` rows past `expires_at` (keeping the row so its id can't be recreated, HAY-60) and deletes them once `created_at` is older than the fixed retention (`MEMO_TTL_DAYS`, 30 days; `drizzle/0012` and `0013` capped older rows' `expires_at` to `created_at` + 30 days); both rely on `memo_expiresAt_idx`. Keep that column and index, and remember that rows cascade from `user`, not from the sweep.
+- `worker/board/sweep.ts` (hourly Cron, `triggers` in `cloudflare.config.ts`) clears the `content` of `memo` rows past `expires_at` (keeping the row so its id can't be recreated, HAY-60) and deletes them once `created_at` is older than the fixed retention (`MEMO_TTL_DAYS`, 30 days; `drizzle/0012` and `0013` capped older rows' `expires_at` to `created_at` + 30 days); both rely on `memo_expiresAt_idx`. Keep that column and index, and remember that rows cascade from `user`, not from the sweep.
 - `expires_at` is computed in code (`memoExpiresAt` in `shared/constants.ts`: `created_at` + `MEMO_TTL_DAYS`). Values the API validates (`BOARD_MAX_SECTIONS`, `BOARD_MAX_LENGTH`, `TAG_MAX_REGISTERED`, `TAG_MAX_LENGTH`) live in `shared/constants.ts`, not in DB constraints; if a new column has limits, put them there so the API and UI share them.
 - `worker/board/routes.test.ts` seeds `user` rows with raw SQL (`insert into user (id, name, email)`); a new `NOT NULL` column without a default on a seeded table breaks it.
 
 ## Never edit a pushed migration
 
-Once a migration is on main, production has applied it (wrangler records applied migrations by file name and never re-runs them).
+Once a migration is on main, production has applied it (the `d1_migrations` table records applied migrations by file name and they never re-run).
 Editing or renaming the file afterwards makes local, fresh test databases, and production disagree. Fix mistakes with a new migration.
 Before pushing, you may still regenerate: delete the unpushed `.sql` and snapshot, revert `_journal.json`, and run `db:generate` again.
 

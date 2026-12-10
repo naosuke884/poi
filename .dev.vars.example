@@ -1,4 +1,4 @@
-# cp .dev.vars.example .dev.vars して値を埋める (本番は `wrangler secret put <NAME>`)
+# cp .dev.vars.example .dev.vars して値を埋める (本番は `npx cf workers secrets update <NAME> --worker poi`)
 # openssl rand -base64 32 などで生成
 BETTER_AUTH_SECRET=change-me-to-a-random-32-byte-string
 # Google Cloud Console > APIs & Services > Credentials > OAuth 2.0 Client (Web application)

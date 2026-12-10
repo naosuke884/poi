@@ -5,7 +5,7 @@ import { provideRequestEvent } from "@solidjs/web/storage";
 import { App, Router } from "./router";
 
 export type PrerenderedPage = {
-  /** dist/client に出すファイル名 */
+  /** クライアントの出力先に出すファイル名 */
   file: string;
   /** #root に入れる HTML */
   markup: string;

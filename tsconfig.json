@@ -8,7 +8,7 @@
     { "path": "./tsconfig.worker-src-test.json" }
   ],
   // 型チェックは各 references の設定で行う (tsc --build)。ここの paths は、ルートの tsconfig.json しか読まないツール
-  // (drizzle-kit のスキーマ読み込み、wrangler dev の esbuild) でも worker/ の @shared/* を解決するため
+  // (drizzle-kit のスキーマ読み込みなど) でも worker/ の @shared/* を解決するため
   "compilerOptions": {
     "paths": { "@shared/*": ["./shared/*"] }
   }

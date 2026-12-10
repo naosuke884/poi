@@ -63,7 +63,7 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      // 古い dist/ のまま通らないよう、起動のたびにビルドし直す
+      // 古いビルドのまま通らないよう、起動のたびにビルドし直す
       command: `npm run build && npx vp preview --port ${PREVIEW_PORT} --strictPort`,
       url: `http://localhost:${PREVIEW_PORT}`,
       reuseExistingServer: !process.env.CI,

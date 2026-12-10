@@ -20,7 +20,7 @@ tail -n 50 /tmp/poi-dev-server.log   # recent output (`dev-server.sh logs` follo
 ```
 
 The dev container usually starts it on boot, so check `status` first and leave it running when you finish. Only `restart` when `status` shows it is not responding; other sessions use the same server, and a restart drops their connections.
-It runs `npm run dev` (= `vite`) in a supervised loop that restarts it if it exits. Vite serves the SPA and, through `@cloudflare/vite-plugin`, runs `worker/` in a local workerd with the bindings from `wrangler.jsonc` and secrets from `.dev.vars`.
+It runs `npm run dev` (= `vite`) in a supervised loop that restarts it if it exits. Vite serves the SPA and, through `@cloudflare/vite-plugin`, runs `worker/` in a local workerd with the bindings from `cloudflare.config.ts` and secrets from `.dev.vars` (only those declared as `bindings.secret()` there).
 The port is fixed (`strictPort`), so a second `npm run dev` fails instead of moving to 5174. Always go through the script.
 
 What picks up changes by itself (checked in the log):
@@ -29,22 +29,22 @@ What picks up changes by itself (checked in the log):
 |---|---|---|
 | `src/**` | Vite HMR | none; reload the page |
 | `worker/**`, `shared/**` | `hmr update /@id/virtual:cloudflare/worker-entry` (worker reloaded) | none |
-| `.dev.vars`, `wrangler.jsonc`, `vite.config.ts` | `server restarted.` | none; wait a few seconds |
+| `.dev.vars`, `cloudflare.config.ts`, `vite.config.ts` | `server restarted.` | none; wait a few seconds |
 | New migration under `drizzle/` | nothing | `npm run db:migrate:local` (no restart needed) |
 | `status` says the supervisor runs but :5173 does not respond (workerd crashed or hung) | | `scripts/dev-server.sh restart` |
 
 ## 2. Local D1
 
-Local data lives in `.wrangler/state/v3/d1/` (gitignored), shared by the dev server and `wrangler d1 ... --local`, so writes from either side show up in the other immediately.
+Local data lives in `.cloudflare/state/v3/d1/` (gitignored), shared by the dev server and `cf d1 ... --local`, so writes from either side show up in the other immediately.
 
 ```sh
-npx wrangler d1 migrations list poi --local   # "No migrations to apply!" when up to date
+npx cf d1 migrations list 95b1e126-5ae4-418a-8b4f-0c9de8c4533d --dir drizzle --local   # [] when up to date
 npm run db:migrate:local                       # apply pending ones (after pulling or adding a migration)
-npx wrangler d1 execute poi --local --command "select id, email from user"
+npx cf d1 raw 95b1e126-5ae4-418a-8b4f-0c9de8c4533d --local --sql "select id, email from user"
 ```
 
-Always pass `--local`. Without it wrangler targets the production D1. Never run `db:migrate:remote`, `--remote`, or `deploy`.
-Do not delete `.wrangler/state`: it also holds the user's own local accounts and notes.
+cf's D1 commands take the database id (`worker.env.DB` in `cloudflare.config.ts`); the name `poi` would open a separate, empty local DB. Always pass `--local`. Without it cf targets the production D1. Never run `db:migrate:remote`, `--remote`, or `deploy`.
+Do not delete `.cloudflare/state`: it also holds the user's own local accounts and notes.
 Schema changes themselves are the `d1-schema-changes` skill's job.
 
 ## 3. Sign in without Google
@@ -122,7 +122,7 @@ PUT replaces the whole board and returns 409 when `revision` is not the current 
 ## 5b. Production build (chunks, Service Worker, offline)
 
 The dev server serves unbundled modules and registers no Service Worker, so questions like "which chunks does this page download?" or "does it start offline from the precache?" need the production build.
-`npx vp preview --port 4173 --strictPort` (after `npm run build`; run it in the background) serves `dist/` through the same local workerd and local D1, and the `seed-session.mjs` cookie works there too (cookies are not per port).
+`npx vp preview --port 4173 --strictPort` (after `npm run build`; run it in the background) serves the build (`.cloudflare/output`) through the same local workerd and local D1, and the `seed-session.mjs` cookie works there too (cookies are not per port).
 - List what a page fetched: `performance.getEntriesByType("resource")` in `page.evaluate` (name, `startTime`, `responseEnd`) shows both which chunks loaded and whether requests ran in parallel.
 - Offline: load the page once, `await navigator.serviceWorker.ready`, then `page.context().setOffline(true)` and `page.reload()`. `caches.keys()` / `caches.open(n).keys()` list the precached files.
 - Throttle with CDP (`page.context().newCDPSession(page)`, `Network.emulateNetworkConditions`) to compare load times; preview serves uncompressed, so absolute numbers are pessimistic.
@@ -142,4 +142,4 @@ For anything else (an HTML report, a server on another port), use the `open-in-b
 ## Clean up
 
 - Leave the dev server running (restart it if you stopped it).
-- Test users can stay; to remove one with its sessions and notes: `npx wrangler d1 execute poi --local --command "delete from user where email = 'local-test@example.com'"` (sessions and memos cascade).
+- Test users can stay; to remove one with its sessions and notes: `npx cf d1 raw 95b1e126-5ae4-418a-8b4f-0c9de8c4533d --local --sql "delete from user where email = 'local-test@example.com'"` (sessions and memos cascade).

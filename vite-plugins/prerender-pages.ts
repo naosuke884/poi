@@ -93,7 +93,7 @@ function routeCss(chunks: Map<string, ChunkInfo>, source: string): string[] {
   return [...css];
 }
 
-/** HTML が読み込む CSS (dist/client からの相対パス) */
+/** HTML が読み込む CSS (クライアントの出力先からの相対パス) */
 const linkedCss = (html: string) =>
   [...html.matchAll(/<link rel="stylesheet"[^>]*href="\/([^"]+)"/g)].map(([, file]) => file!);
 

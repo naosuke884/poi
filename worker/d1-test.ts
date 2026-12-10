@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { test as base } from "vite-plus/test";
-import { getPlatformProxy } from "wrangler";
 
 /** drizzle/ の migration をファイル名の順にすべて流す */
 async function applyMigrations(db: D1Database) {
@@ -14,17 +14,23 @@ async function applyMigrations(db: D1Database) {
 }
 
 /**
- * `db` を使うテストごとに、migration だけ流した空のローカル D1 (wrangler の getPlatformProxy。workerd の SQLite で、
+ * `db` を使うテストごとに、migration だけ流した空のローカル D1 (Miniflare。workerd の SQLite で、
  * 1 文あたりのバインド数 100 などの上限も本番と同じくかかる) を立て、テストが終わったら捨てる。
  * ファイルで 1 つを共有して beforeEach で消す形だと、消し忘れた表の行が次のテストに残り、テストの順で結果が変わる。
  * 立てて migration を流すのは 1 回 0.3 秒ほど
  */
 // oxlint-disable-next-line no-empty-pattern -- Vitest はフィクスチャの依存を第 1 引数の分割代入から読むので、依存が無くても {} が要る
 export const test = base.extend("db", async ({}, { onCleanup }) => {
-  const proxy = await getPlatformProxy<Env>({ persist: false });
-  onCleanup(() => proxy.dispose());
-  await applyMigrations(proxy.env.DB);
-  return proxy.env.DB;
+  // cloudflare.config.ts を読む @cloudflare/vitest-pool-workers は使わない。テストを workerd の中で動かすので、
+  // node で動かしている他のテスト (src の純粋な関数を読むものなど) と同じ project に置けない。
+  // テストが要るのは D1 だけなので、D1 だけを持つ空の Worker を立てる
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({ modules: true, script: "export default {}", d1Databases: ["DB"] }),
+  );
+  onCleanup(() => mf.dispose());
+  const db = await mf.getD1Database("DB");
+  await applyMigrations(db);
+  return db;
 });
 
 /**

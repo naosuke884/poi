@@ -12,7 +12,7 @@ test.setup(
   "テストユーザーでログインする",
   { sessions: ["user"] },
   async ({ app, browser, screen, session }) => {
-    execFileSync("npx", ["wrangler", "d1", "migrations", "apply", "poi", "--local"], {
+    execFileSync("npm", ["run", "db:migrate:local"], {
       stdio: ["ignore", "ignore", "inherit"],
     });
     const cookie = execFileSync(
