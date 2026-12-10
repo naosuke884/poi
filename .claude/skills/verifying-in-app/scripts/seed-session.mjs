@@ -14,7 +14,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
-import config from "../../../../cloudflare.config.ts";
+import { D1_DATABASE_ID } from "../../../../cloudflare.config.ts";
 
 const { values } = parseArgs({
   options: {
@@ -49,8 +49,8 @@ const sql = [
    FROM user WHERE email = ${q(values.email)};`,
 ].join("\n");
 
-// cf's D1 commands take the database id, not its name (a name would open a separate, empty local DB)
-execFileSync("npx", ["cf", "d1", "raw", config.worker.env.DB.id, "--local", "--sql", sql], {
+// cf の D1 のコマンドは DB の名前ではなく id を取る (名前を渡すと別の空のローカル DB を開く)
+execFileSync("npx", ["cf", "d1", "raw", D1_DATABASE_ID, "--local", "--sql", sql], {
   stdio: ["ignore", "ignore", "inherit"],
 });
 

@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { test as base } from "vite-plus/test";
 
+import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS } from "../cloudflare.config";
+
 /** drizzle/ の migration をファイル名の順にすべて流す */
 async function applyMigrations(db: D1Database) {
   for (const file of readdirSync("drizzle")
@@ -25,7 +27,13 @@ export const test = base.extend("db", async ({}, { onCleanup }) => {
   // node で動かしている他のテスト (src の純粋な関数を読むものなど) と同じ project に置けない。
   // テストが要るのは D1 だけなので、D1 だけを持つ空の Worker を立てる
   const mf = new Miniflare(
-    convertV4MiniflareOptions({ modules: true, script: "export default {}", d1Databases: ["DB"] }),
+    convertV4MiniflareOptions({
+      compatibilityDate: COMPATIBILITY_DATE,
+      compatibilityFlags: COMPATIBILITY_FLAGS,
+      modules: true,
+      script: "export default {}",
+      d1Databases: ["DB"],
+    }),
   );
   onCleanup(() => mf.dispose());
   const db = await mf.getD1Database("DB");
