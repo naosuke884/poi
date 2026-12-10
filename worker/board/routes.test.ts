@@ -474,25 +474,25 @@ describe.concurrent("タグ", () => {
       board,
       otherBoard,
     }) => {
-      const asked = fakeJev({ react: "code" });
+      const asked = fakeJev({ vim: "code" });
       try {
         board.tagEnv.TYPESAFE_API_KEY = "key";
         otherBoard.tagEnv.TYPESAFE_API_KEY = "key";
-        const id = await board.tags.addId("React");
-        expect((await otherBoard.tags.add("react")).body.tags).toEqual([
-          { id: expect.any(String), name: "react", icon: "code" },
+        const id = await board.tags.addId("Vim");
+        expect((await otherBoard.tags.add("vim")).body.tags).toEqual([
+          { id: expect.any(String), name: "vim", icon: "code" },
         ]);
         await board.tags.remove(id);
-        expect((await board.tags.add("React")).body.tags).toEqual([
-          { id: expect.any(String), name: "React", icon: "code" },
+        expect((await board.tags.add("Vim")).body.tags).toEqual([
+          { id: expect.any(String), name: "Vim", icon: "code" },
         ]);
         const other = await board.tags.addId("その他");
-        expect((await board.tags.rename(other, "REACT")).body.tags).toContainEqual({
+        expect((await board.tags.rename(other, "VIM")).body.tags).toContainEqual({
           id: other,
-          name: "REACT",
+          name: "VIM",
           icon: "code",
         });
-        expect(asked).toEqual(["react", "その他"]);
+        expect(asked).toEqual(["vim", "その他"]);
       } finally {
         vi.unstubAllGlobals();
       }
