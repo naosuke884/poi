@@ -1,10 +1,19 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 
+// メンテナの本番 D1 の id。セルフホストするときは `npx cf d1 create --name poi` で作った自分の id に置き換え
+// (package.json の db:migrate:* の id も)、`npm run db:migrate:remote` でマイグレーションを適用する
+export const D1_DATABASE_ID = "95b1e126-5ae4-418a-8b4f-0c9de8c4533d";
+
+// worker/d1-test.ts のテスト用の D1 も同じ設定で立てる
+export const COMPATIBILITY_DATE = "2026-08-27";
+export const COMPATIBILITY_FLAGS = ["nodejs_compat"];
+
 export default defineConfig({
-  worker: {
+  // mode は Vite の dev server で "development"、ビルド (デプロイするもの) で "production"
+  worker: ({ mode }) => ({
     name: "poi",
-    compatibilityDate: "2026-08-27",
-    compatibilityFlags: ["nodejs_compat"],
+    compatibilityDate: COMPATIBILITY_DATE,
+    compatibilityFlags: COMPATIBILITY_FLAGS,
     entrypoint: "./worker/index.ts",
     // メンテナの本番ドメイン (ゾーンが同じアカウントにあること)。入口を 1 つにするため workers.dev の URL は無効化している。
     // セルフホストするときは自分のドメインに置き換えるか、domains を消して workersDev を true にする
@@ -28,15 +37,18 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       // 値はローカルでは .dev.vars、本番では Worker のシークレット (`npx cf workers secrets update <名前> --worker poi`) から入る。
-      // ここに書いたものしか .dev.vars から渡らず、本番に無ければデプロイが止まる。
-      // 任意のもの (TYPESAFE_API_KEY・BETTER_AUTH_URL) は、本番に無くてもデプロイできるよう書かず、型だけ worker/env.d.ts に置く
+      // ここに書いたものしか .dev.vars から渡らず、本番に無ければデプロイが止まる
       BETTER_AUTH_SECRET: bindings.secret(),
+      // Google の OAuth クライアントには `https://<ドメイン>/api/auth/callback/google` を redirect URI として追加する
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
-      // メンテナの本番 D1 の id。セルフホストするときは `npx cf d1 create --name poi` で作った自分の id に置き換え
-      // (package.json の db:migrate:* の id も)、`npm run db:migrate:remote` でマイグレーションを適用する。
-      // Google の OAuth クライアントには `https://<ドメイン>/api/auth/callback/google` を redirect URI として追加する
-      DB: bindings.d1({ name: "poi", id: "95b1e126-5ae4-418a-8b4f-0c9de8c4533d" }),
+      // 任意のものは dev server でだけ書く (無ければ警告だけ出る)。ビルドにも書くと、本番に無いときデプロイが止まる。
+      // 型は worker/env.d.ts に置く
+      ...(mode === "development" && {
+        TYPESAFE_API_KEY: bindings.secret(),
+        BETTER_AUTH_URL: bindings.secret(),
+      }),
+      DB: bindings.d1({ name: "poi", id: D1_DATABASE_ID }),
       // API のレート制限 (worker/rate-limit.ts、worker/index.ts で付ける)。数えるのは Cloudflare のロケーションごと。
       // namespace はアカウント内で一意な整数 (同じ値の binding はカウンタを共有する)。ダッシュボードでの設定は要らない。
       // period は 10 か 60 秒しか選べない。しきい値は HAY-34 で決めたもの
@@ -62,5 +74,5 @@ export default defineConfig({
         simple: { limit: 30, period: 60 },
       }),
     },
-  },
+  }),
 });
