@@ -75,11 +75,11 @@ describe.concurrent("chooseTagIcon", () => {
     ["選択でない答え", { answer: { type: "score", score: 0.9 } }],
     ["エラーの応答", { ...choice("work", 1), status: 500 }],
   ] as const)("%sは使わない", async ([, reply], { choose }) => {
-    expect(await choose("x", fakeJev({ x: reply }))).toBe(TAG_ICON_FALLBACK);
+    expect(await choose("メモ", fakeJev({ メモ: reply }))).toBe(TAG_ICON_FALLBACK);
   });
 
   it("通信できなくても例外を投げない", async ({ choose }) => {
-    expect(await choose("x", fakeJev({ x: "network" }))).toBe(TAG_ICON_FALLBACK);
+    expect(await choose("メモ", fakeJev({ メモ: "network" }))).toBe(TAG_ICON_FALLBACK);
   });
 
   it("一度答えた名前は、問い合わせずに前の答えを使う", async ({ choose }) => {
@@ -94,11 +94,11 @@ describe.concurrent("chooseTagIcon", () => {
   it("大文字と小文字や前後の空白だけが違う名前は、正規化した名前で 1 度だけ問い合わせる", async ({
     choose,
   }) => {
-    const jev = fakeJev({ react: choice("code") });
-    expect(await choose("React", jev)).toBe("code");
-    expect(await choose("REACT", jev)).toBe("code");
-    expect(await choose(" react ", jev)).toBe("code");
-    expect(jev.asked()).toEqual(["react"]);
+    const jev = fakeJev({ vim: choice("code") });
+    expect(await choose("Vim", jev)).toBe("code");
+    expect(await choose("VIM", jev)).toBe("code");
+    expect(await choose(" vim ", jev)).toBe("code");
+    expect(jev.asked()).toEqual(["vim"]);
   });
 
   it.for([
@@ -140,6 +140,11 @@ describe.concurrent("chooseTagIcon", () => {
     ["Figma ", "brand-figma"],
     ["notion", "brand-notion"],
     ["SLACK", "brand-slack"],
+    ["Linear", "brand-linear"],
+    ["google drive", "brand-google-drive"],
+    ["VS Code", "brand-vscode"],
+    ["gh", "brand-github"],
+    ["Twitter", "brand-x"],
   ] as const)(
     "名前がブランドと一致すれば、問い合わせもキャッシュもせずにロゴにする (%s)",
     async ([name, logo], { choose, db }) => {
@@ -154,7 +159,7 @@ describe.concurrent("chooseTagIcon", () => {
     expect(await choose("Slack", fakeJev(), { noKey: true })).toBe("brand-slack");
   });
 
-  it.for(["フィグマ", "Slack 連携"])(
+  it.for(["フィグマ", "ギットハブ", "drive", "Slack 連携"])(
     "ブランドと完全には一致しない名前 (%s) は、今までどおり問い合わせる",
     async (name, { choose }) => {
       const jev = fakeJev({ [tagIconKey(name)]: choice("work") });
