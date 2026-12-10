@@ -1,4 +1,4 @@
-import { TAG_ICON_FALLBACK, TAG_ICONS, type TagIcon } from "@shared/constants";
+import { TAG_BRAND_ICONS, TAG_ICON_FALLBACK, TAG_ICONS, type TagIcon } from "@shared/constants";
 import { eq } from "drizzle-orm";
 
 import type { Db } from "../db";
@@ -22,7 +22,8 @@ export function tagIconKey(name: string): string {
 }
 
 /**
- * タグの名前に合うアイコン。一度 Jev が答えた名前 (tagIconKey が同じもの) は、問い合わせずに前の答えを使う。
+ * タグの名前に合うアイコン。名前が TAG_BRAND_ICONS のキーと一致すればそのロゴ (Jev に問い合わせず、キャッシュもしない)。
+ * 一度 Jev が答えた名前 (tagIconKey が同じもの) は、問い合わせずに前の答えを使う。
  * キーが無い・通信できない・答えが使えないときは TAG_ICON_FALLBACK (例外は投げない:
  * アイコンが選べなくても、タグの登録は失敗させない)。このときはキャッシュしない (一時的な失敗の other を
  * 残すと、その名前はずっと other のままになる)。
@@ -35,6 +36,11 @@ export async function chooseTagIcon(
   fetcher: typeof fetch = fetch,
 ): Promise<TagIcon> {
   const key = tagIconKey(name);
+  // キャッシュより先に見る (キャッシュにある名前は、そのアイコンが TAG_ICONS から消えない限り聞き直さないので、
+  // 後から対応表に足したブランドの名前がロゴにならない)
+  if (Object.hasOwn(TAG_BRAND_ICONS, key)) {
+    return TAG_BRAND_ICONS[key as keyof typeof TAG_BRAND_ICONS];
+  }
   const cached = await db
     .select({ icon: tagIcon.icon })
     .from(tagIcon)
