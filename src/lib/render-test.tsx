@@ -36,7 +36,7 @@ export function actSync(fn: () => unknown = () => {}) {
 /**
  * テスト用の本物のルーター (メモリ上の履歴)。ページのルートは持たず、どのパスへも移れる。
  * WithRouter の中に描いた部品はルーターの文脈で動く (パスに関係なく children をそのまま描く)。
- * path() は今のパス、state.loads は最初の表示の後に表示中のデータを取り直した (revalidate) 回数
+ * path() は今のパス (クエリを含む)、back() はブラウザの「戻る」、state.loads は最初の表示の後に表示中のデータを取り直した (revalidate) 回数
  */
 export function createTestRouter(initialPath = "/") {
   const history = memoryHistory(initialPath);
@@ -69,5 +69,5 @@ export function createTestRouter(initialPath = "/") {
     );
   }
   // 移った先は画面より先に履歴に出る (移る前の確認 (useBeforeLeave) を挟んだときなど)
-  return { WithRouter, path: () => history.get(), state };
+  return { WithRouter, path: () => history.get(), back: () => history.back(), state };
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { act, actSync, mount as mountUi } from "@/lib/render-test";
+import { act, actSync, createTestRouter, mount as mountUi } from "@/lib/render-test";
 
 import type { Tag } from "./data/tags";
 
@@ -79,7 +79,20 @@ function Probe(props: { initial: Tag[]; userId: string; readOnly: boolean }) {
 }
 
 let unmount = () => {};
+// 開き直しても URL (クエリ) が残るよう、テストの間は同じルーターで描く
+let router: ReturnType<typeof createTestRouter>;
+/** userId の板として、initial の一覧から始める (前に描いたものは外す) */
+function open(initial: Tag[], readOnly = false, userId = "u") {
+  unmount();
+  ({ unmount } = mountUi(() => (
+    <router.WithRouter>
+      <Probe initial={initial} userId={userId} readOnly={readOnly} />
+    </router.WithRouter>
+  )));
+  return act();
+}
 beforeEach(() => {
+  router = createTestRouter("/board");
   resetTagFilterForTest();
   server.tags = [];
   server.seq = 0;
@@ -95,9 +108,7 @@ afterEach(() => {
 /** サーバに names のタグを登録した状態で、その一覧から始める */
 async function mount(names: string[] = [], { readOnly = false } = {}) {
   server.tags = names.map((name) => ({ id: `t${++server.seq}`, name, icon: "home" }));
-  const initial = server.tags;
-  ({ unmount } = mountUi(() => <Probe initial={initial} userId="u" readOnly={readOnly} />));
-  await act();
+  await open(server.tags, readOnly);
 }
 const names = () => hook.tags().map((t) => t.name);
 const idOf = (name: string) => server.tags.find((t) => t.name === name)!.id;
@@ -174,6 +185,51 @@ describe("useBoardTags", () => {
     expect(names()).toEqual(["旅行"]);
   });
 
+  it("絞り込みを切り替えると URL のクエリを置き換え、「すべて」ではクエリを付けない", async () => {
+    await mount(["家"]);
+    actSync(() => hook.setFilter({ kind: "tag", tagId: idOf("家") }));
+    expect(router.path()).toBe(`/board?tag=${idOf("家")}`);
+    actSync(() => hook.setFilter({ kind: "untagged" }));
+    expect(router.path()).toBe("/board?tag=none");
+    // 履歴に積んでいないので、戻っても絞り込みを遡らない
+    actSync(() => router.back());
+    expect(router.path()).toBe("/board?tag=none");
+    actSync(() => hook.setFilter({ kind: "all" }));
+    expect(router.path()).toBe("/board");
+  });
+
+  it("URL のクエリがあれば、最後に選んだ絞り込みよりそちらで開く", async () => {
+    await mount(["家"]);
+    actSync(() => hook.setFilter({ kind: "tag", tagId: idOf("家") }));
+    router = createTestRouter("/board?tag=none");
+    await open(server.tags);
+    expect(hook.filter()).toEqual({ kind: "untagged" });
+  });
+
+  it("URL のクエリが無ければ最後に選んだ絞り込みで開き、URL もそれに合わせる", async () => {
+    await mount(["家"]);
+    actSync(() => hook.setFilter({ kind: "tag", tagId: idOf("家") }));
+    router = createTestRouter("/board");
+    await open(server.tags);
+    expect(hook.filter()).toEqual({ kind: "tag", tagId: idOf("家") });
+    expect(router.path()).toBe(`/board?tag=${idOf("家")}`);
+  });
+
+  it("URL のクエリのタグが一覧に無ければ「すべて」で開き、クエリを外す", async () => {
+    router = createTestRouter("/board?tag=gone");
+    await mount(["家"]);
+    expect(hook.filter()).toEqual({ kind: "all" });
+    expect(router.path()).toBe("/board");
+  });
+
+  it("同じタブで別のアカウントに切り替えたら、前のアカウントが選んだ URL のクエリでは開かず、クエリを外す", async () => {
+    await mount(["家"]);
+    actSync(() => hook.setFilter({ kind: "untagged" }));
+    await open(server.tags, false, "v");
+    expect(hook.filter()).toEqual({ kind: "all" });
+    expect(router.path()).toBe("/board");
+  });
+
   it("名前を変えても、そのタグで絞り込んだまま", async () => {
     await mount(["買い物"]);
     actSync(() => hook.setFilter({ kind: "tag", tagId: idOf("買い物") }));
@@ -219,11 +275,6 @@ describe("useBoardTags", () => {
   it("オフラインの閲覧では、キャッシュの一覧に無いタグでの絞り込みも覚えておき、つながったら戻す", async () => {
     const home = { id: "t-home", name: "家", icon: "home" as const };
     const trip = { id: "t-trip", name: "旅行", icon: "home" as const };
-    const open = async (initial: Tag[], readOnly: boolean) => {
-      unmount();
-      ({ unmount } = mountUi(() => <Probe initial={initial} userId="u" readOnly={readOnly} />));
-      await act();
-    };
     await open([home, trip], false);
     actSync(() => hook.setFilter({ kind: "tag", tagId: "t-trip" }));
     // キャッシュの一覧は「旅行」を登録する前のもの

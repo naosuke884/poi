@@ -252,8 +252,8 @@ function NavigateProbe() {
   return null;
 }
 
-/** sections の板を userId (既定はログイン中のユーザー u) の板として開く */
-async function mount(sections: Partial<BoardSection>[], userId = "u") {
+/** sections の板を userId (既定はログイン中のユーザー u) の板として、path (既定は /) で開く */
+async function mount(sections: Partial<BoardSection>[], userId = "u", path = "/") {
   const initial = sections.map((s, position) => ({
     id: `id-${position}`,
     userId: "u",
@@ -267,7 +267,7 @@ async function mount(sections: Partial<BoardSection>[], userId = "u") {
   })) as BoardSection[];
   initialSections = initial;
   server = { revision: "r0", sections: initial };
-  router = createTestRouter();
+  router = createTestRouter(path);
   await render(userId);
 }
 
@@ -1490,6 +1490,14 @@ describe("Board: タグでの絞り込み", () => {
     expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物"]);
   });
 
+  it("URL のクエリの絞り込みで開き、そのタグのメモが無くてもそのタブを選んで出す", async () => {
+    register("買い物", "家");
+    await mount([{ content: "- 牛乳", tagId: idOf("買い物") }], "u", `/board?tag=${idOf("家")}`);
+    expect(filterLabels()).toEqual(["すべて", "買い物", "家"]);
+    expect(filterButton("家").getAttribute("aria-pressed")).toBe("true");
+    expect(container.textContent).toContain("「家」のメモはまだありません。");
+  });
+
   it("タブの無いタグを付けたら、並びを変えずにそのタブを末尾に足し、すぐに絞り込める", async () => {
     register("買い物", "家");
     await mount([
@@ -2306,6 +2314,19 @@ describe("Board: 保存できないとき (HAY-54)", () => {
     confirmAnswer = true;
     await navigateAway();
     expect(currentPath()).toBe("/docs/guide");
+  });
+
+  it("オフラインで保存できていなくても、絞り込みの切り替え (URL のクエリだけが変わる) は確かめない", async () => {
+    register("買い物");
+    await mount([{ content: "- a", tagId: idOf("買い物") }, { content: "- b" }], "u", "/board");
+    onLine = false;
+    await addSection();
+    await type("- c");
+    await waitForSave();
+
+    await filterBy("買い物");
+    expect(confirmations).toEqual([]);
+    expect(currentPath()).toBe(`/board?tag=${idOf("買い物")}`);
   });
 
   it("端末がオフラインになったら、自動保存の前でもページを移る前に確かめる", async () => {
