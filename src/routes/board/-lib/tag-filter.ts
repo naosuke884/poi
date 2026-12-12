@@ -164,9 +164,14 @@ export function untagBlankSections(sections: EditableSection[]): EditableSection
 // 切り替えたとき、前のアカウントで選んだ絞り込みで開かないようにするため
 let last: { userId: string; filter: TagFilter } | null = null;
 
-/** userId が最後に選んだ絞り込み。まだ選んでいない (最後に選んだのが別のユーザー) なら「すべて」 */
-export function rememberedFilter(userId: string): TagFilter {
-  return last?.userId === userId ? last.filter : ALL_SECTIONS;
+/**
+ * userId の板を開くときの絞り込み。URL のクエリにあればそれ (再読み込みしても保つ)、無ければ最後に選んだもの。
+ * このタブで最後に選んだのが別のユーザーなら、クエリがあっても「すべて」: アカウントを切り替えても URL は
+ * そのまま残るので、クエリは前のアカウントで選んだものかもしれない
+ */
+export function openingFilter(userId: string, inQuery: TagFilter | null): TagFilter {
+  if (last !== null && last.userId !== userId) return ALL_SECTIONS;
+  return inQuery ?? last?.filter ?? ALL_SECTIONS;
 }
 
 /** userId が絞り込みを選んだことを覚える */
@@ -177,4 +182,24 @@ export function rememberFilter(userId: string, filter: TagFilter) {
 /** テスト用: 絞り込みを「すべて」に戻す (モジュールに残るので、テストの間で持ち越さないように) */
 export function resetTagFilterForTest() {
   last = null;
+}
+
+// URL のクエリでの絞り込み: 「すべて」はクエリなし、タグは ?tag=<id>、「タグなし」は ?tag=none。
+// 「タグなし」を別のキー (?untagged) にしないのは、2 つのキーが食い違う URL を作れないようにするため。
+// タグの id は UUID なので none とは重ならない
+const UNTAGGED_QUERY = "none";
+
+/** URL のクエリ (query) が表す絞り込み。クエリに無ければ null */
+export function filterInQuery(
+  query: Record<string, string | string[] | undefined>,
+): TagFilter | null {
+  const tag = query.tag;
+  if (typeof tag !== "string" || tag === "") return null;
+  return tag === UNTAGGED_QUERY ? { kind: "untagged" } : { kind: "tag", tagId: tag };
+}
+
+/** 絞り込みを URL のクエリにしたもの (useSearchParams の setter に渡す。null はキーを消す) */
+export function queryOfFilter(filter: TagFilter): { tag: string | null } {
+  if (filter.kind === "all") return { tag: null };
+  return { tag: filter.kind === "untagged" ? UNTAGGED_QUERY : filter.tagId };
 }

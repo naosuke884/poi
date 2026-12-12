@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { act, actSync, mount as mountUi } from "@/lib/render-test";
+import { act, actSync, createTestRouter, mount as mountUi } from "@/lib/render-test";
 
 import type { Tag } from "./data/tags";
 
@@ -96,7 +96,12 @@ afterEach(() => {
 async function mount(names: string[] = [], { readOnly = false } = {}) {
   server.tags = names.map((name) => ({ id: `t${++server.seq}`, name, icon: "home" }));
   const initial = server.tags;
-  ({ unmount } = mountUi(() => <Probe initial={initial} userId="u" readOnly={readOnly} />));
+  const router = createTestRouter("/board");
+  ({ unmount } = mountUi(() => (
+    <router.WithRouter>
+      <Probe initial={initial} userId="u" readOnly={readOnly} />
+    </router.WithRouter>
+  )));
   await act();
 }
 const names = () => hook.tags().map((t) => t.name);
@@ -221,7 +226,12 @@ describe("useBoardTags", () => {
     const trip = { id: "t-trip", name: "旅行", icon: "home" as const };
     const open = async (initial: Tag[], readOnly: boolean) => {
       unmount();
-      ({ unmount } = mountUi(() => <Probe initial={initial} userId="u" readOnly={readOnly} />));
+      const router = createTestRouter("/board");
+      ({ unmount } = mountUi(() => (
+        <router.WithRouter>
+          <Probe initial={initial} userId="u" readOnly={readOnly} />
+        </router.WithRouter>
+      )));
       await act();
     };
     await open([home, trip], false);

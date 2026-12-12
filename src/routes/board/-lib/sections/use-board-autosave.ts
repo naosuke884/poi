@@ -384,8 +384,12 @@ export function useBoardAutosave(options: {
       "オフラインのため未保存の変更を保存できません。このページを離れると変更は失われます。移動しますか?",
     );
   };
+  // クエリだけを変える移動 (絞り込みの切り替え) は、板に留まって unmount もしないので確かめない
+  const staysOnPage = (to: string | number, from: string) =>
+    typeof to === "string" && new URL(to, "http://localhost").pathname === from;
   useBeforeLeave((e) => {
-    if (!readOnly && !e.defaultPrevented && confirmLeave()) e.preventDefault();
+    if (readOnly || e.defaultPrevented || staysOnPage(e.to, e.from.pathname)) return;
+    if (confirmLeave()) e.preventDefault();
   });
 
   return { update, saveState };

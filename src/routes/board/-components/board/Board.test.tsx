@@ -1805,6 +1805,90 @@ describe("Board: タグでの絞り込み", () => {
     expect(shown()).toEqual(["c", "d"]);
   });
 
+  /** このタブを再読み込みする (URL はそのまま、モジュールに覚えていた絞り込みは消える) */
+  const reload = async (userId = "u") => {
+    resetTagFilterForTest();
+    await render(userId);
+  };
+
+  it("絞り込みを切り替えると URL のクエリに書き、「すべて」に戻すとクエリを消す (HAY-262)", async () => {
+    register("仕事");
+    await mount([{ content: "- a", tagId: idOf("仕事") }, { content: "- b" }]);
+    expect(router.path()).toBe("/");
+    await filterBy("仕事");
+    expect(router.path()).toBe(`/?tag=${idOf("仕事")}`);
+    await filterBy("タグなし");
+    expect(router.path()).toBe("/?tag=none");
+    await filterBy("すべて");
+    expect(router.path()).toBe("/");
+    // クエリを変えても、表示中のデータ (板) は取り直さない
+    expect(router.state.loads).toBe(0);
+  });
+
+  it("再読み込みしても、選んでいた絞り込みのタブを選んで開く (HAY-262)", async () => {
+    register("仕事");
+    await mount([{ content: "- a", tagId: idOf("仕事") }, { content: "- b" }]);
+    await filterBy("タグなし");
+    await reload();
+    expect(filterButton("タグなし").getAttribute("aria-pressed")).toBe("true");
+    expect(shown()).toEqual(["b"]);
+  });
+
+  it("再読み込みしたとき、選んでいたタブのメモが無くても、そのタブを選んで開く (HAY-262)", async () => {
+    register("仕事");
+    await mount([{ content: "- a", tagId: idOf("仕事") }, { content: "- b" }]);
+    await filterBy("仕事");
+    initialSections = initialSections.map((s) => ({ ...s, tagId: null }));
+    await reload();
+    expect(filterLabels()).toEqual(["すべて", "タグなし", "仕事"]);
+    expect(filterButton("仕事").getAttribute("aria-pressed")).toBe("true");
+    expect(shown()).toEqual([]);
+  });
+
+  it("URL のクエリのタグが登録に無ければ「すべて」で開き、クエリも消す (HAY-262)", async () => {
+    register("仕事");
+    await mount([{ content: "- a", tagId: idOf("仕事") }, { content: "- b" }]);
+    router = createTestRouter("/board?tag=gone");
+    await reload();
+    expect(filterButton("すべて").getAttribute("aria-pressed")).toBe("true");
+    expect(shown()).toEqual(["a", "b"]);
+    expect(router.path()).toBe("/board");
+  });
+
+  it("読めないクエリ (空や、タグが 2 つ) なら「すべて」で開き、クエリも消す (HAY-262)", async () => {
+    register("仕事", "家");
+    await mount([
+      { content: "- a", tagId: idOf("仕事") },
+      { content: "- b", tagId: idOf("家") },
+    ]);
+    for (const path of ["/board?tag=", `/board?tag=${idOf("仕事")}&tag=${idOf("家")}`]) {
+      router = createTestRouter(path);
+      await reload();
+      expect(filterButton("すべて").getAttribute("aria-pressed")).toBe("true");
+      expect(router.path()).toBe("/board");
+    }
+  });
+
+  it("クエリなしで板に移ったら、最後に選んだ絞り込みで開き、URL のクエリも合わせる (HAY-262)", async () => {
+    register("仕事");
+    await mount([{ content: "- a", tagId: idOf("仕事") }, { content: "- b" }]);
+    await filterBy("仕事");
+    await act(async () => unmount());
+    router = createTestRouter("/board");
+    await render();
+    expect(filterButton("仕事").getAttribute("aria-pressed")).toBe("true");
+    expect(router.path()).toBe(`/board?tag=${idOf("仕事")}`);
+  });
+
+  it("別のアカウントに切り替えたら、URL のクエリに残った前のアカウントの絞り込みでは開かず、クエリも消す (HAY-262)", async () => {
+    register("仕事");
+    await mount([{ content: "- a", tagId: idOf("仕事") }, { content: "- b" }]);
+    await filterBy("仕事");
+    await render("v");
+    expect(filterButton("すべて").getAttribute("aria-pressed")).toBe("true");
+    expect(router.path()).toBe("/");
+  });
+
   it("重なったタグの変更で途中の古い一覧が届いても、選んでいた絞り込みを消さない", async () => {
     register("仕事");
     await mount([{ content: "- a" }, { content: "- z", tagId: idOf("仕事") }]);
@@ -2306,6 +2390,19 @@ describe("Board: 保存できないとき (HAY-54)", () => {
     confirmAnswer = true;
     await navigateAway();
     expect(currentPath()).toBe("/docs/guide");
+  });
+
+  it("オフラインで保存できていない間も、絞り込みの切り替えはページを移らないので確かめない (HAY-262)", async () => {
+    register("仕事");
+    await mount([{ content: "- a", tagId: idOf("仕事") }]);
+    onLine = false;
+    await addSection();
+    await type("- b");
+    await waitForSave();
+
+    await filterBy("仕事");
+    expect(confirmations).toEqual([]);
+    expect(currentPath()).toBe(`/?tag=${idOf("仕事")}`);
   });
 
   it("端末がオフラインになったら、自動保存の前でもページを移る前に確かめる", async () => {

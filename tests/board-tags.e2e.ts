@@ -59,4 +59,24 @@ describe("板: タグ", { session: "user" }, () => {
       await expect(screen.getByText("買い物のメモ")).toBeHidden();
     },
   );
+
+  boardTest(
+    "再読み込みしても、選んでいた絞り込みのタブで開く (HAY-262)",
+    async ({ api, app, browser, screen }) => {
+      await api.reset();
+      const workId = await api.registerTag(WORK);
+      await api.replace([{ content: "仕事のメモ", tagId: workId }, { content: "買い物のメモ" }]);
+      await app.open("/board");
+
+      const filters = screen.getByRole("group", "タグで絞り込む");
+      await filters.getByRole("button", WORK).tap();
+      await expect(filters.getByRole("button", WORK, { pressed: true })).toBeVisible();
+      await expect(browser).toHaveURL(`/board?tag=${workId}`);
+
+      await browser.reload();
+      await expect(filters.getByRole("button", WORK, { pressed: true })).toBeVisible();
+      await expect(screen.getByText("仕事のメモ")).toBeVisible();
+      await expect(screen.getByText("買い物のメモ")).toBeHidden();
+    },
+  );
 });
