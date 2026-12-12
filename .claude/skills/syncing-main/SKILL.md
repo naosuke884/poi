@@ -1,20 +1,20 @@
 ---
 name: syncing-main
-description: Brings the main checkout of poi (/home/dev-container/poi, the one the :5173 dev server serves) up to date with origin/main after a pull request merges — switches back to main, fast-forwards it, deletes the merged local branch, and applies what the dev server does not pick up by itself (npm install, local D1 migrations). Use right after a PR merges (yours or someone else's), at the end of the PR flow in AGENTS.md, when the user says "main を更新して" / "pull して" / "最新にして", or when a merged change does not show up on the dev server ("dev server に反映されない", "変わってない") — even if "main" or "pull" is not mentioned.
+description: Brings the main checkout of poi (/home/dev-container/poi, the one the :5173 dev server serves) up to date with origin/main after a change lands there (a push to main from a branch, a worktree or another session, or a Dependabot PR merging) — switches back to main, fast-forwards it, deletes the shipped local branch, and applies what the dev server does not pick up by itself (npm install, local D1 migrations). Use right after pushing to main from a branch or worktree, when someone else's push or a Dependabot PR lands, at the end of the push flow in AGENTS.md, when the user says "main を更新して" / "pull して" / "最新にして", or when a pushed change does not show up on the dev server ("dev server に反映されない", "変わってない") — even if "main" or "pull" is not mentioned.
 ---
 
-# Syncing the local main after a merge
+# Syncing the local main after a change lands
 
-The dev server on :5173 serves the files in the main checkout. A PR merging on GitHub changes only `origin/main`, so the change does not appear on the dev server until the local `main` catches up.
-Pulling while the PR is still open is a common miss: check that it has merged first.
+The dev server on :5173 serves the files in the main checkout. A push to main from a branch, a worktree or another session, or a Dependabot PR merging, changes only `origin/main`, so the change does not appear on the dev server until the local `main` catches up.
 
-## 1. Check the PR has merged
+## 1. Check the change is on origin/main
 
 ```sh
-gh pr view <number> --json state,mergeCommit --jq '{state, sha: .mergeCommit.oid}'
+git fetch --prune
+git log --oneline -5 origin/main   # the commit you expect should be here
 ```
 
-Only continue when `state` is `MERGED`. If it is still `OPEN`, wait for it (`gh pr checks <number> --watch`) instead of pulling now.
+For a Dependabot PR, check that it has merged (`gh pr view <number> --json state`); if it is still `OPEN`, wait for it instead of pulling now.
 
 ## 2. Look before switching
 
@@ -32,18 +32,18 @@ git branch --show-current
 ```sh
 git switch main
 git pull --ff-only origin main
-git log --oneline -1   # should be the merge commit (or later) from step 1
+git log --oneline -1   # should be the commit from step 1 (or later)
 ```
 
-`--ff-only` refuses instead of creating a merge commit. If it refuses, local `main` has commits that are not on `origin/main`; since nobody can push to main directly, they were never shipped. Stop and report them (`git log --oneline origin/main..main`) rather than resetting.
+`--ff-only` refuses instead of creating a merge commit. If it refuses, local `main` has commits that are not on `origin/main` yet (someone's unpushed work). Don't reset them away: report them (`git log --oneline origin/main..main`), or, if they are yours and ready, ship them through the flow in AGENTS.md (`git rebase origin/main`, checks, push).
 
-## 4. Delete the merged branch
+## 4. Delete the shipped branch
 
 ```sh
-git branch -D <branch>   # the PR's head branch; -D because a rebase merge gives new SHAs, so -d thinks it is unmerged
+git branch -D <branch>   # -D because a rebase gives new SHAs, so -d thinks it is unmerged
 ```
 
-Only delete a branch whose PR is `MERGED` (check with `gh pr list --state merged --head <branch>`). The remote branch is deleted by GitHub (`delete_branch_on_merge`); `git fetch --prune` drops the stale remote ref.
+Only delete a branch whose work is on `origin/main`: `git cherry origin/main <branch>` lists every commit with `-` (an equivalent commit is on origin/main) and none with `+`.
 
 ## 5. Apply what the dev server does not pick up
 

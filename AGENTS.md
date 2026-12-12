@@ -10,15 +10,17 @@ One Cloudflare Worker serves the Solid SPA and the Hono API, backed by D1 (see R
 
 ## Branches and merging
 
-main is protected: every change lands through a pull request (no direct pushes, admins and emergencies included).
+main takes direct pushes; there are no pull requests (Dependabot's PRs are the exception and merge themselves after CI).
 
-1. `git switch -c <type>/<topic> origin/main`, then `git branch --unset-upstream`. One issue or one atomic change per branch.
-2. Commit, run the checks, `git push -u origin HEAD`, `gh pr create --fill`.
-3. Review your own diff (e.g. the `code-review` skill) and push the fixes.
-4. Only then `gh pr merge --auto --rebase`, from the session's `gh` login (a merge by a workflow's `GITHUB_TOKEN` does not trigger CI or Deploy on main). Never enable auto-merge when opening the PR.
-5. Wait for the merge (`gh pr checks --watch`, `gh pr view --json state`), check that CI and Deploy ran on main, then update the local main (the `syncing-main` skill).
+1. Commit atomically on main, or on a short-lived local branch. One issue or one atomic change per commit.
+2. Run the checks.
+3. Review your own diff with the `code-review` skill and fix real findings. This replaces PR review, so don't skip it.
+4. `git fetch`, `git rebase origin/main`; if the rebase brought in changes, run the checks again. Then `git push origin HEAD:main`. On a non-fast-forward rejection, rebase and retry.
+5. Confirm CI and Deploy ran and succeeded on main for your commit (`gh run list --branch main`); a run cancelled by a later push counts if the later run succeeded. If you broke main, fix forward right away.
+6. If you worked on a branch or a worktree, update the local main (the `syncing-main` skill).
 
-- Rebase, not squash, so each commit's header and `Fixes HAY-N` survive. When a branch falls behind, rebase onto `origin/main` and `git push --force-with-lease`.
+- Rebase, not squash or merge commits, so each commit's header and `Fixes HAY-N` survive.
+- Rewriting main is allowed only with `git push --force-with-lease`; never `--force` / `-f`. A non-fast-forward rejection in the normal flow still means rebase and retry, not force.
 - Don't use `/ship`.
 
 ## Conventions
@@ -44,4 +46,4 @@ Read the relevant `.claude/skills/<name>/SKILL.md` before working in its area:
 - `writing-tests` — which test to write and how to run it.
 - `e2e` — Playwright and agent-driven e2e (`npm run test:a11y`, `npm run test:e2e`).
 - `verifying-in-app` — running the app and checking a change in a browser.
-- `syncing-main` — updating the local main after a PR merges.
+- `syncing-main` — updating the local main after a push to main.

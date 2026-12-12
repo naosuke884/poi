@@ -42,7 +42,7 @@ jobs:
     environment: production
     steps:
       # on.workflow_run.branches は ref の名前しか見ないので、workflow_dispatch で main という名前のタグを指せば
-      # PR を経ていないコミットでも通ってしまう。出すコミットが main ブランチの履歴にあることを確かめる
+      # main の履歴に無いコミットでも通ってしまう。出すコミットが main ブランチの履歴にあることを確かめる
       - name: Check the commit is on main
         env:
           GH_TOKEN: ${{ github.token }}
