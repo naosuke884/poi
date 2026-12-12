@@ -1,38 +1,61 @@
-# Dependabot の minor / patch の更新 PR に auto-merge (`gh pr merge --auto`) を付け、必須のチェックが通ったら自動でマージさせる。
-# major は破壊的変更を個別に確認するため対象外 (.github/dependabot.yml でも major は別の PR に分けている)。
+# Dependabot の minor / patch の更新 PR を、PR で走った CI が通ったらマージし、main で CI を起動する (通れば deploy.yml が本番に出す)。
+# major は破壊的変更を個別に確認するため対象外 (.github/dependabot.yml でも major は別の PR に分けている)。人がマージすれば push で CI が走る。
 # マージ方法を rebase にするのは、Dependabot のコミットをそのまま main に載せ、commitlint の除外条件
 # (本文の `Signed-off-by: dependabot[bot]`、commitlint.config.js) を保つため。squash だと本文が PR の説明に置き換わりうる。
 #
-# 動かすにはリポジトリの Settings で
-#   - General > Pull Requests: Allow auto-merge と Allow rebase merging を有効にする
-#   - Branches (または Rulesets): main に CI の job を必須のステータスチェックとして設定する
-# 必須のチェックが無いと auto-merge は CI を待たずにすぐマージしてしまう。
+# auto-merge (`gh pr merge --auto`) は使わない: main に必須のステータスチェックが無いので、付けた時点で CI を待たずにマージされてしまう。
+# 契機を CI の完了にして、通ったコミットだけを --match-head-commit でマージする。
+# GITHUB_TOKEN のマージの push は main の CI (push) も Deploy も起動しない。GITHUB_TOKEN でも workflow_dispatch は新しい run を作れるので、
+# それで CI を起動する。GitHub App や PAT でマージすれば push で CI が走るが、ユーザーが鍵を作って secret に登録する手間が要るので採らない (HAY-236)。
+#
+# 動かすにはリポジトリの Settings > General > Pull Requests で Allow rebase merging を有効にする。
 name: Dependabot auto-merge
 
 on:
-  pull_request:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  auto-merge:
-    name: enable auto-merge
-    # フォークや人の PR では動かさない
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'naosuke884/poi'
+  merge:
+    name: merge after CI and run CI on main
+    # 同じリポジトリの Dependabot のブランチの PR で、CI が通ったときだけ。
+    # actor ではなくブランチ名で見るのは、Dependabot の PR に人がコミットを足すこともあり、そのときの actor は人になるため
+    if: >-
+      ${{ github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.repository == 'naosuke884/poi' &&
+        startsWith(github.event.workflow_run.head_branch, 'dependabot/') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: write
       contents: write
       pull-requests: write
     steps:
-      - id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - if: steps.metadata.outputs.update-type != 'version-update:semver-major'
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
+      - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr merge --auto --rebase "$PR_URL"
+          GH_REPO: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pr=$(gh pr list --head "$HEAD_BRANCH" --state open --author 'app/dependabot' --json number,headRefOid \
+            --jq "map(select(.headRefOid == \"$HEAD_SHA\")) | .[0].number // empty")
+          if [ -z "$pr" ]; then
+            echo "Dependabot が作った開いている PR で、CI を通った $HEAD_SHA が先頭のものが無い"
+            exit 0
+          fi
+          # dependabot/fetch-metadata は pull_request イベントの情報を読むので workflow_run では使えない。
+          # 同じ情報 (updated-dependencies の update-type) が Dependabot のコミットの本文にあるので、それを見る
+          # パイプにすると gh の失敗が空の入力になって major を見逃すので、先に変数に取って失敗で止める
+          bodies=$(gh pr view "$pr" --json commits --jq '.commits[].messageBody')
+          if printf '%s\n' "$bodies" | grep -q 'update-type: version-update:semver-major'; then
+            echo "PR #$pr は major の更新を含むので、人がマージする"
+            exit 0
+          fi
+          gh pr merge "$pr" --rebase --match-head-commit "$HEAD_SHA"
+          gh workflow run ci.yml --ref main
+          echo "PR #$pr をマージし、main で CI を起動した"

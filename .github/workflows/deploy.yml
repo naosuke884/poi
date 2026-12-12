@@ -1,6 +1,6 @@
 # main で CI (ci.yml: lint / typecheck / test / build と a11y) が成功したら、そのコミットを本番 (Cloudflare Workers) に
 # デプロイする。CI が落ちた / キャンセルされたコミットはデプロイしない。
-# main の CI は push のほか、workflow_dispatch でも走る (Dependabot の PR を auto-merge したとき、dependabot-merged.yml が起動する)。
+# main の CI は push のほか、workflow_dispatch でも走る (Dependabot の PR をマージしたとき、dependabot-auto-merge.yml が起動する)。
 # Deploy 自体には手動 (workflow_dispatch) の経路は置かない: CI を経ずに本番へ出せる抜け道になるため。
 # デプロイが失敗したときは、Actions でその run を Re-run すれば同じコミットを出し直せる。
 #

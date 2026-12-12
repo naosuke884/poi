@@ -8,8 +8,8 @@ on:
   pull_request:
   push:
     branches: [main]
-  # GITHUB_TOKEN で付けた auto-merge のマージは push で CI を起動しないので、
-  # dependabot-merged.yml がマージ後に main で起動する (HAY-236)
+  # GITHUB_TOKEN による Dependabot の PR のマージは push で CI を起動しないので、
+  # dependabot-auto-merge.yml がマージ後に main で起動する (HAY-236)
   workflow_dispatch:
 
 # 同じ PR / ブランチで新しい push があったら、進行中の古い run はキャンセルする
