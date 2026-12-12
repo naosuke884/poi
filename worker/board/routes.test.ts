@@ -97,8 +97,9 @@ function boardClient(db: D1Database, userId: string) {
     return results;
   }
 
-  // タグの操作に渡す Env。TYPESAFE_API_KEY を入れると、アイコンを Jev に問い合わせる (fetch を差し替えて使う)
-  const tagEnv: { DB: D1Database; TYPESAFE_API_KEY?: string } = { DB: db };
+  // タグの操作に渡す Env。TYPESAFE_API_KEY を入れると、アイコンを Jev に問い合わせる (fetch を差し替えて使う)。
+  // JEV_MOCK (dev server でだけ付く) を入れると、Jev ではなく手元のモックが選ぶ
+  const tagEnv: { DB: D1Database; TYPESAFE_API_KEY?: string; JEV_MOCK?: boolean } = { DB: db };
   /** 登録済みのタグの操作 (/api/tags)。返事の本文は変えた後の一覧か、断った理由 */
   async function tagRequest(method: "GET" | "POST" | "DELETE" | "PATCH", body?: object) {
     const res = await app.request(
@@ -493,6 +494,38 @@ describe.concurrent("タグ", () => {
           icon: "code",
         });
         expect(asked).toEqual(["vim", "その他"]);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("dev server (JEV_MOCK) では、キーがあっても Jev に問い合わせず、手元のモックが名前に合うアイコンを選ぶ", async ({
+      board,
+    }) => {
+      const asked = fakeJev({ 買い物: "food" });
+      try {
+        board.tagEnv.TYPESAFE_API_KEY = "key";
+        board.tagEnv.JEV_MOCK = true;
+        const id = await board.tags.addId("買い物");
+        expect((await board.tags.list())[0]!.icon).toBe("shopping");
+        expect((await board.tags.rename(id, "仕事")).body.tags).toEqual([
+          { id, name: "仕事", icon: "work" },
+        ]);
+        expect(asked).toEqual([]);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("JEV_MOCK が無ければモックは使わず、キーも無いときは決まったアイコンにする", async ({
+      board,
+    }) => {
+      const asked = fakeJev({ 買い物: "shopping" });
+      try {
+        expect((await board.tags.add("買い物")).body.tags).toEqual([
+          { id: expect.any(String), name: "買い物", icon: TAG_ICON_FALLBACK },
+        ]);
+        expect(asked).toEqual([]);
       } finally {
         vi.unstubAllGlobals();
       }

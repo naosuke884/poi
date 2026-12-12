@@ -19,6 +19,7 @@ import { createDb, type Db } from "../db";
 import type { AppEnv } from "../types";
 import { validate } from "../validate";
 import { dropUnregisteredTags, planBoardSync } from "./board-sync";
+import { mockJev } from "./jev-mock";
 import { board, memo, tag } from "./schema";
 import { chooseTagIcon } from "./tag-icon";
 
@@ -111,6 +112,13 @@ function selectTags(db: Db, userId: string) {
 /** ユーザーの登録済みのタグに name の名前のものがあるか (書き込みの条件に使う SQL) */
 function tagNamed(userId: string, name: string) {
   return sql`exists (select 1 from ${tag} where ${tag.userId} = ${userId} and ${tag.name} = ${name})`;
+}
+
+/** タグのアイコンを選ぶ。dev server (JEV_MOCK) では、キーがあっても本物の Jev ではなく手元のモックに聞く */
+function chooseTagIconFor(env: Env, db: Db, name: string) {
+  return env.JEV_MOCK
+    ? chooseTagIcon(db, name, "mock", mockJev)
+    : chooseTagIcon(db, name, env.TYPESAFE_API_KEY);
 }
 
 type BoardRows = Awaited<ReturnType<typeof selectBoard>>;
@@ -306,7 +314,7 @@ export const tagRoutes = new Hono<AppEnv>()
     const before = await selectTags(db, userId);
     if (before.some((t) => t.name === name)) return c.json({ tags: before });
     if (before.length >= TAG_MAX_REGISTERED) return c.json({ error: "TooManyTags" }, 409);
-    const icon = await chooseTagIcon(db, name, c.env.TYPESAFE_API_KEY);
+    const icon = await chooseTagIconFor(c.env, db, name);
     // 上限と名前の重なりの確認は insert と同じ文でもう一度行う (上の確認だけだと、同時に来た登録が両方通って上限を超える)。
     // insert ... select は、select する列をテーブル定義と同じ順に並べる (drizzle の制約)
     const [, tags] = await db.batch([
@@ -362,7 +370,7 @@ export const tagRoutes = new Hono<AppEnv>()
     if (!current) return c.json({ error: "TagNotFound" }, 404);
     if (current.name === name) return c.json({ tags: before });
     if (before.some((t) => t.name === name)) return c.json({ error: "TagExists" }, 409);
-    const icon = await chooseTagIcon(db, name, c.env.TYPESAFE_API_KEY);
+    const icon = await chooseTagIconFor(c.env, db, name);
     // 上の確認からこの batch までに同じ名前のタグが作られていたら変えない (一意のインデックスの違反で失敗させない)
     const [, tags] = await db.batch([
       db

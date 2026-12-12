@@ -5,4 +5,6 @@ interface Env {
   BETTER_AUTH_URL?: string;
   /** タグのアイコンを選ぶ Jev (typesafe.ai) のキー。無ければ、どのタグも決まったアイコンになる */
   TYPESAFE_API_KEY?: string;
+  /** dev server でだけ true。タグのアイコンを Jev ではなく手元のモックに選ばせる */
+  JEV_MOCK?: boolean;
 }

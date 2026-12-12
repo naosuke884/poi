@@ -43,10 +43,14 @@ export default defineConfig({
       GOOGLE_CLIENT_ID: bindings.secret(),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       // 任意のものは dev server でだけ書く (無ければ警告だけ出る)。ビルドにも書くと、本番に無いときデプロイが止まる。
-      // 型は worker/env.d.ts に置く
+      // 型は worker/env.d.ts に置く。TYPESAFE_API_KEY (タグのアイコンを選ぶ Jev のキー) は本番にだけ置き、ここには書かない
+      // (dev server では下の JEV_MOCK で手元の Jev に答えさせる)
       ...(mode === "development" && {
-        TYPESAFE_API_KEY: bindings.secret(),
         BETTER_AUTH_URL: bindings.secret(),
+        // タグのアイコンを本物の Jev ではなく worker/board/jev-mock.ts に選ばせる。キーが無いことを合図にしないのは、
+        // 本番でキーが消えたときに、それらしいアイコンを黙って付けてしまうため。Vite の import.meta.env.MODE で
+        // 分けないのは、テスト (vitest) でも開発扱いになりうるうえ、ほかのバインディングと同じく c.env から読めるようにするため
+        JEV_MOCK: bindings.json(true),
       }),
       DB: bindings.d1({ name: "poi", id: D1_DATABASE_ID }),
       // API のレート制限 (worker/rate-limit.ts、worker/index.ts で付ける)。数えるのは Cloudflare のロケーションごと。
