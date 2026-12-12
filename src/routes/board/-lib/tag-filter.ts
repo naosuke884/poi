@@ -159,6 +159,22 @@ export function untagBlankSections(sections: EditableSection[]): EditableSection
   return sections.map((s) => (isBlank(s) && s.tagId !== null ? { ...s, tagId: null } : s));
 }
 
+// 「タグなし」を別のクエリ (?untagged) にしないのは、タグとタグなしが同時に付いた URL を持てないようにするため。
+// 同じ ?tag= に入れても、タグの id (crypto.randomUUID) とは重ならない
+const UNTAGGED_QUERY = "none";
+
+/** 絞り込みを URL のクエリ (?tag=) の値にする。「すべて」は値なし (クエリを付けない) */
+export function queryOfFilter(filter: TagFilter): string | undefined {
+  if (filter.kind === "all") return undefined;
+  return filter.kind === "untagged" ? UNTAGGED_QUERY : filter.tagId;
+}
+
+/** URL のクエリ (?tag=) の値を絞り込みにする。クエリが無ければ undefined */
+export function filterFromQuery(tag: string | undefined): TagFilter | undefined {
+  if (!tag) return undefined;
+  return tag === UNTAGGED_QUERY ? { kind: "untagged" } : { kind: "tag", tagId: tag };
+}
+
 // 最後に選んだ絞り込みと、それを選んだユーザー。コンポーネントの外に置くのは、オンライン復帰やページの移動で
 // Board が作り直されても選んだ絞り込みを保つため。ユーザーと組で持つのは、同じタブで別のアカウントに
 // 切り替えたとき、前のアカウントで選んだ絞り込みで開かないようにするため
@@ -167,6 +183,11 @@ let last: { userId: string; filter: TagFilter } | null = null;
 /** userId が最後に選んだ絞り込み。まだ選んでいない (最後に選んだのが別のユーザー) なら「すべて」 */
 export function rememberedFilter(userId: string): TagFilter {
   return last?.userId === userId ? last.filter : ALL_SECTIONS;
+}
+
+/** このタブで最後に絞り込みを選んだのが userId 以外のユーザーか (同じタブでアカウントを切り替えた) */
+export function chosenByOtherUser(userId: string): boolean {
+  return last !== null && last.userId !== userId;
 }
 
 /** userId が絞り込みを選んだことを覚える */

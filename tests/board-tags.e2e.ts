@@ -1,7 +1,7 @@
 import { describe } from "@e2e-dev/web";
 import { expect } from "e2e";
 
-import { boardTest, expectSaved, WORK } from "./board-api";
+import { boardTest, expectSaved, SHOPPING, WORK } from "./board-api";
 
 describe("板: タグ", { session: "user" }, () => {
   boardTest(
@@ -57,6 +57,34 @@ describe("板: タグ", { session: "user" }, () => {
       await expect(filters.getByRole("button", WORK, { pressed: true })).toBeVisible();
       await expect(screen.getByText("仕事のメモ")).toBeVisible();
       await expect(screen.getByText("買い物のメモ")).toBeHidden();
+    },
+  );
+
+  boardTest(
+    "再読み込みしても、選んでいた絞り込みのタブで開く",
+    async ({ api, app, browser, screen }) => {
+      await api.reset();
+      const work = await api.registerTag(WORK);
+      const shopping = await api.registerTag(SHOPPING);
+      await api.replace([
+        { content: "仕事のメモ", tagId: work },
+        { content: "買い物のメモ", tagId: shopping },
+      ]);
+      await app.open("/board");
+
+      const filters = screen.getByRole("group", "タグで絞り込む");
+      await filters.getByRole("button", SHOPPING).tap();
+      await expect(filters.getByRole("button", SHOPPING, { pressed: true })).toBeVisible();
+      await browser.reload();
+      await expect(filters.getByRole("button", SHOPPING, { pressed: true })).toBeVisible();
+      await expect(screen.getByText("買い物のメモ")).toBeVisible();
+      await expect(screen.getByText("仕事のメモ")).toBeHidden();
+
+      // 選んでいたタグのメモが無くなっていても、そのタブで開く
+      await api.replace([{ content: "仕事のメモ", tagId: work }]);
+      await browser.reload();
+      await expect(filters.getByRole("button", SHOPPING, { pressed: true })).toBeVisible();
+      await expect(screen.getByText("仕事のメモ")).toBeHidden();
     },
   );
 });

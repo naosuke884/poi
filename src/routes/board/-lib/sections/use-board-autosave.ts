@@ -1,4 +1,4 @@
-import { revalidate, useBeforeLeave } from "@solidjs/router";
+import { type BeforeLeaveEventArgs, revalidate, useBeforeLeave } from "@solidjs/router";
 import { type Accessor, createEffect, createSignal, onSettled } from "solid-js";
 
 import { api } from "@/lib/api";
@@ -384,8 +384,11 @@ export function useBoardAutosave(options: {
       "オフラインのため未保存の変更を保存できません。このページを離れると変更は失われます。移動しますか?",
     );
   };
+  // 同じパスへの遷移 (絞り込みの切り替えで URL のクエリだけを書き換える) は板を離れないので確かめない
+  const staysOnPage = (e: BeforeLeaveEventArgs) =>
+    typeof e.to === "string" && new URL(e.to, location.origin).pathname === e.from.pathname;
   useBeforeLeave((e) => {
-    if (!readOnly && !e.defaultPrevented && confirmLeave()) e.preventDefault();
+    if (!readOnly && !e.defaultPrevented && !staysOnPage(e) && confirmLeave()) e.preventDefault();
   });
 
   return { update, saveState };
