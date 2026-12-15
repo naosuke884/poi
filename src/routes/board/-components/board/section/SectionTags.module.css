@@ -1,25 +1,63 @@
-/* タグを選ぶポップオーバー。上の行の右端 (タグの札のある側) の下に浮かせる (位置の基準は SectionRow の上の行 .topRow)。
-   本文の上に重ねるので、面と影で浮いて見せる。狭い画面では本文の列の幅いっぱいまで。
-   高さは、ソフトキーボードの裏へはみ出さないよう、見えている範囲の端まで (--visible-height と、下に場所が無いときに
-   上に開く data-placement は useFitAboveKeyboard が入れる。dvh はキーボードでは縮まない)。それでも入力欄と数行は見せる */
+/* タグを選ぶ欄。最前面 (top layer) に出す (useTopLayerPanel。置く位置の CSS 変数もそこで入れる)。
+   popover の既定 (画面の中央・枠線・余白・Canvas の色) は消す。見た目は中の .panel が持つ。
+   マウスで操作する端末では、上の行の右端 (タグの札のある側) の下に浮かせるポップオーバー。
+   幅は上の行の幅まで。下に場所が無ければ上に開く (data-placement)。それでも入力欄と数行は見せる */
 .popover {
-  position: absolute;
-  z-index: 40;
-  top: calc(100% + 4px);
-  right: 0;
+  position: fixed;
+  z-index: 200;
+  inset: var(--panel-top, auto) var(--panel-right, 0px) auto auto;
   display: flex;
   flex-direction: column;
-  width: min(20rem, 100%);
-  max-height: max(10rem, min(24rem, 60dvh, var(--visible-height, 100dvh)));
+  box-sizing: border-box;
+  width: min(20rem, var(--panel-width, 100%));
+  max-height: max(10rem, min(24rem, 60dvh, var(--panel-space, 100dvh)));
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: none;
+  color: var(--poi-color-text);
+}
+.popover[data-placement="top"] {
+  top: auto;
+  bottom: var(--panel-bottom, auto);
+}
+
+/* 本文の上に重ねるので、面と影で浮いて見せる */
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid var(--poi-color-border);
   border-radius: var(--poi-radius-md);
   background: var(--poi-color-surface);
   box-shadow: var(--poi-shadow-lg);
 }
-.popover[data-placement="top"] {
-  top: auto;
-  bottom: calc(100% + 4px + var(--lift, 0px));
+
+/* 指で操作する端末では、画面の下から出すシート。上の行に添えないのは、ソフトキーボードが出ると
+   上の行ごと持ち上げてもキーボードとヘッダーの間に入りきらないため。
+   .popover は見えている範囲を覆って後ろを暗くし (押すと閉じる)、シート (.panel) をその下端に置く。
+   下端はキーボードの上端 (--keyboard-inset。dvh はキーボードでは縮まない) に合わせ、上は見えている範囲に収める。
+   キーボードが閉じているときだけ、下の安全領域 (ホームバー) のぶん内側を空ける。
+   暗くする色は ::backdrop にそろえて変数にしない */
+@media (pointer: coarse) {
+  .popover,
+  .popover[data-placement="top"] {
+    inset: 0 0 var(--keyboard-inset, 0px) 0;
+    justify-content: flex-end;
+    width: auto;
+    /* popover の既定の高さ (中身に合わせる) をやめ、上下の端まで伸ばす */
+    height: auto;
+    max-height: none;
+    background: rgb(0 0 0 / 0.4);
+  }
+  .panel {
+    max-height: min(70dvh, calc(var(--visible-height, 100dvh) - 3rem));
+    padding-bottom: max(0px, env(safe-area-inset-bottom) - var(--keyboard-inset, 0px));
+    border-width: 1px 0 0;
+    border-radius: var(--poi-radius-md) var(--poi-radius-md) 0 0;
+  }
 }
 
 /* 付いているタグと入力欄の枠。入力欄は残りの幅を使い、入りきらなければタグの下へ折り返す */
@@ -82,7 +120,7 @@
   }
 }
 
-/* 選ぶボタン。指でも押しやすい高さ (36px) を取る */
+/* 選ぶボタン。押しやすい高さ (36px) を取る */
 .option {
   display: flex;
   flex: 1;
@@ -102,6 +140,12 @@
 }
 .option:disabled {
   cursor: default;
+}
+/* シート (指で操作する端末) では、行を指で押しやすい高さ (44px) にする */
+@media (pointer: coarse) {
+  .option {
+    min-height: 44px;
+  }
 }
 /* 付いているタグの行の印 (チェック)。行の右に寄せる */
 .option > svg:last-child {

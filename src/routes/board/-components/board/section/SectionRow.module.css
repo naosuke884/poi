@@ -14,8 +14,6 @@
 /* カードの上の行: 左に残り日数 (LifeLabel)、右端にタグ / コピー / スクショ / 削除。
    本文との間は、カードの上の余白より広く空けて、上の行 (操作) と本文 (読むもの) を分けて見せる */
 .topRow {
-  /* タグを選ぶポップオーバー (SectionTags) の位置の基準 */
-  position: relative;
   display: flex;
   align-items: center;
   gap: var(--poi-space-md);

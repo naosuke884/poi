@@ -18,7 +18,7 @@ import { VisuallyHidden } from "@/components/VisuallyHidden";
 
 import type { Tag } from "../../../-lib/data/tags";
 import { BoardTagsContext } from "../../../-lib/use-board-tags";
-import { useFitAboveKeyboard } from "../../../-lib/use-fit-above-keyboard";
+import { useTopLayerPanel } from "../../../-lib/use-top-layer-panel";
 import type { SectionHandlers } from "./SectionRow";
 
 import classes from "./SectionTags.module.css";
@@ -32,7 +32,8 @@ type TagHandlers = Pick<
 type Item = { kind: "tag"; tag: Tag } | { kind: "create"; name: string };
 
 /**
- * タグを選ぶポップオーバー (Notion のデータベースの「セレクト」プロパティと同じ形)。カードの上の行のタグのボタンの下に浮かせる。
+ * タグを選ぶ欄 (Notion のデータベースの「セレクト」プロパティと同じ形)。最前面に出し、マウスで操作する端末では
+ * カードの上の行のタグのボタンの下に浮かせ、指で操作する端末では画面の下から出す (シート。外を押すと閉じる)。
  * 開いているかは SectionRow が持ち、開いている間だけ描く (開くたびに作り直すので、入力や選んだ行は残らない)。
  * - 上の欄: 付いているタグ (× で外す) と、タグを探す / 新しく作る入力欄
  * - 下の一覧: 登録済みのタグ (打った文字で絞り込む)。押すとそのタグを付けて閉じる。
@@ -74,7 +75,9 @@ export function SectionTags(props: {
   let renameInput: HTMLInputElement | undefined;
   const listId = createUniqueId();
   let popover: HTMLDivElement | undefined;
-  useFitAboveKeyboard(() => popover);
+  // シートの外 (暗くした所) で押し始めたか
+  let pressedOutside = false;
+  useTopLayerPanel(() => popover);
 
   // 閉じたか (登録の返事を待つ間に、外を押して閉じられることがある。タグを付けた拍子にこのセクションが
   // 絞り込みから外れ、その反映で閉じられることもある)
@@ -371,6 +374,8 @@ export function SectionTags(props: {
       role="group"
       aria-label={`${props.subject} のタグを選ぶ`}
       class={classes.popover}
+      // Popover API の無い環境では付けない (付けても最前面には出せず、jsdom はこの属性だけで隠れた要素として扱う)
+      popover={supportsPopover() ? "manual" : undefined}
       onKeyDown={onKeyDown}
       onFocusOut={onFocusOut}
       // 中を押してもフォーカスを入力欄から動かさない (入力欄を押したときは除く)。Safari などはボタンを押しても
@@ -378,6 +383,7 @@ export function SectionTags(props: {
       // 入力欄 (カーソルを置く) と、一覧のスクロールバー (内側の大きさの外を押した) は除く
       onMouseDown={(e) => {
         const target = e.target as HTMLElement;
+        pressedOutside = target === e.currentTarget;
         if (target instanceof HTMLInputElement) return;
         // スクロールバーは、一覧があふれているときに、内側 (clientWidth / clientHeight) の外にある
         const scrollable =
@@ -387,99 +393,110 @@ export function SectionTags(props: {
           return;
         e.preventDefault();
       }}
+      // シートの外 (この要素が画面を覆って暗くしている所) を押したら閉じる (押してもフォーカスは動かないので、
+      // 外へフォーカスが移ったら閉じる仕組みでは閉じない)。
+      // 暗くするのを popover の ::backdrop にしないのは、それが押した操作を後ろのページへ通してしまうため
+      // 押したのも離したのも外のときだけ (中から外へ引きずって離すと、click はこの要素に来る)
+      onClick={(e) => {
+        if (pressedOutside && e.target === e.currentTarget) props.onClose(true);
+      }}
     >
-      {/* 付いているタグと、探す / 作る入力欄 (Notion と同じく、同じ枠の中に並べる) */}
-      <div class={classes.field}>
-        <Show when={current()}>
-          {(tag) => (
-            <span class={classes.pill}>
-              <TagIconSvg icon={tag().icon} size={14} />
-              {tag().name}
-              <button
-                type="button"
-                class={classes.pillRemove}
-                aria-label={`タグ「${tag().name}」を外す`}
-                onClick={() => {
-                  props.onSelect(null);
-                  input?.focus();
-                }}
-              >
-                <XIcon size={12} />
-              </button>
-            </span>
-          )}
-        </Show>
-        <input
-          ref={(el) => {
-            input = el;
-          }}
-          class={classes.search}
-          type="text"
-          value={query()}
-          maxlength={TAG_MAX_LENGTH}
-          placeholder="タグ…"
-          aria-label="タグを探すか、新しく作る"
-          aria-describedby={`${listId}-hint`}
-          aria-controls={listId}
-          autocomplete="off"
-          autocapitalize="off"
-          enterkeyhint="done"
-          onInput={(e) => {
-            setQuery(e.currentTarget.value);
-            setActive(0);
-            setAnnounced("");
-          }}
-          onKeyDown={onInputKeyDown}
-        />
-      </div>
-      <span id={`${listId}-hint`} hidden>
-        名前を打つと、いちばん近いタグが選ばれる。↑↓ で選び直して Enter
-        で付ける。無い名前は最後の作る行で作って付ける
-      </span>
-      <VisuallyHidden role="status">{announced()}</VisuallyHidden>
+      <div class={classes.panel}>
+        {/* 付いているタグと、探す / 作る入力欄 (Notion と同じく、同じ枠の中に並べる) */}
+        <div class={classes.field}>
+          <Show when={current()}>
+            {(tag) => (
+              <span class={classes.pill}>
+                <TagIconSvg icon={tag().icon} size={14} />
+                {tag().name}
+                <button
+                  type="button"
+                  class={classes.pillRemove}
+                  aria-label={`タグ「${tag().name}」を外す`}
+                  onClick={() => {
+                    props.onSelect(null);
+                    input?.focus();
+                  }}
+                >
+                  <XIcon size={12} />
+                </button>
+              </span>
+            )}
+          </Show>
+          <input
+            ref={(el) => {
+              input = el;
+            }}
+            class={classes.search}
+            type="text"
+            value={query()}
+            maxlength={TAG_MAX_LENGTH}
+            placeholder="タグ…"
+            aria-label="タグを探すか、新しく作る"
+            aria-describedby={`${listId}-hint`}
+            aria-controls={listId}
+            autocomplete="off"
+            autocapitalize="off"
+            enterkeyhint="done"
+            onInput={(e) => {
+              setQuery(e.currentTarget.value);
+              setActive(0);
+              setAnnounced("");
+            }}
+            onKeyDown={onInputKeyDown}
+          />
+        </div>
+        <span id={`${listId}-hint`} hidden>
+          名前を打つと、いちばん近いタグが選ばれる。↑↓ で選び直して Enter
+          で付ける。無い名前は最後の作る行で作って付ける
+        </span>
+        <VisuallyHidden role="status">{announced()}</VisuallyHidden>
 
-      <ul id={listId} class={classes.list}>
-        {/* タグの id (作る行は "create") で対応させる: 取り直した一覧や名前の変更でも行を作り直さない
+        <ul id={listId} class={classes.list}>
+          {/* タグの id (作る行は "create") で対応させる: 取り直した一覧や名前の変更でも行を作り直さない
             (作り直すと、行の中にあったフォーカスが body に落ち、外へ出たものとして閉じてしまう) */}
-        <For each={items()} keyed={(item) => (item.kind === "tag" ? item.tag.id : "create")}>
-          {(item, index) => {
-            const highlighted = () => newName() !== null && index() === activeIndex();
-            const created = () => {
-              const it = item();
-              return it.kind === "create" ? it.name : null;
-            };
-            const tag = () => {
-              const it = item();
-              return it.kind === "tag" ? it.tag : null;
-            };
-            return (
-              <Switch>
-                <Match when={created()}>
-                  {(name) => <CreateRow name={name()} highlighted={highlighted()} />}
-                </Match>
-                <Match when={tag()}>
-                  {(t) => (
-                    <Show
-                      when={editing() === t().id}
-                      fallback={<TagRow tag={t()} highlighted={highlighted()} />}
-                    >
-                      <EditRow tag={t()} />
-                    </Show>
-                  )}
-                </Match>
-              </Switch>
-            );
-          }}
-        </For>
-      </ul>
-      <Show when={error() !== null}>
-        <p role="alert" class={classes.error}>
-          {error()}
-        </p>
-      </Show>
+          <For each={items()} keyed={(item) => (item.kind === "tag" ? item.tag.id : "create")}>
+            {(item, index) => {
+              const highlighted = () => newName() !== null && index() === activeIndex();
+              const created = () => {
+                const it = item();
+                return it.kind === "create" ? it.name : null;
+              };
+              const tag = () => {
+                const it = item();
+                return it.kind === "tag" ? it.tag : null;
+              };
+              return (
+                <Switch>
+                  <Match when={created()}>
+                    {(name) => <CreateRow name={name()} highlighted={highlighted()} />}
+                  </Match>
+                  <Match when={tag()}>
+                    {(t) => (
+                      <Show
+                        when={editing() === t().id}
+                        fallback={<TagRow tag={t()} highlighted={highlighted()} />}
+                      >
+                        <EditRow tag={t()} />
+                      </Show>
+                    )}
+                  </Match>
+                </Switch>
+              );
+            }}
+          </For>
+        </ul>
+        <Show when={error() !== null}>
+          <p role="alert" class={classes.error}>
+            {error()}
+          </p>
+        </Show>
+      </div>
     </div>
   );
 }
+
+const supportsPopover = () => typeof HTMLElement.prototype.showPopover === "function";
 
 function DotsIcon() {
   return (

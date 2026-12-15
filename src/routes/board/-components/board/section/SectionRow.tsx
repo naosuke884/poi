@@ -215,7 +215,7 @@ export function SectionRow(props: {
               onDelete={(viaKeyboard) => h().remove(key, viaKeyboard)}
             />
           </Show>
-          {/* タグを選ぶポップオーバー。上の行の右端の下に浮かせる (位置の基準は上の行) */}
+          {/* タグを選ぶ欄。マウスの端末では上の行の右端の下に浮かせる (位置の基準は上の行) */}
           <Show when={pickingTag() && canTag()}>
             <SectionTags
               subject={label()}

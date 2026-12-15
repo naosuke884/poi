@@ -852,6 +852,12 @@ const tagUi = {
 
 describe("Board: タグ", () => {
   const click = (el: HTMLElement) => act(async () => el.click());
+  /** el を押して離す (mousedown から click まで) */
+  const press = (el: HTMLElement) =>
+    act(async () => {
+      el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      el.click();
+    });
 
   it("タグのボタンでポップオーバーを開くと、入力欄にフォーカスがあり、登録済みのタグが並ぶ", async () => {
     register("買い物", "家");
@@ -943,6 +949,28 @@ describe("Board: タグ", () => {
       "タグを登録できませんでした。接続を確認して、もう一度お試しください。",
     );
     expect(tagUi.of(1)).toBeNull();
+  });
+
+  it("シートの外 (暗くした所) を押すと閉じ、フォーカスをタグのボタンへ戻す", async () => {
+    await mount([{ content: "- a" }]);
+    await tagUi.open(1);
+    await press(tagUi.popover()!.querySelector("ul")!);
+    // シートの中の余白を押しても閉じない
+    expect(tagUi.popover()).not.toBeNull();
+    await press(tagUi.popover()!);
+    expect(tagUi.popover()).toBeNull();
+    expect(document.activeElement).toBe(tagUi.button(1));
+  });
+
+  it("シートの中で押し始めて外で離しても、閉じない", async () => {
+    await mount([{ content: "- a" }]);
+    await tagUi.open(1);
+    await act(async () => {
+      tagUi.input().dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+      // 中から外へ引きずって離した click は、押した所と離した所の共通の祖先 (覆っている要素) に来る
+      tagUi.popover()!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(tagUi.popover()).not.toBeNull();
   });
 
   it("登録の返事を待つ間に閉じても、タグは付き、フォーカスはタグのボタンに残る", async () => {
