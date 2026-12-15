@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { rehypeBlankLines } from "./markdown-blank-lines";
+import { addBlankLines } from "./markdown-blank-lines";
 import { markdownHtml } from "./markdown-test";
 
 /** MarkdownView と同じ設定で描画した HTML (改行は比べやすいように除く) */
-const render = (source: string) => markdownHtml(source, [rehypeBlankLines]).replaceAll("\n", "");
+const render = (source: string) => markdownHtml(source, [addBlankLines]).replaceAll("\n", "");
 
-describe("rehypeBlankLines (表示の余白をエディタの空行に合わせる。issue #117)", () => {
+describe("addBlankLines (表示の余白をエディタの空行に合わせる。issue #117)", () => {
   it("見出しと段落の間の空行の有無を区別する (HTML だけでは同じになる)", () => {
     expect(render("# 見出し\n本文")).toBe("<h1>見出し</h1><p>本文</p>");
     expect(render("# 見出し\n\n本文")).toBe(

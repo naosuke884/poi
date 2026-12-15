@@ -6,7 +6,7 @@ import { markdownHtml } from "./markdown-test";
 /** MarkdownView と同じ設定で 1 行を描画した HTML */
 const render = (line: string) => markdownHtml(line);
 
-describe("見出しの判定は表示 (micromark) と一致する", () => {
+describe("見出しの判定は表示と一致する", () => {
   const lines = [
     "# a",
     "###### a",
@@ -75,7 +75,7 @@ describe("使える記法", () => {
     expect(html).toContain('<a href="https://example.com">t</a>');
     expect(html).toContain("<blockquote><p>q</p></blockquote>");
     expect(html).toContain("<hr/>");
-    expect(html).toContain('<input type="checkbox" checked disabled />');
+    expect(html).toContain('<input type="checkbox" checked disabled/>');
   });
 });
 

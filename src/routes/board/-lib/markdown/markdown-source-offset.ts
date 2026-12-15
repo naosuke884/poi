@@ -1,15 +1,13 @@
-import type { Element, Root } from "hast";
-import type { Plugin } from "unified";
-
 import { TRAILING_BLANK_LINES } from "./markdown-blank-lines";
 import { LIST_MARKER_SOURCE } from "./markdown-syntax";
+import type { MarkdownPass, MdElement, MdRoot } from "./markdown-tree";
 
 /**
  * Markdown 表示のクリック位置から、元の Markdown テキストの位置 (エディタでカーソルを置く場所) を求める。
  *
  * 表示 (HTML) と元テキストは 1 対 1 ではない (`# ` や `- ` は消え、`<url>` は `<>` が消える) ので、
  * 見た目の座標をそのままエディタに渡すのではなく、パーサーが持っている元テキストの位置を使う:
- * 1. rehypeSourcePositions で各要素に元テキストの範囲 (data-pos="start-end") を付けておく
+ * 1. addSourcePositions で各要素に元テキストの範囲 (data-pos="start-end") を付けておく
  * 2. クリックしたテキストノードとその中のオフセット (caretPositionFromPoint) から、その要素の範囲の中で
  *    テキストノードの文字列を順に探して位置を確定する (sourceOffsetAt)
  * 表示上のテキストはたいてい元テキストにそのまま含まれている。箇条書きの続き行のインデントと引用の `>` だけは
@@ -19,14 +17,13 @@ import { LIST_MARKER_SOURCE } from "./markdown-syntax";
  * (呼び出し側が末尾などにフォールバックする。表示の文字から元の書き方を逆算するほどの価値は無い)
  */
 
-/** 各要素に元テキストの範囲を data-pos="start-end" (文字列の index) として付ける rehype プラグイン */
-export const rehypeSourcePositions: Plugin<[], Root> = () => (tree) => {
-  const visit = (node: Root | Element) => {
+/** 各要素に元テキストの範囲を data-pos="start-end" (文字列の index) として付ける処理 */
+export const addSourcePositions: MarkdownPass = (tree) => {
+  const visit = (node: MdRoot | MdElement) => {
     for (const child of node.children) {
       if (child.type !== "element") continue;
-      const start = child.position?.start.offset;
-      const end = child.position?.end.offset;
-      if (start !== undefined && end !== undefined) child.properties.dataPos = `${start}-${end}`;
+      if (child.from !== undefined && child.to !== undefined)
+        child.attrs["data-pos"] = `${child.from}-${child.to}`;
       visit(child);
     }
   };
@@ -104,7 +101,7 @@ function locateDisplayedText(region: string, text: string, cursor: number): numb
   // 改行を含まないテキストでは行頭を飛ばさない。飛ばすと、記号の中の同じ文字に当たる
   if (!text.includes("\n")) return null;
   // 始まりは cursor の行の中だけで探す。後ろの行まで探すと、同じ行が並ぶ長いコードで合わないとき、
-  // 行の数の 2 乗の回数だけ突き合わせることになる。段落の改行は remark-breaks で別のテキストに分かれるので、
+  // 行の数の 2 乗の回数だけ突き合わせることになる。段落の改行は <br> で別のテキストに分かれる (markdown-tree.ts) ので、
   // 改行を含むテキストはコードの中身だけで、cursor の行から始まる
   const lineEnd = region.indexOf("\n", cursor);
   for (let start = cursor; start <= (lineEnd < 0 ? region.length : lineEnd); start++) {
@@ -123,14 +120,9 @@ function alignSkippingLinePrefixes(region: string, text: string, start: number):
     // 行の途中は飛ばさない。飛ばすと、同じ文字が後ろにもう一度あるときそちらに当たる
     const atLineStart = j > 0 ? text[j - 1] === "\n" : i === 0 || region[i - 1] === "\n";
     if (atLineStart) {
-      const prefix = linePrefix(lineFrom(region, i), lineFrom(text, j));
-      if (!prefix) return null;
-      i += prefix.skip;
-      if (prefix.tabColumns > 0) {
-        for (let k = 0; k < prefix.tabColumns; k++) map[j++] = i;
-        i++;
-        continue;
-      }
+      const skip = linePrefix(lineFrom(region, i), lineFrom(text, j));
+      if (skip === null) return null;
+      i += skip;
     }
     // 表示の末尾の改行を先に除いて合わせることはしない。閉じたコードブロックではその改行も元テキストにあり、
     // 閉じているかどうかは表示からは分からない
@@ -150,26 +142,14 @@ function lineFrom(s: string, from: number): string {
   return s.slice(from, end < 0 ? s.length : end);
 }
 
-/**
- * displayLine が sourceLine の行頭 (インデントと引用の `>`) の直後にあるときの、その行頭の長さ (skip)。無ければ null。
- * 行頭がタブを途中の列まで使ったときは、残りの列が空白になって表示される。その空白の数が tabColumns
- * (タブは skip の位置にあり、空白はどれもそのタブに対応する)
- */
-function linePrefix(
-  sourceLine: string,
-  displayLine: string,
-): { skip: number; tabColumns: number } | null {
+/** displayLine が sourceLine の行頭 (インデントと引用の `>`) の直後にあるときの、その行頭の長さ。無ければ null */
+function linePrefix(sourceLine: string, displayLine: string): number | null {
   let at = 0;
   while (at < sourceLine.length && " \t>".includes(sourceLine[at]!)) at++;
-  const spaces = displayLine.length - displayLine.replace(/^ {1,3}/, "").length;
   // 長い方から探す。短い方からだと、コードの中身の行頭の空白や `>` が箇条書きのインデントや引用符に当たる。
   // 正規表現 `(空白* > 空白?)*空白*` で行頭を確かめることもしない (不一致のときに後戻りが指数的になる)
   for (; at >= 0; at--) {
-    if (sourceLine.startsWith(displayLine, at)) return { skip: at, tabColumns: 0 };
-    if (sourceLine[at] !== "\t") continue;
-    for (let k = spaces; k > 0; k--) {
-      if (sourceLine.startsWith(displayLine.slice(k), at + 1)) return { skip: at, tabColumns: k };
-    }
+    if (sourceLine.startsWith(displayLine, at)) return at;
   }
   return null;
 }
@@ -197,7 +177,7 @@ function shortenedLinkRange(t: Text, owner: HTMLElement): [start: number, end: n
   return link && owner.contains(link) ? posRange(link) : null;
 }
 
-// 表示 (pipeline.ts / MarkdownView) でブロック要素の間に入る整形用の改行 (元テキストの範囲の外にあることがある)
+// 空白だけのテキスト。チェックボックスの後ろの空白 (markdown-tree.ts) は元テキストにそのままの形では無い
 const isFormatting = (t: Text) => t.data.trim() === "";
 
 /** node の中 (node 自身を含む) で最後の本文テキストノード */

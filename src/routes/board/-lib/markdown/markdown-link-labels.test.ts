@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { rehypeLinkLabels } from "./markdown-link-labels";
+import { shortenLinkLabels } from "./markdown-link-labels";
 import { markdownHtml } from "./markdown-test";
 
 /** MarkdownView と同じ設定で描画した HTML (改行は比べやすいように除く) */
-const render = (source: string) => markdownHtml(source, [rehypeLinkLabels]).replaceAll("\n", "");
+const render = (source: string) => markdownHtml(source, [shortenLinkLabels]).replaceAll("\n", "");
 
 /** 1 つ目のリンクの [ドメイン, 残り] の表示 (縮めていなければリンクの文字だけ) */
 const label = (source: string) => {
@@ -15,7 +15,7 @@ const label = (source: string) => {
   return rest === undefined ? [host] : [host, rest];
 };
 
-describe("rehypeLinkLabels (URL のリンクをドメインと縮めたパスで見せる)", () => {
+describe("shortenLinkLabels (URL のリンクをドメインと縮めたパスで見せる)", () => {
   it("リンク先はそのままで、表示の文字だけをドメインと残りに分けて縮める", () => {
     expect(render("見る https://example.com/a/b 後")).toBe(
       '<p>見る <a href="https://example.com/a/b" data-link-label="">' +
@@ -26,7 +26,7 @@ describe("rehypeLinkLabels (URL のリンクをドメインと縮めたパスで
   it("https:// と www. を外し、パスが無ければドメインだけにする", () => {
     expect(label("https://www.example.com/")).toEqual(["example.com"]);
     expect(label("www.example.com")).toEqual(["example.com"]);
-    expect(label("http://localhost:5173/board")).toEqual(["localhost:5173", "/board"]);
+    expect(label("http://example.com:5173/board")).toEqual(["example.com:5173", "/board"]);
   });
 
   it("%XX で書かれた日本語は読める文字に戻す", () => {

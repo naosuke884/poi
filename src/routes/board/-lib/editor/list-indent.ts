@@ -12,7 +12,7 @@ import { cursorOf } from "./list-continue";
  *
  * インデントはタブ 1 つ。タブは CommonMark では次の 4 桁区切りまでと数えるので、`1.` など幅 3 の記号の
  * 項目の下でも 1 回で子の階層に入る (スペース 2 つだと `- ` の下でしか足りない)。
- * インデントコードブロックは無効 (BOARD_MARKDOWN_DISABLED / section-markdown.ts の remove) なので、
+ * インデントコードブロックは無効 (markdown-parser.ts の remove) なので、
  * 深くしすぎてもコードにはならない
  */
 

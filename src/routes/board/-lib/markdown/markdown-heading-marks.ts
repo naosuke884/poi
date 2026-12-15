@@ -1,11 +1,9 @@
-import type { Element, Root } from "hast";
-import type { Plugin } from "unified";
+import type { MarkdownPass, MdElement, MdRoot } from "./markdown-tree";
 
 const HEADINGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 
 /**
- * 見出しに、エディタでその行の頭に見える記号 (`## ` など。行頭の空白も含む) を data-heading-mark として付ける
- * rehype プラグイン。
+ * 見出しに、エディタでその行の頭に見える記号 (`## ` など。行頭の空白も含む) を data-heading-mark として付ける処理。
  *
  * エディタは見出しの記号を隠さずに見せるので、見出しの 1 行目は記号の幅だけ文字が入る幅が狭い。
  * 表示では記号が無いので、狭い画面では長い見出しの折り返し位置が変わり、表示と編集で行の数がずれて
@@ -15,14 +13,13 @@ const HEADINGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
  *   行頭に別の記号があり、表示でもその分の字下げがあるので対象外
  * - 見出しの本文が空 (`## `) なら行全体が記号
  */
-export const rehypeHeadingMarks: Plugin<[], Root> = () => (tree, file) => {
-  const source = String(file.value ?? "");
-  const visit = (node: Root | Element) => {
+export const addHeadingMarks: MarkdownPass = (tree, source) => {
+  const visit = (node: MdRoot | MdElement) => {
     for (const child of node.children) {
       if (child.type !== "element") continue;
-      if (HEADINGS.has(child.tagName)) {
+      if (HEADINGS.has(child.tag)) {
         const mark = headingMark(source, child);
-        if (mark) child.properties.dataHeadingMark = mark;
+        if (mark) child.attrs["data-heading-mark"] = mark;
       } else {
         visit(child);
       }
@@ -32,13 +29,11 @@ export const rehypeHeadingMarks: Plugin<[], Root> = () => (tree, file) => {
 };
 
 /** 見出しの行頭から本文の始まりまでの元テキスト。行頭に空白以外があれば (入れ子の見出し) undefined */
-function headingMark(source: string, heading: Element): string | undefined {
-  const start = heading.position?.start.offset;
-  const end = heading.position?.end.offset;
-  if (start === undefined || end === undefined) return undefined;
-  const lineStart = source.lastIndexOf("\n", start - 1) + 1;
-  if (source.slice(lineStart, start).trim() !== "") return undefined;
-  const contentStart = heading.children[0]?.position?.start.offset ?? end;
-  const mark = source.slice(lineStart, contentStart);
-  return mark.startsWith("#", mark.length - mark.trimStart().length) ? mark : undefined;
+function headingMark(source: string, heading: MdElement): string | undefined {
+  const { from, to } = heading;
+  if (from === undefined || to === undefined) return undefined;
+  const lineStart = source.lastIndexOf("\n", from - 1) + 1;
+  if (source.slice(lineStart, from).trim() !== "") return undefined;
+  const marks = /^#{1,6}[ \t]*/.exec(source.slice(from, to))?.[0];
+  return marks ? source.slice(lineStart, from + marks.length) : undefined;
 }

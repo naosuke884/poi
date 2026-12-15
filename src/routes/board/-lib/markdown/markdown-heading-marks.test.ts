@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { rehypeHeadingMarks } from "./markdown-heading-marks";
+import { addHeadingMarks } from "./markdown-heading-marks";
 import { markdownHtml } from "./markdown-test";
 
 /** MarkdownView と同じ設定で描画した HTML (改行は比べやすいように除く) */
-const render = (source: string) => markdownHtml(source, [rehypeHeadingMarks]).replaceAll("\n", "");
+const render = (source: string) => markdownHtml(source, [addHeadingMarks]).replaceAll("\n", "");
 
-describe("rehypeHeadingMarks (見出しの 1 行目の折り返し幅をエディタの記号のぶん狭める)", () => {
+describe("addHeadingMarks (見出しの 1 行目の折り返し幅をエディタの記号のぶん狭める)", () => {
   it("各レベルの見出しに、エディタで行頭に見える記号をそのまま付ける", () => {
     expect(render("# 見出し")).toBe('<h1 data-heading-mark="# ">見出し</h1>');
     expect(render("本文\n### 見出し\n本文")).toBe(

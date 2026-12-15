@@ -8,19 +8,8 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
-import {
-  Autolink,
-  type BlockContext,
-  type LeafBlock,
-  type LeafBlockParser,
-  type Line,
-  parser as markdownParser,
-  Strikethrough,
-  Table,
-  TaskList,
-} from "@lezer/markdown";
 
-import { HEADING_RE } from "../markdown/markdown-syntax";
+import { boardMarkdownParser } from "../markdown/markdown-parser";
 
 /**
  * 編集中セクション (CodeMirror) の Markdown 言語と装飾。
@@ -53,97 +42,12 @@ export const LIST_COLORS = 4;
 const languageData = defineLanguageFacet();
 
 /**
- * 段落の途中でインデント 4 以上 (またはタブ) の行に見出し / 箇条書きが来たとき段落を閉じる。
- * @lezer/markdown の BlockContext.advance() は `line.indent < baseIndent + 4` のときしか段落を割る判定
- * (endLeafBlock) をしないので、`IndentedCode` を remove しても `Notes:\n    - a` は段落の続き (lazy continuation) に
- * なる。一方 MarkdownView (micromark で codeIndented を無効化) はこれを箇条書きとして描画するため、編集中は
- * 装飾されないのに blur すると箇条書きになる、という食い違いが起きる。leaf parser の nextLine はインデントに
- * 関係なく毎行呼ばれるので、ここで段落を確定させて (行は消費しない) 次の advance() にブロックとして読ませる。
- * 段落を割れる条件は micromark と同じ: ATX 見出し (HEADING_RE)、空でない箇条書き、1 で始まる空でない番号付きだけ
+ * 解析は表示と同じ板のパーサー (markdown-parser.ts) に任せ、言語データを足すだけにする。
+ * GFM の `Autolink` 拡張は裸 URL (https:// / www. / メールアドレス) 用で、`<url>` の Autolink と同じくノード名は `URL`
  */
-function interruptsParagraph(line: Line): boolean {
-  const text = line.text.slice(line.pos);
-  return HEADING_RE.test(text) || /^[-+*]\s+\S/.test(text) || /^1[.)]\s+\S/.test(text);
-}
-/**
- * 開いている番号付きリストの兄弟項目 (番号は 1 でなくてよい)。
- * micromark は開いているリストの続きの項目なら番号を問わず前の項目の本文 (段落) を閉じるが、
- * interruptsParagraph は「段落を新しいリストで中断する」規則 (1 始まりのみ) しか見ていないため、
- * `\t1. a\n\t2. b` (リストを選択して Tab した形) の 2 行目が前の項目の本文に飲み込まれてしまう。
- * 「最内の文脈が番号付きリストの項目」かつ「この行でその項目が継続しなかった (line.depth < cx.depth。
- * 継続していれば行は項目の本文の深いインデントで、新しいリスト = 1 始まり規則の対象)」なら兄弟と見なす。
- * line.depth は公開 API に無い (実装にはある) ので、無くなったら従来どおりに落とす (装飾だけの違いに留まる)
- */
-function continuesOrderedList(cx: BlockContext, line: Line): boolean {
-  const lineDepth = (line as { depth?: number }).depth;
-  return (
-    typeof lineDepth === "number" &&
-    lineDepth < cx.depth &&
-    cx.depth >= 2 &&
-    cx.parentType(cx.depth - 1).name === "ListItem" &&
-    cx.parentType(cx.depth - 2).name === "OrderedList" &&
-    /^\d{1,9}[.)][ \t]+\S/.test(line.text.slice(line.pos))
-  );
-}
-class DeepIndentBreak implements LeafBlockParser {
-  nextLine(cx: BlockContext, line: Line, leaf: LeafBlock): boolean {
-    if (line.indent < line.baseIndent + 4) return false;
-    if (!interruptsParagraph(line) && !continuesOrderedList(cx, line)) return false;
-    cx.addLeafElement(
-      leaf,
-      cx.elt(
-        "Paragraph",
-        leaf.start,
-        leaf.start + leaf.content.length,
-        cx.parser.parseInline(leaf.content, leaf.start),
-      ),
-    );
-    return true; // 現在行は消費しない: 次の advance() で ATXHeading / BulletList / OrderedList として読まれる
-  }
-  finish(): boolean {
-    return false; // 通常の段落の終わりは既定の処理に任せる
-  }
-}
-
-/**
- * 有効な記法を MarkdownView (micromark の disable = src/routes/board/-lib/markdown/markdown-disable.ts) と揃えた parser。
- * `remove` で外すのは表示で無効にした構文 (ブロックを飲み込むものを外し忘れると、例えば ``` の中の `# 見出し` が
- * 表示ではコードなのに編集中は見出しに見える、といった食い違いが起きる)。逆に表示で有効な構文は外さず、
- * GFM の Table / Strikethrough / TaskList も足して、コードや表の中の記号・URL を装飾しないようにしている。
- * 名前は @lezer/markdown の DefaultBlockParsers / DefaultInline のキー (存在しない名前は黙って無視されるので注意)。
- * `IndentedCode` を外すだけでは段落の後の深いインデントの行が段落に吸われるので、DeepIndentBreak (上記) で補う。
- * `HTMLTag` は残す: `<url>` の Autolink ノードはこのインラインパーサーが作る。
- * GFM の `Autolink` 拡張は裸 URL (https:// / www. / メールアドレス) 用。どちらもノード名は `URL`。
- *
- * 揃いきらない細部 (装飾だけの違いで、文字は変えないので許容している):
- * - `#<タブ>見出し` は micromark では見出しだが lezer は `#` の後にスペースしか認めない (Tab キーはリスト外では
- *   タブを挿すので `#` の直後に入れれば作れるが、まず書かない形)
- * - 段落 (項目の本文) の直後の `2.` などで始まる番号付き項目は、micromark では段落の続き (1 始まりしか段落を
- *   中断できない) だが lezer は入れ子のリストにする。Tab のインデント (src/routes/board/-lib/editor/list-indent.ts) は番号を
- *   振り直してこの形を作らないので、手でインデントを書いたときだけ食い違う
- * - 裸 URL の境界は remark-gfm と「ほぼ同じ」: `HTTPS://` (大文字) や `_https://`、ドット無しのホスト、
- *   `<!-- -->` / `<a>` の中の URL は編集中はリンクにならず、末尾の `]` や `」` の含め方が 1 文字ずれることがある
- * - 段落の直後の、行頭スペース 4 つ以上の ``` / `>` / `---` と、行頭スペース 4 つ以上の閉じの ``` は、micromark
- *   (codeIndented が無効) ではブロックになるが lezer はならない。DeepIndentBreak で見出し・箇条書きと同じく
- *   割ることもできるが、まず書かない形なので装飾の違いのままにしている
- */
-export const sectionMarkdownParser = markdownParser.configure([
-  {
-    remove: [
-      "IndentedCode", // 行頭スペース 4 つのコードブロック
-      "HTMLBlock", // <div> などブロックの HTML
-      "SetextHeading", // 次の行の === / --- で見出し
-      "LinkReference", // [name]: url の参照リンク定義
-      "Image", // ![alt](url) (外すと `!` の後ろは [text](url) のリンクになる。表示と同じ)
-    ],
-    props: [languageDataProp.add({ Document: languageData })],
-  },
-  { parseBlock: [{ name: "DeepIndentBreak", leaf: () => new DeepIndentBreak() }] },
-  Table,
-  Strikethrough,
-  TaskList,
-  Autolink,
-]);
+export const sectionMarkdownParser = boardMarkdownParser.configure({
+  props: [languageDataProp.add({ Document: languageData })],
+});
 
 /** `syntaxTree(state)` が使えるように Language facet として state に入れる */
 export const sectionMarkdownLanguage = new Language(
@@ -258,9 +162,9 @@ export const sectionMarkdownDecorations = ViewPlugin.fromClass(
 /**
  * URL ノードの文字列を開ける href にする。
  * GFM の Autolink は `www.example.com` やメールアドレスもスキーム無しで URL にするので補う
- * (micromark の gfm-autolink-literal と同じ: www. は http://、メールアドレスは mailto:)。
+ * (表示 markdown-tree.ts と同じ: www. は http://、メールアドレスは mailto:)。
  * [text](<url>) の `<>` は外す。スキーム付きは http(s): / mailto: だけ開く (javascript: などは null。
- * 表示 (pipeline.ts の toSafeHast) も href を空にする)。[text](/path) のような相対の URL も、開く先が無いので null
+ * 表示 (markdown-tree.ts) も href を空にする)。[text](/path) のような相対の URL も、開く先が無いので null
  */
 export function urlHref(written: string): string | null {
   const text = written.replace(/^<(.*)>$/, "$1");

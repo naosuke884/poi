@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { rehypeSourcePositions } from "./markdown-source-offset";
+import { addSourcePositions } from "./markdown-source-offset";
 import { setTaskChecked, taskItemStart } from "./markdown-task-toggle";
 import { markdownDom } from "./markdown-test";
 
 /** source を表示と同じ設定で描画し、n 番目 (0 始まり) のチェックボックスを checked にした元テキスト */
 function check(source: string, n: number, checked: boolean): string | null {
-  const root = markdownDom(source, [rehypeSourcePositions]);
+  const root = markdownDom(source, [addSourcePositions]);
   const box = root.querySelectorAll('input[type="checkbox"]')[n];
   if (!box) throw new Error(`checkbox ${n} not found`);
   const start = taskItemStart(box);

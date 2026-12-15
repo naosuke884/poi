@@ -1,8 +1,7 @@
-import type { Element, ElementContent, Root } from "hast";
-import type { Plugin } from "unified";
+import type { MarkdownPass, MdElement, MdNode, MdRoot } from "./markdown-tree";
 
 /**
- * URL のリンクの表示を、読める短い形 (ドメイン + 縮めたパス) にする rehype プラグイン。
+ * URL のリンクの表示を、読める短い形 (ドメイン + 縮めたパス) にする処理。
  * href はそのままで、表示の文字だけを変える。
  *
  * 表示はドメイン (data-link-host) と残り (data-link-rest) の 2 つの span に分け、
@@ -16,12 +15,11 @@ import type { Plugin } from "unified";
  * 縮めたリンクには data-link-label を付ける。表示の文字が元テキストと一致しなくなるので、
  * markdown-source-offset.ts はこの要素の中を元テキストと突き合わせず、リンク全体を 1 つとして扱う
  */
-export const rehypeLinkLabels: Plugin<[], Root> = () => (tree, file) => {
-  const source = String(file.value ?? "");
-  const visit = (node: Root | Element) => {
+export const shortenLinkLabels: MarkdownPass = (tree, source) => {
+  const visit = (node: MdRoot | MdElement) => {
     for (const child of node.children) {
       if (child.type !== "element") continue;
-      if (child.tagName === "a") {
+      if (child.tag === "a") {
         if (isBareUrl(source, child)) shortenLink(child);
       } else visit(child);
     }
@@ -30,33 +28,29 @@ export const rehypeLinkLabels: Plugin<[], Root> = () => (tree, file) => {
 };
 
 /** 元テキストでリンク全体が表示の文字そのもの (裸の URL) か `<` + 表示の文字 + `>` か */
-function isBareUrl(source: string, a: Element): boolean {
+function isBareUrl(source: string, a: MdElement): boolean {
   const [text, ...others] = a.children;
-  const start = a.position?.start.offset;
-  const end = a.position?.end.offset;
-  if (text?.type !== "text" || others.length > 0 || start === undefined || end === undefined)
+  if (text?.type !== "text" || others.length > 0 || a.from === undefined || a.to === undefined)
     return false;
-  const written = source.slice(start, end);
+  const written = source.slice(a.from, a.to);
   return written === text.value || written === `<${text.value}>`;
 }
 
-function shortenLink(a: Element) {
-  const [text, ...others] = a.children;
-  if (text?.type !== "text" || others.length > 0) return;
-  const href = a.properties.href;
+function shortenLink(a: MdElement) {
+  const href = a.attrs.href;
   if (typeof href !== "string") return;
   const label = urlLabel(href);
   if (!label) return;
-  a.properties.dataLinkLabel = "";
-  const span = (prop: string, value: string): ElementContent => ({
+  a.attrs["data-link-label"] = "";
+  const span = (attr: string, value: string): MdNode => ({
     type: "element",
-    tagName: "span",
-    properties: { [prop]: "" },
+    tag: "span",
+    attrs: { [attr]: "" },
     children: [{ type: "text", value }],
   });
   a.children = label.rest
-    ? [span("dataLinkHost", label.host), span("dataLinkRest", label.rest)]
-    : [span("dataLinkHost", label.host)];
+    ? [span("data-link-host", label.host), span("data-link-rest", label.rest)]
+    : [span("data-link-host", label.host)];
 }
 
 // 広告・SNS の共有で付く、ページの中身を変えないクエリ

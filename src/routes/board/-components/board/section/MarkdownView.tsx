@@ -1,6 +1,4 @@
-import { Fragment, jsx, jsxs } from "@solidjs/h/jsx-runtime";
-import type { JSX } from "@solidjs/web";
-import { toJsxRuntime } from "hast-util-to-jsx-runtime";
+import { Dynamic, type JSX } from "@solidjs/web";
 import {
   type Accessor,
   createContext,
@@ -13,7 +11,8 @@ import {
 
 import { sourceOffsetAtPoint } from "../../../-lib/markdown/markdown-source-offset";
 import { taskItemStart } from "../../../-lib/markdown/markdown-task-toggle";
-import { toSafeHast } from "../../../-lib/markdown/pipeline";
+import type { MdNode } from "../../../-lib/markdown/markdown-tree";
+import { boardMarkdownTree } from "../../../-lib/markdown/pipeline";
 import { useLinkTitle } from "../../../-lib/use-link-title";
 
 import classes from "./MarkdownView.module.css";
@@ -62,7 +61,7 @@ function TaskCheckbox(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
 }
 
 /**
- * 本文のリンク。別タブで開く。URL だけのリンク (rehypeLinkLabels が data-link-label を付けたもの) は、
+ * 本文のリンク。別タブで開く。URL だけのリンク (shortenLinkLabels が data-link-label を付けたもの) は、
  * 行き先のページの題名が取れたら、縮めた URL の代わりに題名を見せる (取れるまでと取れなかったときは縮めた URL)。
  * カードにして本文の下に並べないのは、どのリンクの題名かが離れて分かりにくく、リンクの多いメモでは本文より長くなるため
  */
@@ -85,8 +84,21 @@ function BoardLink(props: JSX.AnchorHTMLAttributes<HTMLAnchorElement>) {
   );
 }
 
+/** 表示の要素の木を Solid の要素にする。リンクとチェックボックスは板の部品にする */
+function renderNode(node: MdNode): JSX.Element {
+  if (node.type === "text") return node.value;
+  const children = node.children.map(renderNode);
+  if (node.tag === "a") return <BoardLink {...node.attrs}>{children}</BoardLink>;
+  if (node.tag === "input") return <TaskCheckbox {...node.attrs} />;
+  return (
+    <Dynamic component={node.tag} {...node.attrs}>
+      {children}
+    </Dynamic>
+  );
+}
+
 /**
- * Markdown の解析と描画 (pipeline.ts の toSafeHast を Solid の要素にする)。content が変わったときだけ解析し直す
+ * Markdown の解析と描画 (pipeline.ts の boardMarkdownTree を Solid の要素にする)。content が変わったときだけ解析し直す
  * (issue #114): 板は 1 文字の入力ごとに sections を書き換えるので、そのたびに編集していないセクションまで
  * 全部解析し直すと、セクションが多いときに入力が重くなる。
  * 解析し直すと中の要素はすべて作り直す (リンクの題名の取得はそれを前提に、作ったときの URL だけを見る)
@@ -96,17 +108,7 @@ function MarkdownBody(props: { content: string }) {
   // props.content を直に読むと、文字列ではなくセクションのオブジェクトの入れ替わりを追ってしまう (保存のたびに
   // 全セクションが新しいオブジェクトになる)。文字列の memo を挟み、同じ文字列なら下の解析まで届かせない
   const content = createMemo(() => props.content);
-  const view = createMemo(() =>
-    toJsxRuntime(toSafeHast(content()), {
-      Fragment,
-      jsx,
-      jsxs,
-      elementAttributeNameCase: "html",
-      stylePropertyNameCase: "css",
-      ignoreInvalidStyle: true,
-      components: { a: BoardLink, input: TaskCheckbox },
-    }),
-  );
+  const view = createMemo(() => boardMarkdownTree(content()).children.map(renderNode));
   // 作り直すと、そこにあったフォーカスが body に落ちる (キーボードでチェックボックスを押すと、押した後に
   // 続けて操作できなくなる)。作り直す前 (画面を書き換える前) に何番目のチェックボックスにあったかを読んでおき、
   // 作り直した同じ位置のものへ戻す。項目の数と順番は押しても変わらない
@@ -142,14 +144,14 @@ function selectionIntersects(el: Element): boolean {
 
 /**
  * セクションの Markdown レンダリング表示 (編集していないセクション用)。
- * - GFM (表・コード・裸の URL の自動リンクなど) 対応。BOARD_MARKDOWN_DISABLED の記法は無効 (文字のまま表示)。
- *   改行 1 つはそのまま改行として扱う (remark-breaks。メモなので。BOARD_REMARK_PLUGINS)
+ * - GFM (表・コード・裸の URL の自動リンクなど) 対応。markdown-parser.ts で外した記法は無効 (文字のまま表示)。
+ *   改行 1 つはそのまま改行として扱う (メモなので。markdown-tree.ts)
  * - HTML は構文ごと無効 (文字のまま表示) なので sanitize は不要
- * - ブロックの間の余白はエディタと同じく元テキストの空行のぶんだけ (rehypeBlankLines。切り替えで高さが変わらないように)
- * - 見出しの 1 行目は、エディタで見える記号 (`## `) の幅だけ右を空けて折り返す (rehypeHeadingMarks。
+ * - ブロックの間の余白はエディタと同じく元テキストの空行のぶんだけ (addBlankLines。切り替えで高さが変わらないように)
+ * - 見出しの 1 行目は、エディタで見える記号 (`## `) の幅だけ右を空けて折り返す (addHeadingMarks。
  *   狭い画面で長い見出しの行の数が表示と編集で変わらないように)
  * - リンクは別タブで開く (同じタブで開くと編集中の板から離れてしまうため)
- * - URL のリンクはドメインと縮めたパスで見せ、必ず 1 行に収める (rehypeLinkLabels。長い URL が何行にも折り返して
+ * - URL のリンクはドメインと縮めたパスで見せ、必ず 1 行に収める (shortenLinkLabels。長い URL が何行にも折り返して
  *   メモが読みにくくなるため)。エディタではソースのまま折り返すので、長い URL があると表示と編集で高さが変わる。
  *   行き先のページの題名が取れたら、題名に置き換える (BoardLink)
  * - onToggleTask があればチェックボックスを押せる (編集には切り替えない)。押した項目の位置と押した後の状態を渡す

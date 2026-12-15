@@ -1,23 +1,18 @@
-import remarkGfm from "remark-gfm";
 import { describe, expect, it } from "vite-plus/test";
 
-import { rehypeBlankLines } from "./markdown-blank-lines";
-import { rehypeLinkLabels } from "./markdown-link-labels";
+import { addBlankLines } from "./markdown-blank-lines";
+import { shortenLinkLabels } from "./markdown-link-labels";
 import {
   clientTopAtSourceOffset,
-  rehypeSourcePositions,
+  addSourcePositions,
   sourceOffsetAt,
   sourceOffsetAtPoint,
 } from "./markdown-source-offset";
 import { markdownDom } from "./markdown-test";
 
-/** source を GFM だけで描画し (data-pos 付き)、DOM にして返す */
+/** source を MarkdownView と同じ処理で描画し、DOM にして返す (改行は br で別のテキストに分かれる) */
 function render(source: string): HTMLElement {
-  return markdownDom(
-    source,
-    [rehypeSourcePositions, rehypeBlankLines, rehypeLinkLabels],
-    [remarkGfm],
-  );
+  return markdownDom(source, [addSourcePositions, addBlankLines, shortenLinkLabels]);
 }
 
 /** 表示上の文字列 text の中の offset 文字目 (を含むテキストノード) から元テキストの位置を引く */
@@ -117,7 +112,7 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
   ];
   for (const [name, source] of paragraphs) {
     it(`${name}の続きの行は、クリックした文字の位置に戻る`, () => {
-      const node = textContaining(renderLive(source), "Xy");
+      const node = textContaining(render(source), "Xy");
       expect(sourceOffsetAt(node, node.data.indexOf("X"), source)).toBe(source.indexOf("X"));
       expect(sourceOffsetAt(node, node.data.indexOf("y"), source)).toBe(source.indexOf("y"));
     });
@@ -125,7 +120,7 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
 
   it("同じ続きの行が並んでいても、クリックした項目の方に当たる", () => {
     const source = "- a\n  X\n- a\n  X";
-    const items = [...renderLive(source).querySelectorAll("li")];
+    const items = [...render(source).querySelectorAll("li")];
     const first = textContaining(items[0]!, "X");
     const second = textContaining(items[1]!, "X");
     expect(sourceOffsetAt(first, 0, source)).toBe(source.indexOf("X"));
@@ -147,7 +142,7 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
   ];
   for (const [name, source] of codeBlocks) {
     it(`${name}は、どの行の文字もその位置に戻る`, () => {
-      const node = textContaining(renderLive(source), "Pq");
+      const node = textContaining(render(source), "Pq");
       for (const glyph of ["P", "q", "R", "s"]) {
         expect(sourceOffsetAt(node, node.data.indexOf(glyph), source)).toBe(source.indexOf(glyph));
       }
@@ -158,14 +153,14 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
 
   it("中身の行頭に箇条書きのインデントより深い空白があっても、その文字の位置に戻る", () => {
     const source = "- a\n\n  ```\n  if x:\n      Rs\n  ```";
-    const node = textContaining(renderLive(source), "if x:");
+    const node = textContaining(render(source), "if x:");
     expect(sourceOffsetAt(node, node.data.indexOf("i"), source)).toBe(source.indexOf("i"));
     expect(sourceOffsetAt(node, node.data.indexOf("R"), source)).toBe(source.indexOf("R"));
   });
 
   it("1 行だけのコードブロックは、箇条書きの中でもその文字の位置に戻る", () => {
     const source = "- a\n\n  ```\n  only\n  ```";
-    const node = textContaining(renderLive(source), "only\n");
+    const node = textContaining(render(source), "only\n");
     expect(sourceOffsetAt(node, 1, source)).toBe(source.indexOf("n"));
   });
 
@@ -187,7 +182,7 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
 
   it("箇条書きの中のコードブロックの 2 行目の高さは、その行になる", () => {
     const source = "- a\n\n  ```\n  Pq\n  Rs\n  ```";
-    const root = renderLive(source);
+    const root = render(source);
     const restore = stubLineTops();
     try {
       expect(clientTopAtSourceOffset(root, source, source.indexOf("P"))).toBe(1000);
@@ -209,7 +204,7 @@ describe("閉じていないコードブロック (HAY-244)", () => {
   ];
   for (const [name, source] of unclosed) {
     it(`${name}閉じていないコードブロックも、どの行の文字もその位置に戻る`, () => {
-      const node = textContaining(renderLive(source), "Pq");
+      const node = textContaining(render(source), "Pq");
       for (const glyph of ["P", "q", "R", "s"]) {
         expect(sourceOffsetAt(node, node.data.indexOf(glyph), source)).toBe(source.indexOf(glyph));
       }
@@ -218,7 +213,7 @@ describe("閉じていないコードブロック (HAY-244)", () => {
 
   it("閉じていないコードブロックの末尾は、最後の文字の直後に戻る", () => {
     const source = "> ```\n> Pq\n> Rs\n\nx";
-    const node = textContaining(renderLive(source), "Pq");
+    const node = textContaining(render(source), "Pq");
     const afterLast = source.indexOf("s") + 1;
     expect(sourceOffsetAt(node, node.data.length - 1, source)).toBe(afterLast);
     expect(sourceOffsetAt(node, node.data.length, source)).toBe(afterLast);
@@ -226,7 +221,7 @@ describe("閉じていないコードブロック (HAY-244)", () => {
 
   it("1 行だけの閉じていないコードブロックも、その文字の位置に戻る", () => {
     const source = "```\nPq";
-    const node = textContaining(renderLive(source), "Pq");
+    const node = textContaining(render(source), "Pq");
     expect(sourceOffsetAt(node, 1, source)).toBe(source.indexOf("q"));
   });
 });
@@ -241,19 +236,18 @@ describe("タブでインデントしたコードの行 (HAY-245)", () => {
   ];
   for (const [name, source] of tabbed) {
     it(`${name}でタブでインデントしたコードの行も、その文字の位置に戻る`, () => {
-      const node = textContaining(renderLive(source), "Pq");
+      const node = textContaining(render(source), "Pq");
       for (const glyph of ["P", "q", "R", "s"]) {
         expect(sourceOffsetAt(node, node.data.indexOf(glyph), source)).toBe(source.indexOf(glyph));
       }
     });
   }
 
-  it("タブの残りの幅として表示された空白は、そのタブの位置に戻る", () => {
+  it("箇条書きのインデントを越えるタブは、コードの行の中身に含めない", () => {
     const source = "- a\n\n  ```\n\tPq\n  Rs\n  ```";
-    const node = textContaining(renderLive(source), "Pq");
-    expect(node.data.startsWith("  Pq")).toBe(true);
-    expect(sourceOffsetAt(node, 0, source)).toBe(source.indexOf("\t"));
-    expect(sourceOffsetAt(node, 1, source)).toBe(source.indexOf("\t"));
+    const node = textContaining(render(source), "Pq");
+    expect(node.data.startsWith("Pq")).toBe(true);
+    expect(sourceOffsetAt(node, 0, source)).toBe(source.indexOf("P"));
   });
 });
 
@@ -292,12 +286,7 @@ function stubLineTops(): () => void {
   };
 }
 
-/** MarkdownView と同じプラグインで描画した DOM (remark-breaks は改行を br に分ける) */
-function renderLive(source: string): HTMLElement {
-  return markdownDom(source, [rehypeSourcePositions, rehypeBlankLines, rehypeLinkLabels]);
-}
-
-describe("末尾の空行 (rehypeBlankLines が最後に足す空き)", () => {
+describe("末尾の空行 (addBlankLines が最後に足す空き)", () => {
   // jsdom にはレイアウトが無いので、空きの位置と高さ (1 行 20px が 3 行) を与える
   const source = "上\n\n\n";
   function setup() {

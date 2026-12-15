@@ -2,8 +2,8 @@ import { LIST_MARKER_SOURCE } from "./markdown-syntax";
 
 /**
  * Markdown 表示のチェックボックス (GFM の `- [ ]` / `- [x]`) を押したときの、元テキストの書き換え。
- * チェックボックス (input) には元テキストの位置が付かない (GFM が項目から作る要素なので) ので、
- * それを含む項目 (li) の data-pos (rehypeSourcePositions) の先頭、つまり記号の位置から `[ ]` を探す
+ * チェックボックス (input) には元テキストの位置が付かない (表示が項目から作る要素なので) ので、
+ * それを含む項目 (li) の data-pos (addSourcePositions) の先頭、つまり記号の位置から `[ ]` を探す
  */
 
 // 項目の先頭: インデント + 記号 + 空白 (または改行と次の行の字下げ・引用の >) + [ ] / [x] / [X]。
