@@ -4,7 +4,8 @@
    幅は上の行の幅まで。下に場所が無ければ上に開く (data-placement)。それでも入力欄と数行は見せる */
 .popover {
   position: fixed;
-  z-index: 200;
+  /* top layer の無いブラウザ (と、重なりを z-index で判断する axe) 向けに、右下の追加ボタン (Affix, 200) より上にする */
+  z-index: 250;
   inset: var(--panel-top, auto) var(--panel-right, 0px) auto auto;
   display: flex;
   flex-direction: column;
