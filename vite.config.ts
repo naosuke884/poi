@@ -1,6 +1,5 @@
 import { cloudflare } from "@cloudflare/vite-plugin";
 import solid from "@solidjs/vite-plugin";
-import reylo from "reylo/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
@@ -16,6 +15,8 @@ export default defineConfig({
       // worker/site/head.ts が 1 行の <meta> を前提に書き換えるので、属性ごとに折り返させない
       "index.html",
       "worker/auth/schema.ts",
+      // reylo generate が書く (npm run db:queries)
+      "worker/board/tag-queries/index.ts",
       "drizzle/**",
       "public/**",
     ],
@@ -128,8 +129,6 @@ export default defineConfig({
   },
   plugins: lazyPlugins(() => [
     solid(),
-    // .sql の import を Reylo のクエリにする。cloudflare() より前に置かないと、cloudflare() が .sql をテキストのモジュールにする
-    reylo(),
     cloudflare(),
     // ランディングや使い方などを HTML にした landing.html・docs/guide.html などをクライアントの出力先に出す (issue #157)。
     // VitePWA の precache に入るよう前に置く

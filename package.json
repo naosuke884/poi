@@ -12,12 +12,12 @@
   },
   "type": "module",
   "scripts": {
-    "dev": "npm run db:dev && vp dev",
-    "build": "npm run db:dev && vp build",
+    "dev": "vp dev",
+    "build": "vp build",
     "preview": "npm run build && vp preview",
     "deploy": "npm run build && cf deploy --prebuilt",
-    "typecheck": "cf workers types && npm run db:dev && tsc --build --runExternalCode",
-    "test": "npm run db:dev && vp test run",
+    "typecheck": "cf workers types && tsc --build",
+    "test": "vp test run",
     "lint": "vp check",
     "lint:fix": "vp check --fix",
     "cf-typegen": "cf workers types",
@@ -29,7 +29,8 @@
     "test:a11y": "playwright test",
     "lint:jev": "jev-lint check",
     "test:e2e": "e2e run",
-    "db:dev": "reylo migrate deploy"
+    "db:dev": "reylo migrate deploy",
+    "db:queries": "npm run db:dev && reylo generate 'worker/board/tag-queries/*.sql' -g typescript --out worker/board/tag-queries/index.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.29",
@@ -82,7 +83,7 @@
     "jsdom": "^31.0.1",
     "miniflare": "^5.20261207.1",
     "playwright-core": "~1.65.2",
-    "typescript": "^7.1.1-rc",
+    "typescript": "^7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
     "vite-plugin-pwa": "^2.0.0",
     "vite-plus": "1.7.0"

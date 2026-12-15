@@ -57,6 +57,15 @@ jobs:
             npx commitlint --from "$BEFORE" --to "$AFTER" --verbose
           fi
 
+      # reylo/migrations が reylo/app.sql・reylo.lock と食い違っていないか、reylo generate が書いたクエリの型
+      # (worker/board/tag-queries/index.ts) が .sql とスキーマから作り直したものと同じかを見る。
+      # 型推論に使う DB は reylo/migrations から CI の中で作る (本番の D1 には繋がない)
+      - name: Reylo
+        run: |
+          npm run db:queries
+          npx reylo migrate status
+          git diff --exit-code worker/board/tag-queries/index.ts
+
       # typecheck が cf workers types で .cloudflare/types/index.d.ts (gitignore 済み) を作るので、それを読む lint (vp check の型検査) より前に回す
       - run: npm run typecheck
 
@@ -79,10 +88,6 @@ jobs:
           cache: npm
 
       - run: npm ci
-
-      # Reylo の Vite プラグインが .sql の型を読む開発用の DB (reylo/dev.sqlite) を作る。dev サーバーは npx vp dev で
-      # 直に起動する (playwright.config.ts / e2e.config.ts) ので、npm run dev の db:dev を通らない
-      - run: npm run db:dev
 
       # テストユーザーのセッションに署名する BETTER_AUTH_SECRET だけあればよい (Google OAuth は使わない)。
       # CI の中だけで使う使い捨ての値なので、毎回ランダムに作る
@@ -118,10 +123,6 @@ jobs:
           cache: npm
 
       - run: npm ci
-
-      # Reylo の Vite プラグインが .sql の型を読む開発用の DB (reylo/dev.sqlite) を作る。dev サーバーは npx vp dev で
-      # 直に起動する (playwright.config.ts / e2e.config.ts) ので、npm run dev の db:dev を通らない
-      - run: npm run db:dev
 
       # テストユーザーのセッションに署名する BETTER_AUTH_SECRET だけあればよい (a11y job と同じ)
       - name: Create .dev.vars

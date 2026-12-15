@@ -23,11 +23,13 @@ import { dropUnregisteredTags, planBoardSync } from "./board-sync";
 import { mockJev } from "./jev-mock";
 import { board, memo, tag } from "./schema";
 import { chooseTagIcon } from "./tag-icon";
-import deleteTag from "./tag-queries/delete_tag.sql";
-import insertTag from "./tag-queries/insert_tag.sql";
-import renameTag from "./tag-queries/rename_tag.sql";
-import selectTagRows, { type Row as SelectTagRow } from "./tag-queries/select_tags.sql";
-import untagMemos from "./tag-queries/untag_memos.sql";
+import {
+  deleteTag,
+  insertTag,
+  renameTag,
+  selectTags as selectTagRows,
+  untagMemos,
+} from "./tag-queries";
 
 // 板 (ユーザーごとに 1 枚) をセクションの配列としてやり取りする。
 // - セクションは自由なテキスト。中身に改行や空行 (いくつ続いても) を含んでよい
@@ -116,7 +118,7 @@ function selectTags(db: Db, userId: string) {
 }
 
 // SQLite の CHECK は Reylo の型を狭めないので、icon は string で返ってくる。書くのは chooseTagIcon が選んだものだけ
-function asTags(rows: SelectTagRow[]) {
+function asTags(rows: selectTagRows.Row[]) {
   return rows.map((row) => ({ ...row, icon: row.icon as TagIcon }));
 }
 
