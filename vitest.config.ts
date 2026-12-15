@@ -1,4 +1,5 @@
 import solid from "@solidjs/vite-plugin";
+import reylo from "reylo/vite";
 import { defineConfig } from "vite-plus";
 
 // 単体テスト (npm test)。アプリのビルド設定 (vite.config.ts) の cloudflare / PWA プラグインは要らないので、
@@ -24,6 +25,8 @@ export default defineConfig({
       {
         // worker / shared / lint-plugins には Solid のプラグインを通さない。通すと browser 条件で解決し、
         // Workers や Node で動くものと違うコードを試すことになる
+        // worker の .sql の import を Reylo のクエリにする
+        plugins: [reylo()],
         resolve: { tsconfigPaths: true },
         test: {
           name: "node",

@@ -5,12 +5,16 @@ import { test as base } from "vite-plus/test";
 
 import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS } from "../cloudflare.config";
 
-/** drizzle/ の migration をファイル名の順にすべて流す */
+/** reylo/migrations の migration をファイル名の順にすべて流す (cf d1 migrations apply と同じ順) */
 async function applyMigrations(db: D1Database) {
-  for (const file of readdirSync("drizzle")
+  for (const file of readdirSync("reylo/migrations")
     .filter((f) => f.endsWith(".sql"))
     .sort()) {
-    const statements = readFileSync(`drizzle/${file}`, "utf8").split("--> statement-breakpoint");
+    // D1 の exec は 1 行を 1 文として流すので、行末の ; で文に分ける。cf d1 migrations apply の分け方
+    // (文字列やトリガーの中の ; を見分ける) は使わない: いまのマイグレーションはトリガーも ; を含む文字列も持たない
+    const statements = readFileSync(`reylo/migrations/${file}`, "utf8")
+      .split(/;\s*$/m)
+      .filter((s) => s.trim() !== "");
     await db.batch(statements.map((s) => db.prepare(s)));
   }
 }

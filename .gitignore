@@ -25,3 +25,7 @@ e2e/.auth
 
 # e2e (npm run test:e2e) の実行結果・記録・所要時間。agent.act の記録 (.e2e/cache/) もまだ共有しないので、ディレクトリごと各自の手元に置く
 .e2e/
+
+# Reylo の型推論が読む開発用の DB (npm run db:dev で作る) と、クエリの解析のキャッシュ
+reylo/dev.sqlite*
+reylo/.cache/

@@ -1,0 +1,10 @@
+# 型推論と reylo migrate が読む開発用の DB。reylo migrate deploy で reylo/migrations から作る (gitignore 済み)。
+# 手元の D1 (.cloudflare/state) を指さないのは、Reylo がそこに自分の履歴の表 (__reylo_migrations) を作り、
+# cf d1 migrations apply の履歴 (d1_migrations) と二重になるため
+direct_url: sqlite:./reylo/dev.sqlite
+migrate:
+  # 正のスキーマ。Better Auth の表は Better Auth の CLI が生成する worker/auth/schema.ts (npm run auth:schema) を正にし、
+  # SQL に書き写さない (Better Auth を上げたときに 2 か所を揃えずに済む)。アプリの表は SQL で書く
+  schema: |
+    $(npx drizzle-kit export --dialect sqlite --schema worker/auth/schema.ts)
+    $(cat reylo/app.sql)

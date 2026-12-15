@@ -20,6 +20,8 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.worker.tsbuildinfo",
     "paths": { "@shared/*": ["./shared/*"] }
   },
+  // worker/ の .sql を Reylo が型にする (TypeScript 7.1 の content mapper。tsc に --runExternalCode が要る)
+  "contentMappers": [{ "package": "reylo", "extensions": [".sql"] }],
   "include": [
     "worker",
     ".cloudflare/types/index.d.ts",

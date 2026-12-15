@@ -12,6 +12,7 @@ import {
 import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { Hono } from "hono";
+import { batch } from "reylo";
 import { z } from "zod";
 
 import { requireAuth } from "../auth/middleware";
@@ -22,6 +23,11 @@ import { dropUnregisteredTags, planBoardSync } from "./board-sync";
 import { mockJev } from "./jev-mock";
 import { board, memo, tag } from "./schema";
 import { chooseTagIcon } from "./tag-icon";
+import deleteTag from "./tag-queries/delete_tag.sql";
+import insertTag from "./tag-queries/insert_tag.sql";
+import renameTag from "./tag-queries/rename_tag.sql";
+import selectTagRows, { type Row as SelectTagRow } from "./tag-queries/select_tags.sql";
+import untagMemos from "./tag-queries/untag_memos.sql";
 
 // 板 (ユーザーごとに 1 枚) をセクションの配列としてやり取りする。
 // - セクションは自由なテキスト。中身に改行や空行 (いくつ続いても) を含んでよい
@@ -109,9 +115,14 @@ function selectTags(db: Db, userId: string) {
     .orderBy(asc(tag.createdAt), asc(tag.name));
 }
 
-/** ユーザーの登録済みのタグに name の名前のものがあるか (書き込みの条件に使う SQL) */
-function tagNamed(userId: string, name: string) {
-  return sql`exists (select 1 from ${tag} where ${tag.userId} = ${userId} and ${tag.name} = ${name})`;
+// SQLite の CHECK は Reylo の型を狭めないので、icon は string で返ってくる。書くのは chooseTagIcon が選んだものだけ
+function asTags(rows: SelectTagRow[]) {
+  return rows.map((row) => ({ ...row, icon: row.icon as TagIcon }));
+}
+
+/** 登録済みのタグ (登録した順)。API はこの形の配列をそのまま返す */
+async function listTags(d1: D1Database, userId: string) {
+  return asTags(await selectTagRows.run(d1, { user_id: userId }));
 }
 
 /** タグのアイコンを選ぶ。dev server (JEV_MOCK) では、キーがあっても本物の Jev ではなく手元のモックに聞く */
@@ -300,41 +311,31 @@ const tagRenameSchema = tagIdSchema.extend(tagBodySchema.shape);
 export const tagRoutes = new Hono<AppEnv>()
   .use(requireAuth)
   .get("/", async (c) => {
-    return c.json({ tags: await selectTags(createDb(c.env.DB), c.get("user").id) });
+    return c.json({ tags: await listTags(c.env.DB, c.get("user").id) });
   })
   // 登録する。もう同じ名前で登録されていれば何もしない (同じタグを別の端末でも登録したとき、失敗にしない)。
   // 作ったタグの id は、返す一覧から名前で探してもらう
   .post("/", validate("json", tagBodySchema), async (c) => {
-    const db = createDb(c.env.DB);
     const userId = c.get("user").id;
     const { name } = c.req.valid("json");
-    const now = new Date();
     // アイコンを選ぶ (外の有料の API を数秒まで待つ) 前に、登録が要るかを確かめる。確かめずに選ぶと、
     // もうあるタグや上限を超えた登録のたびに、使わないアイコンのために払って待たせる
-    const before = await selectTags(db, userId);
+    const before = await listTags(c.env.DB, userId);
     if (before.some((t) => t.name === name)) return c.json({ tags: before });
     if (before.length >= TAG_MAX_REGISTERED) return c.json({ error: "TooManyTags" }, 409);
-    const icon = await chooseTagIconFor(c.env, db, name);
-    // 上限と名前の重なりの確認は insert と同じ文でもう一度行う (上の確認だけだと、同時に来た登録が両方通って上限を超える)。
-    // insert ... select は、select する列をテーブル定義と同じ順に並べる (drizzle の制約)
-    const [, tags] = await db.batch([
-      db.insert(tag).select((qb) =>
-        qb
-          .select({
-            id: sql<string>`${crypto.randomUUID()}`.as("id"),
-            userId: sql<string>`${userId}`.as("user_id"),
-            name: sql<string>`${name}`.as("name"),
-            icon: sql<TagIcon>`${icon}`.as("icon"),
-            createdAt: sql<number>`${now.getTime()}`.as("created_at"),
-          })
-          .from(sql`(select 1)`)
-          .where(
-            sql`(select count(*) from ${tag} where ${tag.userId} = ${userId}) < ${TAG_MAX_REGISTERED}
-              and not ${tagNamed(userId, name)}`,
-          ),
-      ),
-      selectTags(db, userId),
+    const icon = await chooseTagIconFor(c.env, createDb(c.env.DB), name);
+    const [, rows] = await batch(c.env.DB, [
+      insertTag.bindParams({
+        id: crypto.randomUUID(),
+        user_id: userId,
+        name,
+        icon,
+        created_at: Date.now(),
+        max_registered: TAG_MAX_REGISTERED,
+      }),
+      selectTagRows.bindParams({ user_id: userId }),
     ]);
+    const tags = asTags(rows);
     if (!tags.some((t) => t.name === name)) return c.json({ error: "TooManyTags" }, 409);
     return c.json({ tags });
   })
@@ -343,42 +344,34 @@ export const tagRoutes = new Hono<AppEnv>()
   // サーバが外す (PUT の registeredTagId)。進めると、その画面の次の保存が断られて取り直すことになり、
   // 取り直した板で外れたタグが「別の場所での変更」に見え、その画面で消したばかりのセクションが戻ってくる
   .delete("/", validate("json", tagIdSchema), async (c) => {
-    const db = createDb(c.env.DB);
     const userId = c.get("user").id;
     const { id } = c.req.valid("json");
-    const [, , tags] = await db.batch([
-      db
-        .update(memo)
-        .set({ tagId: null })
-        .where(and(eq(memo.userId, userId), eq(memo.tagId, id))),
-      db.delete(tag).where(and(eq(tag.userId, userId), eq(tag.id, id))),
-      selectTags(db, userId),
+    const [, , rows] = await batch(c.env.DB, [
+      untagMemos.bindParams({ user_id: userId, tag_id: id }),
+      deleteTag.bindParams({ user_id: userId, id }),
+      selectTagRows.bindParams({ user_id: userId }),
     ]);
-    return c.json({ tags });
+    return c.json({ tags: asTags(rows) });
   })
   // 名前を変える。アイコンは名前から選んだものなので、新しい名前で選び直す (id と登録した順は変えない)。
   // セクションは id で指しているので書き換えない (板の版も進めない)。
   // 新しい名前のタグがもうあれば 409 TagExists で断り、何も変えない (同じ名前のタグが 2 つになるため)。
   // 変えるタグが無ければ (別の場所で登録を消された) 404 TagNotFound で断る
   .patch("/", validate("json", tagRenameSchema), async (c) => {
-    const db = createDb(c.env.DB);
     const userId = c.get("user").id;
     const { id, name } = c.req.valid("json");
     // アイコンを選ぶ前に、変えられるかを確かめる (理由は登録と同じ)
-    const before = await selectTags(db, userId);
+    const before = await listTags(c.env.DB, userId);
     const current = before.find((t) => t.id === id);
     if (!current) return c.json({ error: "TagNotFound" }, 404);
     if (current.name === name) return c.json({ tags: before });
     if (before.some((t) => t.name === name)) return c.json({ error: "TagExists" }, 409);
-    const icon = await chooseTagIconFor(c.env, db, name);
-    // 上の確認からこの batch までに同じ名前のタグが作られていたら変えない (一意のインデックスの違反で失敗させない)
-    const [, tags] = await db.batch([
-      db
-        .update(tag)
-        .set({ name, icon })
-        .where(and(eq(tag.userId, userId), eq(tag.id, id), sql`not ${tagNamed(userId, name)}`)),
-      selectTags(db, userId),
+    const icon = await chooseTagIconFor(c.env, createDb(c.env.DB), name);
+    const [, rows] = await batch(c.env.DB, [
+      renameTag.bindParams({ user_id: userId, id, name, icon }),
+      selectTagRows.bindParams({ user_id: userId }),
     ]);
+    const tags = asTags(rows);
     const renamed = tags.find((t) => t.id === id);
     if (!renamed) return c.json({ error: "TagNotFound" }, 404);
     if (renamed.name !== name) return c.json({ error: "TagExists" }, 409);

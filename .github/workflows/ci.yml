@@ -80,6 +80,10 @@ jobs:
 
       - run: npm ci
 
+      # Reylo の Vite プラグインが .sql の型を読む開発用の DB (reylo/dev.sqlite) を作る。dev サーバーは npx vp dev で
+      # 直に起動する (playwright.config.ts / e2e.config.ts) ので、npm run dev の db:dev を通らない
+      - run: npm run db:dev
+
       # テストユーザーのセッションに署名する BETTER_AUTH_SECRET だけあればよい (Google OAuth は使わない)。
       # CI の中だけで使う使い捨ての値なので、毎回ランダムに作る
       - name: Create .dev.vars
@@ -114,6 +118,10 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # Reylo の Vite プラグインが .sql の型を読む開発用の DB (reylo/dev.sqlite) を作る。dev サーバーは npx vp dev で
+      # 直に起動する (playwright.config.ts / e2e.config.ts) ので、npm run dev の db:dev を通らない
+      - run: npm run db:dev
 
       # テストユーザーのセッションに署名する BETTER_AUTH_SECRET だけあればよい (a11y job と同じ)
       - name: Create .dev.vars
