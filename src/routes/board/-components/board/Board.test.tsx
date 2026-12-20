@@ -499,7 +499,8 @@ describe("Board", () => {
       window.matchMedia = ((query: string) => {
         const list = originalMatchMedia(query);
         if (query !== "(prefers-reduced-motion: reduce)") return list;
-        return Object.assign(Object.create(list) as MediaQueryList, { matches: reduceMotion });
+        // jsdom 31.2 からの matches は getter だけなので、Object.assign では上書きできない
+        return Object.create(list, { matches: { value: reduceMotion } }) as MediaQueryList;
       }) as typeof window.matchMedia;
       HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
         if (!this.hasAttribute("data-section")) return original.call(this);

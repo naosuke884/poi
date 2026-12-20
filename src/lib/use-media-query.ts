@@ -2,7 +2,7 @@ import type { Accessor } from "solid-js";
 
 import { fromExternalStore } from "./external-store";
 
-// matchMedia が無い環境 (プリレンダーの Node、jsdom) では serverValue を返す
+// matchMedia が無い環境 (プリレンダーの Node) では serverValue を返す
 const hasMatchMedia = () =>
   typeof window !== "undefined" && typeof window.matchMedia === "function";
 
