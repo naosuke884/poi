@@ -27,7 +27,6 @@
     "db:migrate:remote": "cf d1 migrations apply 95b1e126-5ae4-418a-8b4f-0c9de8c4533d --dir drizzle",
     "prepare": "husky",
     "test:a11y": "playwright test",
-    "lint:jev": "jev-lint check",
     "test:e2e": "e2e run"
   },
   "dependencies": {
@@ -66,7 +65,6 @@
     "eslint-plugin-solid": "0.20.1",
     "fast-check": "^4.11.0",
     "husky": "^9.1.7",
-    "jev-lint": "^0.10.0",
     "jsdom": "^31.0.1",
     "miniflare": "^5.20261207.1",
     "playwright-core": "~1.65.2",
