@@ -3,8 +3,11 @@
 /* ---- 並び ---- */
 
 /* ページ全体の縦の並び。節ごとに一つのことを見せるだけの間は空けつつ、
-   節ごとに台で囲んで区切りは台が見せるので、間は詰める (5.5rem、3.5rem でも空きすぎた) */
+   節ごとに台で囲んで区切りは台が見せるので、間は詰める (5.5rem、3.5rem でも空きすぎた)。
+   タップの青い光は、押す図 (FigureFrame) だけでなく節を押しても出るので、図ではなくページ全体で消す
+   (継承するので子が全部受け継ぐ)。押せることは図の cursor とフォーカスの表示が伝える */
 .page {
+  -webkit-tap-highlight-color: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
