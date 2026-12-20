@@ -11,7 +11,7 @@
   scroll-margin-bottom: calc(12px + var(--board-fab-clearance, 0px));
 }
 
-/* カードの上の行: 左に残り日数 (LifeLabel)、右端にタグ / コピー / スクショ / 削除。
+/* カードの上の行: 左に残り日数 (LifeLabel)、右端にタグ / コピー / 削除。
    本文との間は、カードの上の余白より広く空けて、上の行 (操作) と本文 (読むもの) を分けて見せる */
 .topRow {
   display: flex;

@@ -14,7 +14,7 @@ Sign in with Google at [poinote.app](https://poinote.app/) and start right away.
 - **Formatting toolbar** — headings, lists and indent in one tap, handy on a phone
 - **Link titles** — a bare URL shows the linked page's title
 - **Tags** — register your tags, pick one per section, and filter the board down to one tag
-- **Per-section copy and screenshot** — sharing a memo takes one click
+- **Per-section copy** — sharing a memo takes one click
 - **PWA** — install it like a native app; the last board stays readable offline
 
 ## Tech stack

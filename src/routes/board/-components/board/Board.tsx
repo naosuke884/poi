@@ -15,12 +15,7 @@ import type { Tag } from "../../-lib/data/tags";
 import type { EditAnchor } from "../../-lib/editor/section-editor-view";
 import { keepEditorFocus } from "../../-lib/keep-editor-focus";
 import { setTaskChecked } from "../../-lib/markdown/markdown-task-toggle";
-import {
-  copySectionText,
-  deliverImage,
-  joinSectionsText,
-  renderSectionImage,
-} from "../../-lib/section-export";
+import { copySectionText, joinSectionsText } from "../../-lib/section-export";
 import { appendSection, changeSection, sectionMaxLength } from "../../-lib/sections/board-ops";
 import { useBoardSections } from "../../-lib/sections/use-board-sections";
 import { useSectionFocus } from "../../-lib/sections/use-section-focus";
@@ -71,7 +66,7 @@ const PLACEHOLDER = [
  *   空のセクションは送らない (画面には残る)
  * - 入力停止から 1 秒後に丸ごと保存する (自動保存。useBoardAutosave)。保存状態はヘッダーのアイコン
  *   (SaveStatusIcon) に出す
- * - カードの上の行のボタンでセクションをコピー (Markdown テキスト) / スクショ (Markdown 表示を PNG に) できる。
+ * - カードの上の行のボタンでセクションをコピー (Markdown テキスト) できる。
  *   絞り込みのバーの右端のボタンで、出ているセクションをまとめてコピーできる
  * revision は sections の時点の板の版 (保存時に送る。別の場所で保存されていたら取り込んでから保存し直す)。
  * userId は保存成功時にオフライン閲覧用キャッシュを更新するためのキー。
@@ -296,16 +291,6 @@ export function Board(props: {
     if (isBlank(e)) e.preventDefault();
   };
 
-  // セクションを画像にする。編集中 (エディタ) なら先に Markdown 表示へ切り替え、それを反映してから
-  // その要素を撮る。空のセクションには表示要素が無いのでボタン自体を出さない
-  const screenshot = (key: string) => {
-    stopEditing(key);
-    flush();
-    const el = views.get(key);
-    if (!el) throw new Error("空のセクションは画像にできません");
-    return deliverImage(renderSectionImage(el));
-  };
-
   // フォーカスが外れたら Markdown 表示に戻す。ただしウィンドウ自体がフォーカスを失った場合
   // (タブ切り替えなど) は編集中のまま (戻ってきたときにカーソル位置を保つ)。
   // 別のセクションへ移るときは、移った先が先に editingKey になっているので何もしない
@@ -331,7 +316,6 @@ export function Board(props: {
     edit: (key, pos) => focus(key, pos, "top"),
     toggleTask,
     navigateView: focusViewFrom,
-    screenshot,
     remove,
     // 各セクションに書ける文字数。他のセクションへの入力で変わるので、エディタが入力のたびに最新の値を聞く
     maxLength: (key) => sectionMaxLength(latestRef.current, key),

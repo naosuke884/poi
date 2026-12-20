@@ -21,7 +21,7 @@ export function useSectionFocus(options: {
   const { latestRef, setEditingKey } = options;
   // key → エディタのハンドル。↑↓ などの後にカーソルを移すのに使う
   const editors = new Map<string, SectionEditorHandle>();
-  // key → Markdown 表示の要素 (スクショの対象)
+  // key → Markdown 表示の要素。フォーカスを移す先と、編集との切り替えでスクロールを合わせる基準
   const views = new Map<string, HTMLDivElement>();
   // key → セクションの外枠 (カードの上の行を含む。スクロール位置を合わせる対象)
   const boxes = new Map<string, HTMLDivElement>();

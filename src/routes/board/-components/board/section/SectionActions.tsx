@@ -12,43 +12,27 @@ import { ActionButton, CopyIcon } from "../ActionButton";
 import classes from "./SectionActions.module.css";
 
 /**
- * セクションのカードの上の行に並べる「コピー」「スクショ」ボタン (結果の知らせ方は ActionButton)
+ * セクションのカードの上の行に並べる「コピー」ボタン (結果の知らせ方は ActionButton)
  */
 export function SectionActions(props: {
   /** 読み上げ用の対象の名前 (「セクション 3」) */
   subject: string;
   /** テキストをクリップボードへ */
   onCopy: () => Promise<void>;
-  /** 画像化して届ける。戻り値は届け先 */
-  onScreenshot: () => Promise<"clipboard" | "download">;
 }) {
   const copy = async () => {
     await props.onCopy();
     return "コピーしました";
   };
-  const screenshot = async () => {
-    const to = await props.onScreenshot();
-    return to === "clipboard" ? "画像をコピーしました" : "画像を保存しました";
-  };
   return (
-    <>
-      <ActionButton
-        class={classes.touchTarget}
-        tooltip="コピー"
-        label={`${props.subject} をコピー`}
-        run={copy}
-      >
-        <CopyIcon />
-      </ActionButton>
-      <ActionButton
-        class={classes.touchTarget}
-        tooltip="スクショ"
-        label={`${props.subject} を画像にする`}
-        run={screenshot}
-      >
-        <CameraIcon />
-      </ActionButton>
-    </>
+    <ActionButton
+      class={classes.touchTarget}
+      tooltip="コピー"
+      label={`${props.subject} をコピー`}
+      run={copy}
+    >
+      <CopyIcon />
+    </ActionButton>
   );
 }
 
@@ -148,15 +132,6 @@ function UntaggedIcon() {
     <Svg size={14}>
       <path d="M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
       <path d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0l5.592 -5.592a2.41 2.41 0 0 0 0 -3.408l-7.71 -7.71a2 2 0 0 0 -1.414 -.586h-5.172a3 3 0 0 0 -3 3z" />
-    </Svg>
-  );
-}
-
-function CameraIcon() {
-  return (
-    <Svg size={14}>
-      <path d="M5 7h1a2 2 0 0 0 2 -2a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-9a2 2 0 0 1 2 -2" />
-      <path d="M9 13a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
     </Svg>
   );
 }

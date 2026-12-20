@@ -32,18 +32,9 @@ const ToggleTaskContext = createContext<Accessor<ToggleTask | null>>(() => null)
  */
 function TaskCheckbox(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
   const onToggle = useContext(ToggleTaskContext);
-  let input!: HTMLInputElement;
-  // checked はプロパティだけに入り、属性には出ない。スクショ (modern-screenshot) は属性を写すので、属性も合わせる
-  createEffect(
-    () => props.checked === true,
-    (checked) => {
-      input.toggleAttribute("checked", checked);
-    },
-  );
   return (
     <input
       {...props}
-      ref={input}
       disabled={onToggle() ? false : props.disabled}
       aria-label="完了"
       onChange={(e) => {
@@ -167,7 +158,7 @@ function selectionIntersects(el: Element): boolean {
  * - 他のセクションのエディタ (CodeMirror) が編集中のときは mousedown でそれを blur させない (blur で先に
  *   レイアウトが変わるとクリック位置がずれるため。フォーカスの移動は onEdit 側が行う)。
  *   編集中のものが無ければ止めない (文字の選択ができるように)
- * - ref は外側の要素 (スクショはこの要素をそのまま画像にする)
+ * - ref は外側の要素
  */
 export function MarkdownView(props: {
   content: string;

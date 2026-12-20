@@ -86,14 +86,6 @@ test.describe("ログイン済み", () => {
     const stored = await (await page.request.get("/api/board")).json();
     expect(stored.sections.map((s: { content: string }) => s.content)).toEqual([text]);
 
-    // 「画像にする」は作業用のドキュメントに <base> を入れてフォントを読むので、CSP で止まらないかも見る
-    await page.keyboard.press("Escape");
-    await page
-      .getByRole("button", { name: /を画像にする$/ })
-      .first()
-      .click();
-    await expect(page.getByText(/画像を(コピー|保存)しました/).first()).toBeAttached();
-
     // 集めた違反は読み込み直すと消えるので、その前にも見る
     expect(await violations()).toEqual([]);
     await page.reload();

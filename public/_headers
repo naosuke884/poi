@@ -6,9 +6,7 @@
 # 差し込むので、'self' に絞ると本番でエディタの見た目が壊れる。直すには style-mod を手直しした版に差し替えて
 # 保守し続けることになり、HTML を差し込まれる穴が無い今は守りの上積みに見合わない。
 # 'unsafe-inline' 付きで足すのは、主な差し込み口の <style> を通してしまい意味が薄いのでしない
-# default-src も指定しない: Google のアバター画像や「画像にする」の data: / blob: を個別に許すことになり、漏れると壊れる。
-# base-uri は 'none' にしない: 「画像にする」(modern-screenshot) が CSS 内の相対 URL (フォント) を解決するのに
-# 作業用ドキュメントへ同じオリジンの <base> を入れる。
+# default-src も指定しない: Google のアバター画像などを個別に許すことになり、漏れると壊れる。
 # iframe 埋め込みは frame-ancestors に加えて、それを解さない古いブラウザ向けに X-Frame-Options でも止める。
 # HSTS はここでは付けない: Cloudflare のゾーン設定 (Edge Certificates) が全レスポンスに付けて上書きするので、ここに書いても効かず値が食い違うだけ
 /*

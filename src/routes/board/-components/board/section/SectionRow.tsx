@@ -41,8 +41,6 @@ export type SectionHandlers = {
   toggleTask(key: string, itemStart: number, checked: boolean): void;
   /** Markdown 表示にフォーカスがあるときの ↑↓ (隣の表示へ)。移る先が無ければ false */
   navigateView(key: string, dir: -1 | 1): boolean;
-  /** 画像にして届ける (クリップボードかダウンロードか) */
-  screenshot(key: string): Promise<"clipboard" | "download">;
   /** 削除。viaKeyboard はキーボード (や支援技術) で押した (click の detail が 0) */
   remove(key: string, viaKeyboard: boolean): void;
   /** このセクションに書ける文字数 (エディタが入力のたびに聞く) */
@@ -87,7 +85,7 @@ function useRegister<T>(map: Map<string, T>, key: string) {
 }
 
 /**
- * 板の 1 セクション: 上の行 (残り日数 + タグ / コピー / スクショ / 削除) と、本文。タグを選ぶ欄は上の行の下に開く。
+ * 板の 1 セクション: 上の行 (残り日数 + タグ / コピー / 削除) と、本文。タグを選ぶ欄は上の行の下に開く。
  * 本文は編集中ならエディタ (SectionEditor)、それ以外は Markdown 表示 (空のセクションは常にエディタ)。
  * Board は key で対応させて並べるので (issue #114)、入力で section が新しいオブジェクトになっても作り直されず、
  * 変わったところだけが描き変わる
@@ -172,7 +170,7 @@ export function SectionRow(props: {
       {/* カード: 上の行 (残り日数と操作) と本文をひとまとまりの面に載せる。
           外側 (data-section) はスクロールの位置合わせを受け持つ */}
       <div class={[classes.card, props.editing && !props.readOnly && classes.editingCard]}>
-        {/* 上の行: 左に残り日数、右端にタグ / コピー / スクショ / 削除 */}
+        {/* 上の行: 左に残り日数、右端にタグ / コピー / 削除 */}
         <div class={classes.topRow}>
           <LifeLabel expiresAt={props.section.expiresAt} />
           <span class={classes.spacer} />
@@ -206,7 +204,6 @@ export function SectionRow(props: {
             <SectionActions
               subject={label()}
               onCopy={() => copySectionText(props.section.content)}
-              onScreenshot={() => h().screenshot(key)}
             />
           </Show>
           <Show when={!props.readOnly}>

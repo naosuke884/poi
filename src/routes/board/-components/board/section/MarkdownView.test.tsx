@@ -99,16 +99,6 @@ describe("MarkdownView", () => {
     expect(milk!.getAttribute("aria-label")).toBe("完了");
   });
 
-  it("チェックの有無を属性にも出す (スクショは属性を写す)", async () => {
-    const root = render("- [x] 牛乳\n- [ ] パン", {});
-    expect(checkboxes(root).map((c) => c.hasAttribute("checked"))).toEqual([true, false]);
-
-    await act(() => setContent("- [ ] 牛乳\n- [x] パン"));
-
-    expect(checkboxes(root).map((c) => c.hasAttribute("checked"))).toEqual([false, true]);
-    expect(checkboxes(root).map((c) => c.checked)).toEqual([false, true]);
-  });
-
   it("キーボードで押したチェックボックスに、書き換わった後もフォーカスが残る", async () => {
     let written = "- [ ] 牛乳\n- [ ] パン";
     const root = render(written, {
