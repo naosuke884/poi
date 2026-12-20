@@ -2,6 +2,8 @@
 
 A temporary place for memos: users delete sections once they've dealt with them, and the rest delete themselves 30 days after they were written (fixed; no setting).
 One Cloudflare Worker serves the Solid SPA and the Hono API, backed by D1 (see README.md).
+Operate Cloudflare (local D1, secrets, type generation, …) with `cf`, never wrangler: use the npm script if one exists, otherwise `npx cf` (not on PATH; find commands with `npx cf cli search "<task>"`, docs with `npx cf docs search "<question>"`).
+Production deploys and remote migrations belong to the Deploy workflow; don't run `db:migrate:remote` or `cf deploy` yourself.
 
 ## Checks
 
