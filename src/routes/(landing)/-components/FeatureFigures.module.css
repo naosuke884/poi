@@ -1,6 +1,7 @@
 /* 特徴の図 (FeatureFigures)。色は tokens.css の変数だけを使い、ダーク配色に追従させる。
    動きは prefers-reduced-motion: no-preference の中だけに書き、外では「起きた後」の止まった絵を見せる。
    どの図も、順番が来て見えたら 1 回だけ (2〜3 秒) 動き、起きた後の絵で止まる (止まった絵は動きを減らす設定のときと同じ)。
+   もう一度見たいときは図を押す。
    長さは動きが終わるところまでにする (後ろに止まった間があると、次の図がその分だけ待たされる)。
    繰り返さないのは、5 秒を超えて勝手に動き続けるものには止める手段が要る (WCAG 2.2.2) うえ、
    4 つの図が揃って点滅し続けるとうるさいため */
@@ -364,6 +365,11 @@
 /* ---- 動き ---- */
 
 @media (prefers-reduced-motion: no-preference) {
+  /* 動かしている図は押すと動き直す (FigureFrame)。動きを減らす設定では動かないので、押せる印も出さない */
+  .frame[data-playing] {
+    cursor: pointer;
+  }
+
   .deleted,
   .pressed,
   .moveUpAfterDelete,

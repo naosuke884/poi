@@ -18,7 +18,8 @@ import classes from "./FeatureFigures.module.css";
 
 /**
  * 図の入れ物 (机の色の台は節が敷く)。順番が来て見えている間だけアニメーションを進め (data-playing。
- * それまでは最初の絵で止めておく)、見え方と動き終わったことを順番の係 (useFigureSequence) に知らせる
+ * それまでは最初の絵で止めておく)、見え方と動き終わったことを順番の係 (useFigureSequence) に知らせる。
+ * 動かしている間は、押すと最初から動き直す
  */
 function FigureFrame(props: { turn: FigureTurn; class: JSX.ClassValue; children: JSX.Element }) {
   let element!: HTMLDivElement;
@@ -38,6 +39,14 @@ function FigureFrame(props: { turn: FigureTurn; class: JSX.ClassValue; children:
     element.addEventListener("animationend", finishIfAllDone);
     return () => element.removeEventListener("animationend", finishIfAllDone);
   });
+  // 巻き戻しは currentTime で行う。Animation.play() は animation-play-state を上書きし、
+  // 画面の外へ出たときに data-playing で止められなくなるため使わない。
+  // 動き終わった扱い (onDone) はそのまま残し、下の図の順番を待たせ直さない。
+  // 動かしてよくない間 (見えかけ・上の図を待っている) に巻き戻すと、最初の絵で止まってしまうので押せなくする
+  const replay = () => {
+    if (!props.turn.mayPlay() || typeof element.getAnimations !== "function") return;
+    for (const animation of element.getAnimations({ subtree: true })) animation.currentTime = 0;
+  };
   return (
     <div
       ref={(el) => {
@@ -47,6 +56,7 @@ function FigureFrame(props: { turn: FigureTurn; class: JSX.ClassValue; children:
       aria-hidden="true"
       class={classes.frame}
       data-playing={props.turn.mayPlay() || undefined}
+      onClick={replay}
     >
       <div class={props.class}>{props.children}</div>
     </div>
