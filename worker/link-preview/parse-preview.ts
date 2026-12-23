@@ -103,7 +103,7 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
  * 文字参照は先に戻す (&#32; や &nbsp; で書いた空白も詰め、切るところで文字参照を割らない。戻すのは入力の長さに比例する)。
  * 何も残らなければ (空白だけ) 空文字
  */
-function clean(text: string): string {
+export function clean(text: string): string {
   const normalized = decodeEntities(text)
     .replace(/[\t\n\f\r ]+/g, " ")
     .replace(/^ | $/g, "");

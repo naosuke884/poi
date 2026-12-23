@@ -111,4 +111,45 @@ describe("fetchPreview", () => {
       siteName: null,
     });
   });
+
+  it("X の投稿は oEmbed から題名を作り、投稿のページには取りに行かない", async () => {
+    const oembed =
+      "https://publish.x.com/oembed?url=https%3A%2F%2Fx.com%2Falice%2Fstatus%2F123&omit_script=1&dnt=true";
+    const { fetcher, requests } = fakeSites({
+      [oembed]: () =>
+        new Response(
+          JSON.stringify({
+            author_name: "Alice",
+            html: '<blockquote><p lang="en" dir="ltr">Hello</p>&mdash; Alice (@alice)</blockquote>',
+          }),
+          { headers: { "content-type": "application/json; charset=utf-8" } },
+        ),
+      "https://x.com/alice/status/123": () => html("<title>X</title>"),
+    });
+    expect(
+      await fetchPreview("https://twitter.com/alice/status/123?s=20", "poi.example", fetcher),
+    ).toEqual({ title: "Alice: Hello", siteName: "X" });
+    expect(requests.map((r) => r.url)).toEqual([oembed]);
+  });
+
+  it("X の投稿の情報を取れない (削除済み・非公開) ときは、「X」ではなく null", async () => {
+    const { fetcher, requests } = fakeSites({
+      "https://publish.x.com/oembed?url=https%3A%2F%2Fx.com%2Falice%2Fstatus%2F404&omit_script=1&dnt=true":
+        () => new Response("{}", { status: 404, headers: { "content-type": "application/json" } }),
+      "https://x.com/alice/status/404": () => html("<title>X</title>"),
+    });
+    expect(await fetchPreview("https://x.com/alice/status/404", "poi.example", fetcher)).toBeNull();
+    expect(await fetchPreview("https://x.com/alice/status/500", "poi.example", fetcher)).toBeNull();
+    expect(requests.map((r) => r.url)).not.toContain("https://x.com/alice/status/404");
+  });
+
+  it("投稿でない X のページは、今までどおりページの題名を使う", async () => {
+    const { fetcher } = fakeSites({
+      "https://x.com/alice": () => html('<meta property="og:title" content="Alice (@alice) / X">'),
+    });
+    expect(await fetchPreview("https://x.com/alice", "poi.example", fetcher)).toEqual({
+      title: "Alice (@alice) / X",
+      siteName: null,
+    });
+  });
 });
