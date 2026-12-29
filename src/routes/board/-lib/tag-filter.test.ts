@@ -18,6 +18,7 @@ const section = (key: string, content: string, tagId: string | null = null): Edi
   id: null,
   content,
   tagId,
+  pinnedUntil: null,
   createdAt: null,
   expiresAt: null,
 });

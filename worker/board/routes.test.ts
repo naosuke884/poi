@@ -21,7 +21,9 @@ type Section = {
   content: string;
   position: number;
   createdAt: string;
+  expiresAt: string;
   tagId: string | null;
+  pinnedUntil: string | null;
 };
 
 /** 登録済みのタグ (/api/tags と GET の tags の 1 つ) */
@@ -50,6 +52,7 @@ type DraftSection = {
   content: string;
   createdAt?: string;
   tagId?: string | null;
+  pinnedUntil?: string | null;
 };
 type PutResponse = { sections: Section[]; revision: string; error?: string };
 
@@ -570,6 +573,38 @@ describe.concurrent("タグ", () => {
     expect(over.status).toBe(409);
     expect(over.body).toEqual({ error: "TooManyTags" });
     expect(await board.tags.list()).toHaveLength(TAG_MAX_REGISTERED);
+  });
+
+  it("ピンを付けて保存し、外すだけの保存も反映して、期限は延ばさない (HAY-286)", async ({
+    board,
+  }) => {
+    const until = "2026-12-30T15:00:00.000Z";
+    const first = await board.put([{ id: null, content: "a", pinnedUntil: until }]);
+    expect(first.body.sections).toMatchObject([{ content: "a", pinnedUntil: until }]);
+    const [a] = first.body.sections;
+    const unpinned = await board.put([
+      { id: a!.id, content: "a", createdAt: a!.createdAt, pinnedUntil: null },
+    ]);
+    expect(unpinned.body.sections).toMatchObject([
+      { id: a!.id, pinnedUntil: null, expiresAt: a!.expiresAt },
+    ]);
+    const repinned = await board.put([
+      { id: a!.id, content: "a", createdAt: a!.createdAt, pinnedUntil: until },
+    ]);
+    expect(repinned.body.sections).toMatchObject([
+      { id: a!.id, pinnedUntil: until, expiresAt: a!.expiresAt },
+    ]);
+    expect((await board.get()).sections).toMatchObject([{ id: a!.id, pinnedUntil: until }]);
+  });
+
+  it("ピンの項目なしで保存しても、今のピンは外れない (ピンを知らない古いページの保存。HAY-286)", async ({
+    board,
+  }) => {
+    const until = "2026-12-30T15:00:00.000Z";
+    const first = await board.put([{ id: null, content: "a", pinnedUntil: until }]);
+    const [a] = first.body.sections;
+    const saved = await board.put([{ id: a!.id, content: "a2", createdAt: a!.createdAt }]);
+    expect(saved.body.sections).toMatchObject([{ id: a!.id, content: "a2", pinnedUntil: until }]);
   });
 
   it("登録済みのタグをセクションに付けて保存し、付け替えや外すだけの保存も反映する", async ({

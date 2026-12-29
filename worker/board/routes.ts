@@ -30,6 +30,8 @@ import { chooseTagIcon } from "./tag-icon";
 // - id を付けるときは、クライアントが知っているその行の createdAt も付ける。知らない id で、createdAt から
 //   保持日数 (MEMO_TTL_DAYS) を過ぎているものは作り直さない (issue #94)
 // - 期限は作成時に確定し、内容や並び順、タグを変えても延びない
+// - セクションはピン (今日やる) で留められる。外れる時刻 (pinnedUntil。押した端末の次の 0 時) を持ち、ピンだけの変更も保存する。
+//   過ぎた時刻はピンなしとして読むのはクライアント (期限と違い、過ぎても行は消さない)
 // - セクションには登録済みのタグ (/api/tags) を 1 つ、その id (tagId) で付けられる。タグだけの変更も保存する。
 //   登録されていない id (別の場所で登録を消されたタグ) が送られてきたら、タグなしにして保存する
 // - 板には版 (board.revision) があり、保存のたびに変わる。PUT にはクライアントが知っている版を付けてもらい、
@@ -48,6 +50,8 @@ const sectionSchema = z.object({
   content: z.string().refine((s) => !s.includes("\r"), "セクションに CR は含められません"),
   // 項目ごと無い (タグの導入前から開いたままのページ) ときは、今のタグを変えない (board-sync.ts の IncomingSection)
   tagId: z.string().min(1).nullable().optional(),
+  // ピンが外れる時刻 (留めていなければ null)。項目ごと無いときの扱いは tagId と同じ
+  pinnedUntil: z.iso.datetime().nullable().optional(),
 });
 
 // userId は保存先としてクライアントが想定している板の持ち主 (アカウント切り替え後の上書き防止。下記)。
@@ -229,6 +233,7 @@ export const boardRoutes = new Hono<AppEnv>()
             content: sql`${jsonRow}->>'content'`,
             position: sql`${jsonRow}->>'position'`,
             tagId: registeredTagId(userId),
+            pinnedUntil: sql`${jsonRow}->>'pinnedUntil'`,
           })
           .from(sql`json_each(${JSON.stringify(plan.updates)}) as ${jsonRows}`)
           .where(and(eq(memo.id, sql`${jsonRow}->>'id'`), eq(memo.userId, userId), committed)),
@@ -248,6 +253,7 @@ export const boardRoutes = new Hono<AppEnv>()
               updatedAt: sql<number>`${now.getTime()}`.as("updated_at"),
               expiresAt: sql<number>`${memoExpiresAt(now).getTime()}`.as("expires_at"),
               tagId: registeredTagId(userId).as("tag_id"),
+              pinnedUntil: sql<number | null>`${jsonRow}->>'pinnedUntil'`.as("pinned_until"),
             })
             .from(sql`json_each(${JSON.stringify(plan.inserts)}) as ${jsonRows}`)
             .where(committed),

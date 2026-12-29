@@ -1,0 +1,9 @@
+/* 留めているピン (SectionActions.module.css) と同じリンクの色 */
+.timer {
+  display: inline-flex;
+  flex: none;
+  color: var(--poi-color-link);
+}
+.timer > svg {
+  display: block;
+}

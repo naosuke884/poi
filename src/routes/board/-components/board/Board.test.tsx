@@ -22,6 +22,8 @@ type ServerSection = {
   content: string;
   // 付けない行はタグなし (タグを使わないテストでは書かなくてよい)
   tagId?: string | null;
+  // 付けない行はピンなし
+  pinnedUntil?: string | null;
   position: number;
   createdAt: string;
   expiresAt: string;
@@ -37,6 +39,8 @@ let server: { revision: string | null; sections: ServerSection[] } = {
 const expiredOnServer = new Set<string>();
 // 受け付けた PUT ごとの、各セクションに付けて送ったタグの名前 (puts と同じ並び。登録に無い id は "(登録に無い)")
 const tagPuts: (string | null)[][] = [];
+// 受け付けた PUT ごとの、各セクションのピンが外れる時刻 (puts と同じ並び)
+const pinPuts: (string | null)[][] = [];
 // サーバにある登録済みのタグ (登録した順)。id は通し番号で振る (名前から作ると、消して同じ名前で作り直したタグと
 // 区別できない)。アイコンはどれも買い物 (アイコンの選び方はサーバのテストで確かめる)
 type FakeTag = { id: string; name: string; icon: "shopping" };
@@ -90,7 +94,12 @@ vi.mock("@/lib/api", () => ({
         json: {
           userId: string;
           revision: string | null;
-          sections: { id: string | null; content: string; tagId: string | null }[];
+          sections: {
+            id: string | null;
+            content: string;
+            tagId: string | null;
+            pinnedUntil: string | null;
+          }[];
         };
       }) => {
         if (putReply === "offline") throw new TypeError("Failed to fetch");
@@ -108,6 +117,7 @@ vi.mock("@/lib/api", () => ({
         }
         puts.push(json.sections.map(({ id, content }) => ({ id, content })));
         tagPuts.push(json.sections.map(({ tagId }) => nameOf(tagId)));
+        pinPuts.push(json.sections.map(({ pinnedUntil }) => pinnedUntil));
         let n = 0;
         const sections = json.sections.map((s) =>
           s.id !== null && expiredOnServer.has(s.id)
@@ -117,6 +127,7 @@ vi.mock("@/lib/api", () => ({
                 content: s.content,
                 // 本物と同じく、登録に無いタグは外して保存する
                 tagId: registered.some((t) => t.id === s.tagId) ? s.tagId : null,
+                pinnedUntil: s.pinnedUntil,
                 position: 0,
                 createdAt: CREATED,
                 expiresAt: "2099-01-01T00:00:00.000Z",
@@ -263,6 +274,7 @@ async function mount(sections: Partial<BoardSection>[], userId = "u", path = "/"
     expiresAt: "2099-01-01T00:00:00.000Z",
     content: "",
     tagId: null,
+    pinnedUntil: null,
     ...s,
   })) as BoardSection[];
   initialSections = initial;
@@ -303,6 +315,7 @@ beforeEach(() => {
   resetTagFilterForTest();
   puts.length = 0;
   tagPuts.length = 0;
+  pinPuts.length = 0;
   registered = [];
   tagSeq = 0;
   tagReply = "ok";
@@ -2065,6 +2078,129 @@ describe("Board: リンクの題名", () => {
     expect(links()).toEqual([]);
     await key("Escape");
     expect(links()).toEqual([["https://example.com/a", "記事 A"]]);
+  });
+});
+
+describe("Board: 今日やるメモのピン (HAY-286)", () => {
+  // 次の 0 時 (ピンを押した端末で外れる時刻) と、もう過ぎた時刻
+  const tonight = () => {
+    const d = new Date();
+    d.setHours(24, 0, 0, 0);
+    return d.toISOString();
+  };
+  const PAST = new Date(Date.now() - 60_000).toISOString();
+  const pinButton = (n: number) => {
+    const el = container.querySelector<HTMLButtonElement>(
+      `button[aria-label$=" (セクション ${n})"]`,
+    );
+    if (!el) throw new Error(`セクション ${n} にピンのボタンがありません`);
+    return el;
+  };
+  const pinLabels = () =>
+    [...container.querySelectorAll<HTMLButtonElement>('button[aria-label$=")"]')]
+      .map((b) => b.getAttribute("aria-label")!)
+      .filter((label) => /^(今日やる|ピンを外す) /.test(label));
+  const timer = () => container.querySelector('[role="img"][aria-label^="ピンが外れるまで "]');
+
+  it("押したメモを先頭の棚に移し、もう一度押すと元の位置に戻す。フォーカスはそのメモのピンに残る", async () => {
+    await mount([{ content: "a" }, { content: "b" }, { content: "c" }]);
+    expect(timer()).toBeNull();
+
+    const b = pinButton(2);
+    await act(async () => {
+      b.focus();
+      b.click();
+    });
+    expect(sectionTexts()).toEqual(["b", "a", "c"]);
+    expect(timer()).not.toBeNull();
+    expect(pinLabels()).toEqual([
+      "ピンを外す (セクション 1)",
+      "今日やる (セクション 2)",
+      "今日やる (セクション 3)",
+    ]);
+    expect(document.activeElement).toBe(b);
+
+    await act(async () => b.click());
+    expect(sectionTexts()).toEqual(["a", "b", "c"]);
+    expect(timer()).toBeNull();
+    expect(document.activeElement).toBe(b);
+  });
+
+  it("棚の中は板の並び順のまま並び、保存する並びは変えずにピンの外れる時刻 (次の 0 時) だけを送る", async () => {
+    await mount([{ content: "a" }, { content: "b" }, { content: "c" }]);
+    await act(async () => pinButton(3).click());
+    await act(async () => pinButton(3).click());
+    expect(sectionTexts()).toEqual(["b", "c", "a"]);
+    await waitForSave();
+    expect(puts.at(-1)).toEqual([
+      { id: "id-0", content: "a" },
+      { id: "id-1", content: "b" },
+      { id: "id-2", content: "c" },
+    ]);
+    expect(pinPuts.at(-1)).toEqual([null, tonight(), tonight()]);
+  });
+
+  it("外れる時刻を過ぎたピンは、保存を待たずにピンなしとして元の位置に出す", async () => {
+    await mount([{ content: "a" }, { content: "b", pinnedUntil: PAST }]);
+    expect(sectionTexts()).toEqual(["a", "b"]);
+    expect(timer()).toBeNull();
+    expect(pinLabels()).toEqual(["今日やる (セクション 1)", "今日やる (セクション 2)"]);
+  });
+
+  it("編集中のメモのピンを押しても、入力とカーソルは途切れない", async () => {
+    await mount([{ content: "a" }, { content: "b" }]);
+    await act(async () => {
+      container
+        .querySelector<HTMLElement>('[aria-label^="セクション 2 ("]')!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await act(async () => editor().dispatch({ selection: EditorSelection.cursor(1) }));
+    await act(async () => pinButton(2).click());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sectionTexts()).toEqual(["b", "a"]);
+    expect(editor().hasFocus).toBe(true);
+    await type("!");
+    expect(sectionTexts()).toEqual(["b!", "a"]);
+  });
+
+  it("タグで絞り込んでいる間は、当てはまるピンだけを棚に出し、無ければ棚ごと出さない", async () => {
+    register("買い物");
+    await mount([
+      { content: "a", pinnedUntil: tonight() },
+      { content: "b", tagId: idOf("買い物") },
+      { content: "c", tagId: idOf("買い物"), pinnedUntil: tonight() },
+    ]);
+    expect(sectionTexts()).toEqual(["a", "c", "b"]);
+    await filterBy("買い物");
+    expect(sectionTexts()).toEqual(["c", "b"]);
+    expect(timer()).not.toBeNull();
+    await act(async () => pinButton(1).click());
+    expect(sectionTexts()).toEqual(["b", "c"]);
+    expect(timer()).toBeNull();
+  });
+
+  it("↑↓ での移動は、棚を含む見た目の順に従う", async () => {
+    await mount([{ content: "a" }, { content: "b", pinnedUntil: tonight() }]);
+    // 先頭 (棚の b) を編集し、↓ で板の a へ
+    await act(async () => {
+      container
+        .querySelector<HTMLElement>('[aria-label^="セクション 1 ("]')!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(editor().state.doc.toString()).toBe("b");
+    await act(async () => editor().dispatch({ selection: EditorSelection.cursor(1) }));
+    await key("ArrowDown");
+    expect(editor().state.doc.toString()).toBe("a");
+    await key("ArrowUp");
+    expect(editor().state.doc.toString()).toBe("b");
+  });
+
+  it("空のメモと、オフラインの閲覧のみの板にはピンのボタンを出さない。閲覧のみでも棚は出す", async () => {
+    await mount([{ content: "a", pinnedUntil: tonight() }, { content: "" }]);
+    expect(pinLabels()).toEqual(["ピンを外す (セクション 1)"]);
+    await render("u", true);
+    expect(pinLabels()).toEqual([]);
+    expect(timer()).not.toBeNull();
   });
 });
 

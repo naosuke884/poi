@@ -12,6 +12,7 @@ const row = (id: string, content: string, position: number, tagId: string | null
   content,
   position,
   tagId,
+  pinnedUntil: null,
 });
 
 // createdAt がこれ以前のものは今の保持日数では期限切れ
@@ -57,8 +58,8 @@ describe("planBoardSync", () => {
       ),
     ).toEqual({
       updates: [
-        { id: "b", content: "y", position: 0, tagId: null },
-        { id: "a", content: "x2", position: 1, tagId: null },
+        { id: "b", content: "y", position: 0, tagId: null, pinnedUntil: null },
+        { id: "a", content: "x2", position: 1, tagId: null, pinnedUntil: null },
       ],
       inserts: [],
       deletes: [],
@@ -84,9 +85,9 @@ describe("planBoardSync", () => {
       ),
     ).toEqual({
       updates: [
-        { id: "a", content: "x", position: 0, tagId: "家" },
-        { id: "b", content: "y", position: 1, tagId: null },
-        { id: "c", content: "z", position: 2, tagId: "買い物" },
+        { id: "a", content: "x", position: 0, tagId: "家", pinnedUntil: null },
+        { id: "b", content: "y", position: 1, tagId: null, pinnedUntil: null },
+        { id: "c", content: "z", position: 2, tagId: "買い物", pinnedUntil: null },
       ],
       inserts: [],
       deletes: [],
@@ -104,7 +105,7 @@ describe("planBoardSync", () => {
         ],
       ),
     ).toEqual({
-      updates: [{ id: "b", content: "y2", position: 1, tagId: "家" }],
+      updates: [{ id: "b", content: "y2", position: 1, tagId: "家", pinnedUntil: null }],
       inserts: [],
       deletes: [],
       ids: ["a", "b"],
@@ -123,8 +124,64 @@ describe("planBoardSync", () => {
     ).toEqual({
       updates: [],
       inserts: [
-        { id: "n1", content: "x", position: 0, tagId: "買い物" },
-        { id: "n2", content: "y", position: 1, tagId: null },
+        { id: "n1", content: "x", position: 0, tagId: "買い物", pinnedUntil: null },
+        { id: "n2", content: "y", position: 1, tagId: null, pinnedUntil: null },
+      ],
+      deletes: [],
+      ids: ["n1", "n2"],
+    });
+  });
+
+  it("ピンだけが変わった既存の行も更新する (留める・外す。HAY-286)", () => {
+    const until = "2026-12-30T15:00:00.000Z";
+    const pinned = { ...row("b", "y", 1), pinnedUntil: new Date(until) };
+    expect(
+      plan(
+        [row("a", "x", 0), pinned, { ...row("c", "z", 2), pinnedUntil: new Date(until) }],
+        [
+          { id: "a", content: "x", pinnedUntil: until },
+          { id: "b", content: "y", pinnedUntil: null },
+          { id: "c", content: "z", pinnedUntil: until },
+        ],
+      ),
+    ).toEqual({
+      updates: [
+        { id: "a", content: "x", position: 0, tagId: null, pinnedUntil: Date.parse(until) },
+        { id: "b", content: "y", position: 1, tagId: null, pinnedUntil: null },
+      ],
+      inserts: [],
+      deletes: [],
+      ids: ["a", "b", "c"],
+    });
+  });
+
+  it("ピンの項目なしで送られた既存の行は、今のピンを変えない (ピンを知らない古いページの保存。HAY-286)", () => {
+    const until = new Date("2026-12-30T15:00:00.000Z");
+    expect(
+      plan([{ ...row("a", "x", 0), pinnedUntil: until }], [{ id: "a", content: "x2" }]),
+    ).toEqual({
+      updates: [{ id: "a", content: "x2", position: 0, tagId: null, pinnedUntil: until.getTime() }],
+      inserts: [],
+      deletes: [],
+      ids: ["a"],
+    });
+  });
+
+  it("新しく作る行には送られたピンを付け、項目なしで送られたらピンなしにする (HAY-286)", () => {
+    const until = "2026-12-30T15:00:00.000Z";
+    expect(
+      plan(
+        [],
+        [
+          { id: null, content: "x", pinnedUntil: until },
+          { id: null, content: "y" },
+        ],
+      ),
+    ).toEqual({
+      updates: [],
+      inserts: [
+        { id: "n1", content: "x", position: 0, tagId: null, pinnedUntil: Date.parse(until) },
+        { id: "n2", content: "y", position: 1, tagId: null, pinnedUntil: null },
       ],
       deletes: [],
       ids: ["n1", "n2"],
@@ -144,8 +201,8 @@ describe("planBoardSync", () => {
     ).toEqual({
       updates: [],
       inserts: [
-        { id: "n1", content: "new", position: 1, tagId: null },
-        { id: "n2", content: "restored", position: 2, tagId: null },
+        { id: "n1", content: "new", position: 1, tagId: null, pinnedUntil: null },
+        { id: "n2", content: "restored", position: 2, tagId: null, pinnedUntil: null },
       ],
       deletes: [],
       ids: ["a", "n1", "n2"],
@@ -165,10 +222,10 @@ describe("planBoardSync", () => {
         ],
       ),
     ).toEqual({
-      updates: [{ id: "b", content: "y", position: 1, tagId: null }],
+      updates: [{ id: "b", content: "y", position: 1, tagId: null, pinnedUntil: null }],
       inserts: [
-        { id: "n1", content: "fresh", position: 2, tagId: null },
-        { id: "n2", content: "no createdAt", position: 3, tagId: null },
+        { id: "n1", content: "fresh", position: 2, tagId: null, pinnedUntil: null },
+        { id: "n2", content: "no createdAt", position: 3, tagId: null, pinnedUntil: null },
       ],
       deletes: [],
       ids: ["a", null, "b", "n1", "n2"],
@@ -187,7 +244,7 @@ describe("planBoardSync", () => {
         ["expired", "expired-legacy"],
       ),
     ).toEqual({
-      updates: [{ id: "a", content: "x", position: 0, tagId: null }],
+      updates: [{ id: "a", content: "x", position: 0, tagId: null, pinnedUntil: null }],
       inserts: [],
       deletes: [],
       ids: [null, null, "a"],
@@ -201,7 +258,7 @@ describe("planBoardSync", () => {
         [{ id: "retimed", content: "x2", createdAt: "2026-08-01T00:00:00.000Z" }],
       ),
     ).toEqual({
-      updates: [{ id: "retimed", content: "x2", position: 0, tagId: null }],
+      updates: [{ id: "retimed", content: "x2", position: 0, tagId: null, pinnedUntil: null }],
       inserts: [],
       deletes: [],
       ids: ["retimed"],
@@ -219,7 +276,7 @@ describe("planBoardSync", () => {
       ),
     ).toEqual({
       updates: [],
-      inserts: [{ id: "n1", content: "copy", position: 1, tagId: null }],
+      inserts: [{ id: "n1", content: "copy", position: 1, tagId: null, pinnedUntil: null }],
       deletes: [],
       ids: ["retimed", "n1"],
     });
@@ -236,7 +293,7 @@ describe("planBoardSync", () => {
       ),
     ).toEqual({
       updates: [],
-      inserts: [{ id: "n1", content: "copy", position: 1, tagId: null }],
+      inserts: [{ id: "n1", content: "copy", position: 1, tagId: null, pinnedUntil: null }],
       deletes: [],
       ids: ["a", "n1"],
     });
@@ -244,7 +301,7 @@ describe("planBoardSync", () => {
 
   it("送られてこなかった既存の行は削除", () => {
     expect(plan([row("a", "x", 0), row("b", "y", 1)], [{ id: "b", content: "y" }])).toEqual({
-      updates: [{ id: "b", content: "y", position: 0, tagId: null }],
+      updates: [{ id: "b", content: "y", position: 0, tagId: null, pinnedUntil: null }],
       inserts: [],
       deletes: ["a"],
       ids: ["b"],

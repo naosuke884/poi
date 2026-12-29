@@ -7,6 +7,7 @@ export type ExistingSection = {
   content: string;
   position: number;
   tagId: string | null;
+  pinnedUntil: Date | null;
 };
 
 /**
@@ -14,20 +15,28 @@ export type ExistingSection = {
  * createdAt は送り手が知っているその行の作成日時 (ISO 文字列。id があるときだけ付く)。
  * tagId は付けるタグの id (null は「タグなし」)。項目ごと無いのは、タグを知らない送り手 (タグの導入前から開いたままの
  * ページ) で、そのときは今のタグを変えない: 無いものを「タグなし」として扱うと、そのページの自動保存のたびに
- * 全部のタグが消える
+ * 全部のタグが消える。
+ * pinnedUntil はピンが外れる時刻 (ISO 文字列。null は留めていない)。項目ごと無いときの扱いは tagId と同じ
  */
 export type IncomingSection = {
   id: string | null;
   content: string;
   createdAt?: string;
   tagId?: string | null;
+  pinnedUntil?: string | null;
 };
 
-/** 保存する 1 行 */
-type SectionWrite = { id: string; content: string; position: number; tagId: string | null };
+/** 保存する 1 行。pinnedUntil は epoch ミリ秒 (JSON に入れて json_each で列に書くので、列と同じ形にする) */
+type SectionWrite = {
+  id: string;
+  content: string;
+  position: number;
+  tagId: string | null;
+  pinnedUntil: number | null;
+};
 
 export type BoardSyncPlan = {
-  /** 内容・並び順・タグのどれかが変わった既存の行 (createdAt / expiresAt は維持する) */
+  /** 内容・並び順・タグ・ピンのどれかが変わった既存の行 (createdAt / expiresAt は維持する) */
   updates: SectionWrite[];
   /** 新しく作る行 (id が null / 知らない id / 同じ id の 2 つ目以降)。id はここで発行する */
   inserts: SectionWrite[];
@@ -42,7 +51,7 @@ export type BoardSyncPlan = {
 
 /**
  * 送られた順を position (0 始まり) として、既存の行との差分を求める。
- * - id が既存と一致すれば更新 (内容も並び順もタグも同じなら触らない: updatedAt を進めない)
+ * - id が既存と一致すれば更新 (内容も並び順もタグもピンも同じなら触らない: updatedAt を進めない)
  * - 期限切れの行 (expiredIds: 見えないが、中身を消した印として残っている行) の id は作らない。
  *   保持日数を短く設定できた頃の行は createdAt + 30 日より早く期限が来るので、下の createdAt の判定を通ってしまうため (HAY-60)
  * - 知らない id で、createdAt が expiredCreatedAt 以前 (= 保持日数を過ぎて期限切れ) のものは作らない。
@@ -78,20 +87,39 @@ export function planBoardSync(
     }
     if (!row) {
       const id = newId();
-      plan.inserts.push({ id, content: section.content, position, tagId: section.tagId ?? null });
+      plan.inserts.push({
+        id,
+        content: section.content,
+        position,
+        tagId: section.tagId ?? null,
+        pinnedUntil: toMs(section.pinnedUntil ?? null),
+      });
       plan.ids.push(id);
     } else {
       kept.add(row.id);
       plan.ids.push(row.id);
       const tagId = section.tagId === undefined ? row.tagId : section.tagId;
-      if (row.content !== section.content || row.position !== position || row.tagId !== tagId) {
-        plan.updates.push({ id: row.id, content: section.content, position, tagId });
+      const pinnedUntil =
+        section.pinnedUntil === undefined
+          ? (row.pinnedUntil?.getTime() ?? null)
+          : toMs(section.pinnedUntil);
+      if (
+        row.content !== section.content ||
+        row.position !== position ||
+        row.tagId !== tagId ||
+        (row.pinnedUntil?.getTime() ?? null) !== pinnedUntil
+      ) {
+        plan.updates.push({ id: row.id, content: section.content, position, tagId, pinnedUntil });
       }
     }
     position++;
   }
   plan.deletes = existing.filter((row) => !kept.has(row.id)).map((row) => row.id);
   return plan;
+}
+
+function toMs(iso: string | null): number | null {
+  return iso === null ? null : new Date(iso).getTime();
 }
 
 function isExpired(

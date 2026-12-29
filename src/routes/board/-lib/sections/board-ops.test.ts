@@ -15,6 +15,7 @@ const saved = (key: string, content: string): EditableSection => ({
   id: `id-${key}`,
   content,
   tagId: null,
+  pinnedUntil: null,
   createdAt: `created-${key}`,
   expiresAt: `exp-${key}`,
 });

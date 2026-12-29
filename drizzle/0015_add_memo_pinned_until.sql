@@ -1,0 +1,1 @@
+ALTER TABLE `memo` ADD `pinned_until` integer;

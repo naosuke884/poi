@@ -68,6 +68,10 @@
   /* 塗りのボタンのホバー (1 段濃い藍) と、薄い面のホバー */
   --poi-color-primary-hover: #314b82;
   --poi-color-primary-subtle-hover: #bccae7;
+  /* 板の先頭の棚 (今日やるメモ) の面。机 (--poi-color-desk) と白いカードの両方から見分けられる藍の薄い色。
+     primary-subtle と別にするのは、ダークの primary-subtle (#10192b) が机 (#1b1b1b) より暗く、棚が沈むため
+     (primary-subtle は帯やボタンにも使っているので変えない) */
+  --poi-color-shelf: #dde4f4;
 
   /* 目立たせないボタン (variant="default") の面とホバー。文字は --poi-color-text-strong */
   --poi-color-surface: #fff;
@@ -161,6 +165,7 @@
     --poi-color-link: #7390c9;
     --poi-color-primary-hover: #283e6c;
     --poi-color-primary-subtle-hover: #16233b;
+    --poi-color-shelf: #26324b;
 
     --poi-color-surface: #2e2e2e;
     --poi-color-surface-hover: #3b3b3b;

@@ -63,6 +63,46 @@ export function SectionDeleteButton(props: {
 }
 
 /**
+ * 上の行のピンのボタン (タグのボタンの左)。押すとメモを棚 (今日やる) に移し、もう一度押すと元の位置に戻す。
+ * 留めているときは塗りの藍、留めていないときは線だけの控えめな色。
+ * 名前は押したら何が起きるかにする (留めているときは「ピンを外す」)。aria-pressed を併せないのは、名前が変わる
+ * トグルに押下の状態まで付けると「ピンを外す、押されている」と二重に読まれるため。
+ * 要素は同じ <button> のまま描き変える (作り直すと、押したそばからフォーカスが body に落ちる)
+ */
+export function SectionPinButton(props: {
+  /** 読み上げ用の対象の名前 (SectionActions と同じ) */
+  subject: string;
+  pinned: boolean;
+  onClick: () => void;
+}) {
+  const label = () => (props.pinned ? "ピンを外す" : "今日やる");
+  return (
+    <Tooltip label={label()} withArrow>
+      {(trigger) => (
+        <button
+          {...trigger}
+          type="button"
+          class={[classes.touchTarget, classes.tagIconButton, classes.pinButton]}
+          data-pinned={props.pinned ? "" : undefined}
+          aria-label={`${label()} (${props.subject})`}
+          onMouseDown={keepEditorFocus}
+          onClick={() => props.onClick()}
+        >
+          <Svg size={16}>
+            <path
+              d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4z"
+              fill={props.pinned ? "currentColor" : "none"}
+            />
+            <path d="M9 15l-4.5 4.5" />
+            <path d="M14.5 4l5.5 5.5" />
+          </Svg>
+        </button>
+      )}
+    </Tooltip>
+  );
+}
+
+/**
  * 上の行のタグのボタン。押すとタグを選ぶ欄 (SectionTags) が開き、もう一度押すと閉じる。
  * タグが付いていればそのタグのアイコン (名前はツールチップ)、付いていなければ控えめな色のタグのアイコンにする:
  * 付いているタグを見せる場所と変える入口を 1 つにまとめる (別々に置くと、もう 1 行要る)。

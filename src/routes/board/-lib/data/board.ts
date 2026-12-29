@@ -13,6 +13,8 @@ export type DraftSection = {
   content: string;
   /** 付けたタグ (登録済みのタグの id。付けていなければ null) */
   tagId: string | null;
+  /** ピンが外れる時刻 (ISO 文字列。留めていなければ null) */
+  pinnedUntil: string | null;
   createdAt?: string | null;
 };
 
@@ -30,6 +32,11 @@ export type EditableSection = {
    * あり、そのときはタグなしとして見せる (次の保存でサーバが外す)
    */
   tagId: string | null;
+  /**
+   * ピン (今日やる) が外れる時刻 (ISO 文字列。留めていなければ null)。過ぎていればピンなしとして見せる
+   * (保存し直して消すまで残る。src/routes/board/-lib/pin.ts の isPinned)
+   */
+  pinnedUntil: string | null;
   createdAt: string | null;
   expiresAt: string | null;
 };
@@ -39,7 +46,15 @@ function newKey(): string {
   return `s${++seq}`;
 }
 export function newSection(content = ""): EditableSection {
-  return { key: newKey(), id: null, content, tagId: null, createdAt: null, expiresAt: null };
+  return {
+    key: newKey(),
+    id: null,
+    content,
+    tagId: null,
+    pinnedUntil: null,
+    createdAt: null,
+    expiresAt: null,
+  };
 }
 
 /** サーバから取得したセクションを画面用にする */
@@ -49,6 +64,8 @@ export function toEditable(sections: BoardSection[]): EditableSection[] {
     id: s.id,
     // タグの導入前に端末に残したキャッシュ (オフライン表示) の行には tagId が無い
     tagId: s.tagId ?? null,
+    // ピンも同じ (ピンの導入前のキャッシュには無い)
+    pinnedUntil: s.pinnedUntil ?? null,
     createdAt: s.createdAt,
     expiresAt: s.expiresAt,
   }));
@@ -57,7 +74,7 @@ export function toEditable(sections: BoardSection[]): EditableSection[] {
 /**
  * 最後の保存 (saved) の後に、手元で内容を書き換えたか (saved に無い id のものも書き換えた扱い)。
  * 期限切れのセクションを外すか、id を外して新しいセクションとして残すかを決める。
- * タグだけの変更は数えない: 残すと、中身に手を入れていないメモが新しい期限で作り直され、30 日で消えなくなる
+ * タグやピンだけの変更は数えない: 残すと、中身に手を入れていないメモが新しい期限で作り直され、30 日で消えなくなる
  */
 export function editedSince(saved: DraftSection[]) {
   const content = new Map(saved.map((s) => [s.id, s.content]));
@@ -103,14 +120,27 @@ export function pruneExpired(
 export function toDraft(sections: EditableSection[]): (DraftSection & { key: string })[] {
   return sections
     .filter((s) => s.content !== "")
-    .map(({ key, id, content, tagId, createdAt }) => ({ key, id, content, tagId, createdAt }));
+    .map(({ key, id, content, tagId, pinnedUntil, createdAt }) => ({
+      key,
+      id,
+      content,
+      tagId,
+      pinnedUntil,
+      createdAt,
+    }));
 }
 
-/** 保存対象が前回保存したものと同じか (id と内容とタグと並び順) */
+/** 保存対象が前回保存したものと同じか (id と内容とタグとピンと並び順) */
 export function sameDraft(a: DraftSection[], b: DraftSection[]): boolean {
   return (
     a.length === b.length &&
-    a.every((s, i) => s.id === b[i]!.id && s.content === b[i]!.content && s.tagId === b[i]!.tagId)
+    a.every(
+      (s, i) =>
+        s.id === b[i]!.id &&
+        s.content === b[i]!.content &&
+        s.tagId === b[i]!.tagId &&
+        s.pinnedUntil === b[i]!.pinnedUntil,
+    )
   );
 }
 
@@ -131,7 +161,8 @@ export function overLimitMessage(draft: DraftSection[]): string | null {
  * saved は送る前の保存済みの控え。
  * - 送ったセクションにはサーバの id と期限を付ける (保存中の入力 (content) はそのまま残す)。
  *   タグはサーバの保存したものにする (登録に無いタグはサーバが外す)。ただし保存中に付け替えていれば手元のまま。
- *   サーバが外したタグを画面に残すと、保存済みの控え (サーバの行) といつまでも食い違い、保存を繰り返す
+ *   サーバが外したタグを画面に残すと、保存済みの控え (サーバの行) といつまでも食い違い、保存を繰り返す。
+ *   ピンも同じく、保存中に押し直していなければサーバの保存したものにする
  * - 送っていない (空だった) セクションはサーバから消えているので id を外す
  * - サーバが期限切れとして作らなかったセクション (null。画面の知らないうちに期限を過ぎたときなど: issue #94) は
  *   画面から外す。ただし前回の保存の後に書き換えていたものは、入力を失わないよう id を外して残す
@@ -139,18 +170,28 @@ export function overLimitMessage(draft: DraftSection[]): string | null {
  */
 export function applySaved(
   sections: EditableSection[],
-  draft: { key: string; id: string | null; tagId: string | null }[],
+  draft: { key: string; id: string | null; tagId: string | null; pinnedUntil: string | null }[],
   updated: (BoardSection | null)[],
   saved: DraftSection[],
 ): EditableSection[] {
-  const byKey = new Map(draft.map((d, i) => [d.key, { sentTag: d.tagId, u: updated[i] }]));
+  const byKey = new Map(
+    draft.map((d, i) => [d.key, { sentTag: d.tagId, sentPin: d.pinnedUntil, u: updated[i] }]),
+  );
   const edited = editedSince(saved);
   const next: EditableSection[] = [];
   for (const s of sections) {
-    const { sentTag, u } = byKey.get(s.key) ?? {};
+    const { sentTag, sentPin, u } = byKey.get(s.key) ?? {};
     if (u) {
       const tagId = s.tagId === sentTag ? (u.tagId ?? null) : s.tagId;
-      next.push({ ...s, id: u.id, tagId, createdAt: u.createdAt, expiresAt: u.expiresAt });
+      const pinnedUntil = s.pinnedUntil === sentPin ? (u.pinnedUntil ?? null) : s.pinnedUntil;
+      next.push({
+        ...s,
+        id: u.id,
+        tagId,
+        pinnedUntil,
+        createdAt: u.createdAt,
+        expiresAt: u.expiresAt,
+      });
     } else if (u === null && !edited(s)) {
       // 期限切れで作られず、書き換えてもいない: 外す
     } else {
@@ -160,11 +201,21 @@ export function applySaved(
   return next.length > 0 ? next : [newSection()];
 }
 
-/** 保存済みの控え (差分の有無の判定用) にする形: id と内容とタグだけに絞る */
+/** 保存済みの控え (差分の有無の判定用) にする形: id と内容とタグとピンだけに絞る */
 export function toSaved(
-  sections: { id: string | null; content: string; tagId?: string | null }[],
+  sections: {
+    id: string | null;
+    content: string;
+    tagId?: string | null;
+    pinnedUntil?: string | null;
+  }[],
 ): DraftSection[] {
-  return sections.map(({ id, content, tagId }) => ({ id, content, tagId: tagId ?? null }));
+  return sections.map(({ id, content, tagId, pinnedUntil }) => ({
+    id,
+    content,
+    tagId: tagId ?? null,
+    pinnedUntil: pinnedUntil ?? null,
+  }));
 }
 
 /**
@@ -179,13 +230,21 @@ export function toPutPayload(
 ): {
   userId: string;
   revision: string | null;
-  sections: { id: string | null; content: string; tagId: string | null; createdAt?: string }[];
+  sections: {
+    id: string | null;
+    content: string;
+    tagId: string | null;
+    pinnedUntil: string | null;
+    createdAt?: string;
+  }[];
 } {
   return {
     userId,
     revision,
-    sections: draft.map(({ id, content, tagId, createdAt }) =>
-      id !== null && createdAt ? { id, content, tagId, createdAt } : { id, content, tagId },
+    sections: draft.map(({ id, content, tagId, pinnedUntil, createdAt }) =>
+      id !== null && createdAt
+        ? { id, content, tagId, pinnedUntil, createdAt }
+        : { id, content, tagId, pinnedUntil },
     ),
   };
 }

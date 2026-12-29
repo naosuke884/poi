@@ -9,8 +9,24 @@ import { UNDO_DELETE_MS, useUndoableDelete } from "./use-undoable-delete";
 // 8 秒を実時間で待たないよう、この file だけ setTimeout を偽の時計にする
 
 const sections: EditableSection[] = [
-  { key: "a", id: "id-a", content: "- a", tagId: null, createdAt: null, expiresAt: null },
-  { key: "b", id: "id-b", content: "- b", tagId: null, createdAt: null, expiresAt: null },
+  {
+    key: "a",
+    id: "id-a",
+    content: "- a",
+    tagId: null,
+    pinnedUntil: null,
+    createdAt: null,
+    expiresAt: null,
+  },
+  {
+    key: "b",
+    id: "id-b",
+    content: "- b",
+    tagId: null,
+    pinnedUntil: null,
+    createdAt: null,
+    expiresAt: null,
+  },
 ];
 
 let hook: ReturnType<typeof useUndoableDelete>;

@@ -1,0 +1,42 @@
+import { Tooltip } from "@/components/Tooltip";
+
+import { dayLeft } from "../../../-lib/pin";
+
+import classes from "./DayTimer.module.css";
+
+// 内側の円の周の長さ (r = 3.25)。線の太さを半径の 2 倍にして、線の長さで扇形を描く
+const PIE = 2 * Math.PI * 3.25;
+
+/**
+ * 棚の左上のタイマー: 今日の残りで減る円 (24 時間で 1 周、0 時に空になる)。
+ * 「今日」の文字や日付は出さず、残り時間はカーソルを合わせたときのツールチップと読み上げだけで伝える
+ */
+export function DayTimer(props: { now: number }) {
+  const left = () => dayLeft(props.now);
+  return (
+    <Tooltip label={left().label} withArrow>
+      {(trigger) => (
+        <span {...trigger} class={classes.timer} role="img" aria-label={left().label}>
+          <svg
+            viewBox="0 0 24 24"
+            width={20}
+            height={20}
+            fill="none"
+            stroke="currentColor"
+            aria-hidden="true"
+          >
+            <circle cx={12} cy={12} r={9.5} stroke-width={2} />
+            <circle
+              cx={12}
+              cy={12}
+              r={3.25}
+              stroke-width={6.5}
+              stroke-dasharray={`${(PIE * left().ratio).toFixed(2)} ${PIE.toFixed(2)}`}
+              transform="rotate(-90 12 12)"
+            />
+          </svg>
+        </span>
+      )}
+    </Tooltip>
+  );
+}

@@ -40,6 +40,9 @@ export const memo = sqliteTable(
     // スキーマの暗黙の動きにせずルートに書いておくため。
     // 列は末尾に足す: PUT /api/board の insert ... select は列をこの定義の順に並べる (routes.ts)
     tagId: text("tag_id"),
+    // ピン (今日やる) が外れる時刻: ピンを押した端末の次の 0 時。留めていなければ null。
+    // 押した端末の暦で決まるので、サーバでは日付を数えず時刻のまま持つ。過ぎた値はピンなしとして読む
+    pinnedUntil: integer("pinned_until", { mode: "timestamp_ms" }),
   },
   (table) => [
     index("memo_userId_expiresAt_idx").on(table.userId, table.expiresAt),

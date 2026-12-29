@@ -10,6 +10,7 @@ import { MarkdownView } from "./MarkdownView";
 import {
   SectionActions,
   SectionDeleteButton,
+  SectionPinButton,
   SectionTagButton,
   SectionTagLabel,
 } from "./SectionActions";
@@ -47,6 +48,8 @@ export type SectionHandlers = {
   maxLength(key: string): number;
   /** タグ (の id) を付ける (null は外す) */
   setTag(key: string, tagId: string | null): void;
+  /** ピンを留める / 外す (今の状態の逆にする) */
+  togglePin(key: string): void;
   /**
    * 登録済みのタグをサーバから取り直す (別の端末での登録・削除を反映する)。結果は取り直した一覧。
    * 一覧そのものは BoardTagsContext から読む
@@ -85,7 +88,7 @@ function useRegister<T>(map: Map<string, T>, key: string) {
 }
 
 /**
- * 板の 1 セクション: 上の行 (残り日数 + タグ / コピー / 削除) と、本文。タグを選ぶ欄は上の行の下に開く。
+ * 板の 1 セクション: 上の行 (残り日数 + ピン / タグ / コピー / 削除) と、本文。タグを選ぶ欄は上の行の下に開く。
  * 本文は編集中ならエディタ (SectionEditor)、それ以外は Markdown 表示 (空のセクションは常にエディタ)。
  * Board は key で対応させて並べるので (issue #114)、入力で section が新しいオブジェクトになっても作り直されず、
  * 変わったところだけが描き変わる
@@ -104,6 +107,10 @@ export function SectionRow(props: {
    */
   tagName: string | undefined;
   tagIcon: TagIcon | undefined;
+  /** ピンが留まっているか (外れる時刻を過ぎていれば留まっていない) */
+  pinned: boolean;
+  /** 棚 (留めているメモの並び) の中の何枚目に描くか。棚の外なら undefined */
+  shelf: "middle" | "last" | undefined;
   handlers: SectionHandlers;
   refs: SectionRefs;
 }) {
@@ -166,7 +173,10 @@ export function SectionRow(props: {
   };
 
   return (
-    <div data-section ref={registerBox} class={classes.section}>
+    // 棚の面は、留めているカードの外側 (data-section) を 1 枚ずつ塗ってつなげて描く (Board.module.css)。
+    // 棚を 1 つの要素で囲まないのは、囲むと棚に出入りするカードが別の親へ移って作り直され、
+    // 編集中のエディタとフォーカスが失われるため
+    <div data-section data-shelf={props.shelf} ref={registerBox} class={classes.section}>
       {/* カード: 上の行 (残り日数と操作) と本文をひとまとまりの面に載せる。
           外側 (data-section) はスクロールの位置合わせを受け持つ */}
       <div class={[classes.card, props.editing && !props.readOnly && classes.editingCard]}>
@@ -174,6 +184,14 @@ export function SectionRow(props: {
         <div class={classes.topRow}>
           <LifeLabel expiresAt={props.section.expiresAt} />
           <span class={classes.spacer} />
+          {/* ピンは書いてあるメモだけ (空のセクションは保存されないので、留めても残らない)。閲覧のみでは出さない */}
+          <Show when={canTag()}>
+            <SectionPinButton
+              subject={label()}
+              pinned={props.pinned}
+              onClick={() => h().togglePin(key)}
+            />
+          </Show>
           {/* 閲覧のみでも、付いているタグは見せる (押せない札)。空のセクションには出さない */}
           <Show when={props.readOnly && !empty() && props.tagName !== undefined}>
             <SectionTagLabel tag={props.tagName!} icon={props.tagIcon} />

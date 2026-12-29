@@ -85,3 +85,14 @@
     color: var(--poi-color-text);
   }
 }
+
+/* ピンのボタン。形はタグのボタンと同じで、留めていないときは線だけの控えめな色 (他のボタンと同じ)、
+   留めているときは塗りのリンクの色にして、棚 (Board.module.css) のタイマーと揃える */
+.pinButton[data-pinned] {
+  color: var(--poi-color-link);
+}
+@media (hover: hover) {
+  .pinButton[data-pinned]:hover {
+    color: var(--poi-color-link);
+  }
+}

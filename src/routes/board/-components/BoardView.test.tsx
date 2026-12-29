@@ -67,6 +67,7 @@ beforeEach(() => {
       position: 0,
       content: "牛乳を買う",
       tagId: null,
+      pinnedUntil: null,
       createdAt: "2026-09-20T00:00:00.000Z",
       updatedAt: "2026-09-20T00:00:00.000Z",
       expiresAt: "2026-10-20T00:00:00.000Z",

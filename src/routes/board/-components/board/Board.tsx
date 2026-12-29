@@ -15,6 +15,7 @@ import type { Tag } from "../../-lib/data/tags";
 import type { EditAnchor } from "../../-lib/editor/section-editor-view";
 import { keepEditorFocus } from "../../-lib/keep-editor-focus";
 import { setTaskChecked } from "../../-lib/markdown/markdown-task-toggle";
+import { isPinned, pinUntil, shelfFirst } from "../../-lib/pin";
 import { copySectionText, joinSectionsText } from "../../-lib/section-export";
 import { appendSection, changeSection, sectionMaxLength } from "../../-lib/sections/board-ops";
 import { useBoardSections } from "../../-lib/sections/use-board-sections";
@@ -35,9 +36,12 @@ import {
   withTagTab,
 } from "../../-lib/tag-filter";
 import { BoardTagsContext, useBoardTags } from "../../-lib/use-board-tags";
+import { useFocusAcrossMoves } from "../../-lib/use-focus-across-moves";
 import { useKeyboardInset } from "../../-lib/use-keyboard-inset";
+import { useMinuteClock } from "../../-lib/use-minute-clock";
 import { AddSectionButton } from "./header/AddSectionButton";
 import { SaveStatusIcon } from "./header/SaveStatusIcon";
+import { DayTimer } from "./section/DayTimer";
 import { type SectionHandlers, type SectionRefs, SectionRow } from "./section/SectionRow";
 import { TagFilterBar } from "./TagFilterBar";
 
@@ -66,6 +70,9 @@ const PLACEHOLDER = [
  *   空のセクションは送らない (画面には残る)
  * - 入力停止から 1 秒後に丸ごと保存する (自動保存。useBoardAutosave)。保存状態はヘッダーのアイコン
  *   (SaveStatusIcon) に出す
+ * - カードの上の行のピンで、メモを今日の 0 時まで板の先頭の棚に集められる (外れたら元の位置に戻る)。
+ *   棚に移すのは見た目の順だけで、保存する並び (position) は変えない。↑↓・削除後のフォーカス・「セクション N」・
+ *   まとめてコピーなど、並びを使うものは棚を含む見た目の順 (shown) で数える
  * - カードの上の行のボタンでセクションをコピー (Markdown テキスト) できる。
  *   絞り込みのバーの右端のボタンで、出ているセクションをまとめてコピーできる
  * revision は sections の時点の板の版 (保存時に送る。別の場所で保存されていたら取り込んでから保存し直す)。
@@ -141,7 +148,13 @@ export function Board(props: {
   // 右下固定の追加ボタンがソフトキーボードの裏に隠れないよう、キーボード分だけ持ち上げる
   const keyboardInset = useKeyboardInset();
 
-  const indexOf = (key: string) => latestRef.current.findIndex((s) => s.key === key);
+  // 今の時刻 (分ごと)。板を開いたまま 0 時を過ぎたら、ピンが外れてカードが元の位置に戻る
+  const now = useMinuteClock();
+  const pinned = (s: EditableSection) => isPinned(s, now());
+  /** 見た目の順 (棚を先頭に) の、今のセクション。ハンドラはこの順で前後を決める */
+  const shown = () => shelfFirst(latestRef.current, now());
+  /** 見た目の順の中での位置 */
+  const indexOf = (key: string) => shown().findIndex((s) => s.key === key);
 
   const { deleted, closeUndo, holdUndo, removeSection, undoDelete } = useUndoableDelete({
     latestRef,
@@ -161,7 +174,7 @@ export function Board(props: {
   // どちらも削除や通知を閉じたことを反映してから移す (表示から消える要素にフォーカスを置かないように)
   const focusSectionNear = (index: number) => {
     // 絞り込みで画面に出ていないセクションは飛ばす
-    const s = nearestInFilter(latestRef.current, index, isVisible);
+    const s = nearestInFilter(shown(), index, isVisible);
     // 絞り込みに当てはまるセクションがもう無い: 選んでいる絞り込みのボタンへ (body に落とさない)
     if (!s) {
       flush();
@@ -205,7 +218,7 @@ export function Board(props: {
 
   /** 画面に出ている、dir の向きで隣のセクション (絞り込みで隠れているものと、skip に当てはまるものは飛ばす) */
   const visibleNeighbor = (key: string, dir: -1 | 1, skip?: (s: EditableSection) => boolean) =>
-    neighborInFilter(latestRef.current, key, dir, (s) => isVisible(s) && !skip?.(s));
+    neighborInFilter(shown(), key, dir, (s) => isVisible(s) && !skip?.(s));
   // 隣のセクションへの移動。境界にいるかの判定 (選択なし・IME 変換中でない・表示上の最初 / 最後の行) は
   // SectionEditor が行い、ここは隣が無ければ false を返して通常の動きに任せる
   const arrowUpAtFirstLine = (key: string) => {
@@ -281,13 +294,13 @@ export function Board(props: {
     e.target === e.currentTarget || (e.target as HTMLElement).hasAttribute("data-section");
   const focusEnd = (e: MouseEvent & { currentTarget: HTMLDivElement }) => {
     if (readOnly || !isBlank(e)) return;
-    const last = latestRef.current.findLast(isVisible);
+    const last = shown().findLast(isVisible);
     // 末尾へ飛ぶ操作なので、セクションをタップして編集に移るときと同じ置き方にする。
     // 絞り込みに当てはまるセクションが無ければ、書く場所を作る
     if (last) focus(last.key, last.content.length, "top");
     else addSection();
   };
-  const keepFocus = (e: MouseEvent & { currentTarget: HTMLDivElement }) => {
+  const keepFocusOnBlank = (e: MouseEvent & { currentTarget: HTMLDivElement }) => {
     if (isBlank(e)) e.preventDefault();
   };
 
@@ -330,6 +343,15 @@ export function Board(props: {
       // フォーカスが外にあれば動かさない (登録の返事を待つ間に、別のセクションを書き始めていることがある)
       if (hadFocus && !isVisible({ tagId })) focusSectionNear(index);
     },
+    // 押した端末の次の 0 時まで留める。カードは棚と板の間を移るが、フォーカスとエディタは残る (useFocusAcrossMoves)
+    togglePin: (key) => {
+      // 外すかは見えている状態 (now) で決め、外れる時刻は押した今から決める (now は最大 1 分遅れ、0 時の直後だと
+      // もう過ぎた 0 時になる)
+      const until = pinned(latestRef.current.find((s) => s.key === key)!)
+        ? null
+        : pinUntil(Date.now());
+      update(latestRef.current.map((s) => (s.key === key ? { ...s, pinnedUntil: until } : s)));
+    },
     reloadTags: tags.reload,
     registerTag: tags.register,
     renameTag: tags.rename,
@@ -339,11 +361,30 @@ export function Board(props: {
   // 絞り込みのバーの「まとめてコピー」: いま出ているセクションを板の並びのまま 1 つのテキストにする。
   // 描いた時点の内容でなく押した時点の内容を読む (打ってすぐ押したときに、最後の入力が抜けないように)
   const copyShown = () =>
-    copySectionText(joinSectionsText(latestRef.current.filter(isVisible).map((s) => s.content)));
-  // 絞り込みに当てはまる (画面に出す) セクション。読み上げの名前の番号 (「セクション 3」) もこの中での順番にする
-  // (絞り込んでいるときに板全体の位置で数えると、2 つしか出ていないのに「セクション 9」になる)
+    copySectionText(
+      joinSectionsText(
+        shown()
+          .filter(isVisible)
+          .map((s) => s.content),
+      ),
+    );
+  // 絞り込みに当てはまる (画面に出す) セクションを見た目の順 (棚を先頭) に。読み上げの名前の番号 (「セクション 3」) も
+  // この中での順番にする (絞り込んでいるときに板全体の位置で数えると、2 つしか出ていないのに「セクション 9」になる)
   const visible = createMemo(() =>
-    sections().filter((s) => matchesFilter(s, tags.filter(), tags.byId())),
+    shelfFirst(
+      sections().filter((s) => matchesFilter(s, tags.filter(), tags.byId())),
+      now(),
+    ),
+  );
+  /** 棚に出すカードの数 (絞り込みに当てはまる、留めているもの)。0 なら棚ごと出さない */
+  const shelfSize = createMemo(() => visible().filter(pinned).length);
+  const shelfOf = (i: number) =>
+    i < shelfSize() - 1 ? "middle" : i === shelfSize() - 1 ? "last" : undefined;
+  // 並びは key を繋いだ文字列で比べる (配列だと、入力のたびに作り直される visible() で毎回「変わった」ことになる)
+  const keepFocus = useFocusAcrossMoves(() =>
+    visible()
+      .map((s) => s.key)
+      .join("\n"),
   );
   /** 画面に出すタグ (付いていないか、登録に無い id なら undefined) */
   const tagOf = (s: EditableSection) => {
@@ -387,8 +428,16 @@ export function Board(props: {
           class={classes.timeline}
           data-writable={readOnly ? undefined : ""}
           onClick={focusEnd}
-          onMouseDown={keepFocus}
+          onMouseDown={keepFocusOnBlank}
+          onFocusIn={keepFocus.onFocusIn}
+          onFocusOut={keepFocus.onFocusOut}
         >
+          {/* 棚の頭: 今日の残りで減るタイマー。棚の面は留めているカードの外側が続けて描く (SectionRow) */}
+          <Show when={shelfSize() > 0}>
+            <div class={classes.shelfHead}>
+              <DayTimer now={now()} />
+            </div>
+          </Show>
           {/* key で対応させる: 入力のたびに板は新しい配列になるが、行 (とエディタ) は作り直さない (issue #114) */}
           <For each={visible()} keyed={(s) => s.key}>
             {(s, i) => (
@@ -400,6 +449,8 @@ export function Board(props: {
                 placeholder={sections().length === 1 ? PLACEHOLDER : undefined}
                 tagName={tagOf(s())?.name}
                 tagIcon={tagOf(s())?.icon}
+                pinned={pinned(s())}
+                shelf={shelfOf(i())}
                 handlers={handlers}
                 refs={refs}
               />
