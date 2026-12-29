@@ -10,6 +10,14 @@ Production deploys and remote migrations belong to the Deploy workflow; don't ru
 - Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build` before committing (CI runs the same). On a fresh clone run `typecheck` first: it generates `.cloudflare/types/index.d.ts`, which `lint` needs.
 - `npm run lint:fix` formats and autofixes.
 
+## Dev container
+
+`dev-container/` holds the development environment. Commands in this file and in the skills are written as run inside it, except git and gh: run those on the host (`.git` is read-only in the container).
+
+- The dev server (:5173) runs all the time: `scripts/dev-server.sh status|restart`. Open `http://localhost:5173/`.
+- `data/` is a mount of `../data` (outside the repository), so on the host look there, not in `data/`.
+- Chromium lives in the `ms-playwright` volume and must match the Playwright version: on "Executable doesn't exist" after an upgrade, run `npx playwright install chromium`.
+
 ## Branches and merging
 
 main takes direct pushes; there are no pull requests (Dependabot's PRs are the exception and merge themselves after CI).
