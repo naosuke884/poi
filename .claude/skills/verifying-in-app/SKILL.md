@@ -1,6 +1,6 @@
 ---
 name: verifying-in-app
-description: Launches poi locally (the Vite + Cloudflare Worker dev server on :5173 with local D1) and confirms a change actually works in the running app — signs in a local test user without Google OAuth, drives the board headlessly with the Playwright sidecar, takes screenshots to look at, hits the worker API with curl, and opens the page in the user's host browser. Use after implementing or fixing anything user-visible or any /api behavior, before reporting it done; when asked to run, start, restart, or screenshot the app; for "動作確認して", "スクショ撮って", "画面で確認して", "ブラウザで再現して"; when reproducing a bug in the browser; or when the dev server seems down or stale — even if "run" or "browser" is not mentioned. Tests passing is not the same as the app working; use this to check the real thing.
+description: Launches poi locally (the Vite + Cloudflare Worker dev server on :5173 with local D1) and confirms a change actually works in the running app — signs in a local test user without Google OAuth, drives the board in headless Chromium, takes screenshots to look at, hits the worker API with curl, and opens the page in the user's host browser. Use after implementing or fixing anything user-visible or any /api behavior, before reporting it done; when asked to run, start, restart, or screenshot the app; for "動作確認して", "スクショ撮って", "画面で確認して", "ブラウザで再現して"; when reproducing a bug in the browser; or when the dev server seems down or stale — even if "run" or "browser" is not mentioned. Tests passing is not the same as the app working; use this to check the real thing.
 ---
 
 # Verifying a change in the running app
@@ -16,7 +16,7 @@ Paths below are relative to the repository root. `<skill>` is `.claude/skills/ve
 scripts/dev-server.sh status   # "responding on :5173 (supervisor pid N)" when it is up
 scripts/dev-server.sh start    # no-op if it already responds; waits up to 60s
 scripts/dev-server.sh restart
-tail -n 50 /tmp/poi-dev-server.log   # recent output (`dev-server.sh logs` follows forever; don't run it in the foreground)
+tail -n 50 /tmp/poi-dev-server.log   # recent output; the file is inside the container (`dev-server.sh logs` follows forever; don't run it in the foreground)
 ```
 
 The dev container usually starts it on boot, so check `status` first and leave it running when you finish. Only `restart` when `status` shows it is not responding; other sessions use the same server, and a restart drops their connections.
@@ -52,7 +52,8 @@ Schema changes themselves are the `d1-schema-changes` skill's job.
 Login is Google OAuth only, which cannot be completed headlessly. Better Auth only needs a `session` row plus a cookie `better-auth.session_token=<token>.<HMAC-SHA256(token, BETTER_AUTH_SECRET) in base64>` (URL-encoded) to resolve a session, so the script inserts the rows into local D1 and signs the cookie with the secret from `.dev.vars`:
 
 ```sh
-node <skill>/scripts/seed-session.mjs --out "$TMP/state.json"
+mkdir -p data/tmp
+node <skill>/scripts/seed-session.mjs --out data/tmp/state.json
 # stdout: better-auth.session_token=...   (Cookie header value, for curl)
 # --out:  Playwright storageState with that cookie for localhost
 ```
@@ -62,29 +63,29 @@ node <skill>/scripts/seed-session.mjs --out "$TMP/state.json"
 - Use the test user, not the user's real local account: its notes are the user's.
 - The secret is read and used locally only. Never print it or copy it anywhere.
 
-Use `$TMP` = the scratchpad directory (or any temp dir) for the state file and screenshots, not the repo. When Node runs in the dev container through `dx`, the host scratchpad is not visible there: use `data/tmp/` in the repo instead (`data/` is git-ignored and is the same directory on the host, so the Read tool can open the screenshots).
+Put state files, screenshots and scripts in `data/tmp/` (`data/` is git-ignored), not in a host scratchpad or `/tmp`, which the container does not see. In the dev container `data/` is a mount of the host's `~/develop/poi/data/`, so on the host write the scripts to, and Read the screenshots from, `~/develop/poi/data/tmp/`; the host's `work/data/` is a different, empty directory.
 
 ## 4. Drive the UI headlessly
 
-`<skill>/scripts/pw.mjs` launches Chromium inside the dev container with the project's own `playwright-core`, so the browser reaches `http://localhost:5173` directly and the `localhost` cookie applies. Run it through `dx` (Node is only in the container).
+`<skill>/scripts/pw.mjs` launches Chromium inside the dev container with the project's own `playwright-core`, so the browser reaches `http://localhost:5173` directly and the `localhost` cookie applies. 
 The Chromium lives in the `ms-playwright` volume and must match the `playwright-core` version in `package-lock.json`. If launch fails with "Executable doesn't exist" (typically after a Playwright upgrade), run `dx npx playwright install chromium` once.
 
 Quick screenshot:
 
 ```sh
-node <skill>/scripts/pw.mjs http://localhost:5173/board "$TMP/board.png" --state "$TMP/state.json"
-node <skill>/scripts/pw.mjs http://localhost:5173/ "$TMP/landing-mobile.png" --width 390 --height 844 --full   # signed out, phone width
+node <skill>/scripts/pw.mjs http://localhost:5173/board data/tmp/board.png --state data/tmp/state.json
+node <skill>/scripts/pw.mjs http://localhost:5173/ data/tmp/landing-mobile.png --width 390 --height 844 --full   # signed out, phone width
 ```
 
 Then look at it with the Read tool. Check the changed area, not just that something rendered.
 Page errors, `console.error`s and `console.warn`s are printed to stderr. Treat page errors, `console.error`s and Solid's dev diagnostics (a warning that starts with a code such as `[STRICT_READ_UNTRACKED]`) as failures: fix the cause as `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md` describes for that code, never silence it.
 
-Interaction: write a small script in `$TMP` and run it with `node`. `openPage` returns a Playwright `page` (locale `ja-JP`, 1280x800 unless you pass `viewport`):
+Interaction: write a small script `data/tmp/<name>.mjs` and run it with `node`. `openPage` returns a Playwright `page` (locale `ja-JP`, 1280x800 unless you pass `viewport`):
 
 ```js
 import { openPage } from "<repo>/.claude/skills/verifying-in-app/scripts/pw.mjs";
 
-const TMP = "<scratchpad dir>";
+const TMP = "data/tmp"; // relative to the repository root, where you run node
 
 const { browser, page } = await openPage({ storageState: `${TMP}/state.json` });
 try {
@@ -108,6 +109,7 @@ try {
 For worker changes, curl is faster and shows the exact status and body:
 
 ```sh
+# $C must live in the shell that runs curl: from the host, save the block as data/tmp/check.sh and run it with dx bash data/tmp/check.sh
 C=$(node <skill>/scripts/seed-session.mjs 2>/dev/null)
 curl -s -H "Cookie: $C" http://localhost:5173/api/auth/get-session
 curl -s -H "Cookie: $C" http://localhost:5173/api/board        # {"userId","sections","revision"}

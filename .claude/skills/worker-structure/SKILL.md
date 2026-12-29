@@ -110,7 +110,7 @@ Two places set them, because Cloudflare serves static assets without running the
   npx vp preview --port 4173 --strictPort   # the build in local workerd, the dev server's local D1
   curl -sI http://localhost:4173/ | grep -i content-security
   ```
-  Then drive the pages with the Playwright sidecar (`verifying-in-app`, seed the session with `--origin http://localhost:4173`) and look for `securitypolicyviolation` events / CSP console messages. Stop it afterwards.
+  Then drive the pages with headless Chromium (`verifying-in-app`, seed the session with `--origin http://localhost:4173`) and look for `securitypolicyviolation` events / CSP console messages. Stop it afterwards.
 - A new header for `/api/*` goes in the `secureHeaders` options; for pages, in `_headers`. Don't set page headers from the Worker: `/` and other assets never reach it.
 
 ## Pages (`site/`)
