@@ -1,6 +1,6 @@
 ---
 name: syncing-main
-description: Brings the main checkout of poi (/home/dev-container/poi, the one the :5173 dev server serves) up to date with origin/main after a change lands there (a push to main from a branch, a worktree or another session, or a Dependabot PR merging) — switches back to main, fast-forwards it, deletes the shipped local branch, and applies what the dev server does not pick up by itself (npm install, local D1 migrations). Use right after pushing to main from a branch or worktree, when someone else's push or a Dependabot PR lands, at the end of the push flow in AGENTS.md, when the user says "main を更新して" / "pull して" / "最新にして", or when a pushed change does not show up on the dev server ("dev server に反映されない", "変わってない") — even if "main" or "pull" is not mentioned.
+description: Brings the main checkout of poi (the one the :5173 dev server serves, not a worktree) up to date with origin/main after a change lands there (a push to main from a branch, a worktree or another session, or a Dependabot PR merging) — switches back to main, fast-forwards it, deletes the shipped local branch, and applies what the dev server does not pick up by itself (npm install, local D1 migrations). Use right after pushing to main from a branch or worktree, when someone else's push or a Dependabot PR lands, at the end of the push flow in AGENTS.md, when the user says "main を更新して" / "pull して" / "最新にして", or when a pushed change does not show up on the dev server ("dev server に反映されない", "変わってない") — even if "main" or "pull" is not mentioned.
 ---
 
 # Syncing the local main after a change lands
@@ -19,7 +19,7 @@ For a Dependabot PR, check that it has merged (`gh pr view <number> --json state
 ## 2. Look before switching
 
 ```sh
-cd /home/dev-container/poi
+cd "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"   # the main checkout, also from a worktree
 git status --short
 git branch --show-current
 ```
