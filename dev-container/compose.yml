@@ -46,8 +46,8 @@ services:
       TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:?dev-container/.env に TYPESAFE_API_KEY を書く}
 
   # ヘッドレスブラウザサーバー。dev からは ws://playwright:3000/ で接続。
-  # ブラウザ側から dev サーバーへは http://dev:5173 のようにサービス名で届く
-  # (vite 側は --host 0.0.0.0 で listen させること)
+  # テストは playwright.config.ts の exposeNetwork でブラウザの localhost を dev 側に通している。
+  # サービス名の http://dev:5173 は使わない(.dev は HSTS preload の TLD なので Chromium が https に上げて開けない)
   playwright:
     build:
       context: .
