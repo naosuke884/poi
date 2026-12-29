@@ -81,7 +81,7 @@ Deploys are serialized and never cancelled (`concurrency: deploy-production`) pr
 
 ## Better Auth tables
 
-`npm run auth:schema` runs `npx auth@1.7.2 generate` against `better-auth.config.ts` and rewrites `worker/auth/schema.ts`.
+`npm run auth:schema` runs the Better Auth CLI (`npx auth@<version> generate`, the version is pinned in `package.json`) against `better-auth.config.ts` and rewrites `worker/auth/schema.ts`.
 
 - Run it whenever better-auth is upgraded or a Better Auth plugin/option is added or changed, then `npm run db:generate`. An empty diff means no migration is needed (that is how `multiSession` was confirmed to need none).
 - **Keep the CLI version pinned to the installed `better-auth` version**: bump `auth@<version>` in the `auth:schema` script together with `better-auth`/`@better-auth/drizzle-adapter`.
