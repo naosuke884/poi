@@ -21,7 +21,7 @@
     "lint": "vp check",
     "lint:fix": "vp check --fix",
     "cf-typegen": "cf workers types",
-    "auth:schema": "npx auth@1.7.16 generate --config better-auth.config.ts --output worker/auth/schema.ts -y",
+    "auth:schema": "v=$(node -p \"JSON.parse(fs.readFileSync('node_modules/better-auth/package.json')).version\") && npx auth@$v generate --config better-auth.config.ts --output worker/auth/schema.ts -y",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "cf d1 migrations apply 95b1e126-5ae4-418a-8b4f-0c9de8c4533d --dir drizzle --local",
     "db:migrate:remote": "cf d1 migrations apply 95b1e126-5ae4-418a-8b4f-0c9de8c4533d --dir drizzle",

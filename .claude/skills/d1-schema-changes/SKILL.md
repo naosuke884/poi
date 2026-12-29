@@ -81,10 +81,10 @@ Deploys are serialized and never cancelled (`concurrency: deploy-production`) pr
 
 ## Better Auth tables
 
-`npm run auth:schema` runs the Better Auth CLI (`npx auth@<version> generate`, the version is pinned in `package.json`) against `better-auth.config.ts` and rewrites `worker/auth/schema.ts`.
+`npm run auth:schema` runs the Better Auth CLI (`npx auth@<version> generate`, at the version of the installed `better-auth`) against `better-auth.config.ts` and rewrites `worker/auth/schema.ts`.
 
 - Run it whenever better-auth is upgraded or a Better Auth plugin/option is added or changed, then `npm run db:generate`. An empty diff means no migration is needed (that is how `multiSession` was confirmed to need none).
-- **Keep the CLI version pinned to the installed `better-auth` version**: bump `auth@<version>` in the `auth:schema` script together with `better-auth`/`@better-auth/drizzle-adapter`.
+- **The CLI must be the same version as the installed `better-auth`**. The `auth:schema` script reads it from `node_modules`, so run `npm install` first after an upgrade, and don't replace it with a fixed or missing version: a fixed one was left behind when Dependabot bumped `better-auth`.
   An unpinned CLI once resolved to an old release, generated a schema without `account.issuer`, and every Google login failed in production (commit "Add missing account.issuer column required by better-auth 1.7").
 - New columns Better Auth requires are often `NOT NULL` without default — check the generated SQL against the ADD COLUMN limits above before pushing.
 
