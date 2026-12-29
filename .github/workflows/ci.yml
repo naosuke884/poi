@@ -27,9 +27,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # コミットメッセージの lint で push / PR の範囲のコミットを読むため、履歴をすべて取る
-          fetch-depth: 0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -37,25 +34,6 @@ jobs:
           cache: npm
 
       - run: npm ci
-
-      # コミットメッセージの lint (commitlint.config.js)。PR はベースからの差分、push は前回の push からの差分を見る。
-      # ブランチを新しく作った push (before が 0 埋め) や force push (before が履歴に無い)、workflow_dispatch (before が空) では
-      # 範囲が取れないので、先頭のコミットだけ見る
-      - name: commitlint
-        env:
-          EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
-        run: |
-          if [ "$EVENT" = pull_request ]; then
-            npx commitlint --from "$PR_BASE" --to "$PR_HEAD" --verbose
-          elif [ -z "${BEFORE//0/}" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            npx commitlint --last --verbose
-          else
-            npx commitlint --from "$BEFORE" --to "$AFTER" --verbose
-          fi
 
       # typecheck が cf workers types で .cloudflare/types/index.d.ts (gitignore 済み) を作るので、それを読む lint (vp check の型検査) より前に回す
       - run: npm run typecheck

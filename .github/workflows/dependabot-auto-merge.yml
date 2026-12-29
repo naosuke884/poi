@@ -1,7 +1,6 @@
 # Dependabot の minor / patch の更新 PR を、PR で走った CI が通ったらマージし、main で CI を起動する (通れば deploy.yml が本番に出す)。
 # major は破壊的変更を個別に確認するため対象外 (.github/dependabot.yml でも major は別の PR に分けている)。人がマージすれば push で CI が走る。
-# マージ方法を rebase にするのは、Dependabot のコミットをそのまま main に載せ、commitlint の除外条件
-# (本文の `Signed-off-by: dependabot[bot]`、commitlint.config.js) を保つため。squash だと本文が PR の説明に置き換わりうる。
+# マージ方法を rebase にするのは、Dependabot のコミット (件名・本文) をそのまま main に載せるため。squash だと本文が PR の説明に置き換わりうる。
 #
 # auto-merge (`gh pr merge --auto`) は使わない: main に必須のステータスチェックが無いので、付けた時点で CI を待たずにマージされてしまう。
 # 契機を CI の完了にして、通ったコミットだけを --match-head-commit でマージする。
