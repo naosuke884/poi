@@ -25,7 +25,7 @@ main takes direct pushes; there are no pull requests (Dependabot's PRs are the e
 1. Commit atomically on main, or on a short-lived local branch. One issue or one atomic change per commit.
 2. Run the checks.
 3. Review your own diff with the `code-review` skill and fix real findings. This replaces PR review, so don't skip it.
-4. `git fetch`, `git rebase origin/main`; if the rebase brought in changes, run the checks again. Then `git push origin HEAD:main`. On a non-fast-forward rejection, rebase and retry.
+4. `git fetch`, `git rebase origin/main`; if the rebase brought in changes, run the checks again. If it brought in changes to `drizzle/` or `package-lock.json`, also do step 5 of the `syncing-main` skill (`npm run db:migrate:local`, `npm install`), even when you work directly on main. Then `git push origin HEAD:main`. On a non-fast-forward rejection, rebase and retry.
 5. Confirm CI and Deploy ran and succeeded on main for your commit (`gh run list --branch main`); a run cancelled by a later push counts if the later run succeeded. If you broke main, fix forward right away.
 6. If you worked on a branch or a worktree, update the local main (the `syncing-main` skill).
 
