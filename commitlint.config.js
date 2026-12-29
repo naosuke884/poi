@@ -3,7 +3,7 @@
 // subject-case は切る: 日本語の件名が README / CSP / Biome のような英字の固有名詞で始まると upper-case や sentence-case 違反になるため。
 // 日本語で書くことや句点「。」は commitlint では検査できないので AGENTS.md の規約に任せる。
 // Dependabot のコミットは除外する: 本文にリリースノートや URL の長い行が入り body-max-line-length で必ず落ちるため。件名の形は .github/dependabot.yml の prefix で揃えている
-// .husky/commit-msg でコミット時に、CI (ci.yml) で push / PR のコミットに対して走らせる
+// CI (ci.yml) で push / PR のコミットに対して走らせる (git フックは使わない。コミット時は AGENTS.md の規約に従って書く)
 export default {
   extends: ["@commitlint/config-conventional"],
   rules: {
