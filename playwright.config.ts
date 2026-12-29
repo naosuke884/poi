@@ -53,7 +53,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `npx vp dev --port ${PORT}`,
+      // 普段の dev サーバー (:5173) が常駐していても起動できるよう、Vite の二重起動のチェックを外す
+      // (同じプロジェクトの別の Vite dev プロセスを見つけると止まる。ポートは別なのでぶつからない)
+      command: `npx vp dev --port ${PORT} --bypass-lock`,
       url: baseURL,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
