@@ -37,12 +37,6 @@ RUN mkdir -p /home/dev-container/.config \
     && chown -R dev-container:dev-container /home/dev-container/.config \
         /home/dev-container/.cache /home/dev-container/.npm
 
-# コンテナ内で開こうとした URL をホストのブラウザで開く(bin/host-open 参照)。
-# BROWSER を見るツール(wrangler login など)は compose の environment で、xdg-open を
-# 直接呼ぶツールはこの symlink で拾う(xdg-utils は入れていないので衝突しない)
-COPY bin/host-open /usr/local/bin/host-open
-RUN ln -s host-open /usr/local/bin/xdg-open
-
 # e2e(@e2e-dev/web)はコンテナ内でローカルに Chromium を起動するため、その実行に
 # 必要なシステムライブラリを入れる。バージョンはプロジェクトの playwright-core と揃える
 RUN npx -y playwright-core@1.64.1 install-deps chromium \

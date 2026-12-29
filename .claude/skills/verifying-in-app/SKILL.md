@@ -130,14 +130,14 @@ The dev server serves unbundled modules and registers no Service Worker, so ques
 
 ## 6. Show it to the user
 
-Port 5173 is forwarded to the host (Vite listens on `0.0.0.0`), so open it directly:
+Port 5173 is forwarded to the host (Vite listens on `0.0.0.0`), and Claude Code runs on the host, so open it there (not through `dx`):
 
 ```sh
-host-open http://localhost:5173/
+xdg-open http://localhost:5173/
 ```
 
 The host browser has its own cookies: the user sees their own account (they can sign in with Google locally), not the seeded test user.
-For anything else (an HTML report, a server on another port), use the `open-in-browser` skill.
+An HTML report is on the host at the same path, so open that file with `xdg-open` too.
 
 ## Clean up
 

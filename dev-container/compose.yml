@@ -30,10 +30,6 @@ services:
       - ms-playwright:/home/dev-container/.cache/ms-playwright # e2e の Chromium
       - pip-cache:/home/dev-container/.cache/pip # pip のキャッシュ(全 dev コンテナで共有)
       - npm-cache:/home/dev-container/.npm # npm のキャッシュ(全 dev コンテナで共有)
-      # ホストの host-open.socket(~/.config/systemd/user/)。ソケットは再作成で inode が
-      # 変わるのでディレクトリごと mount する。up より前に socket を有効化しておくこと
-      # (無いと docker が root 所有で作ってしまい、socket unit が起動できなくなる)
-      - /run/user/1000/host-open:/run/host-open
     ports: # すべて 127.0.0.1 に限定(LAN には公開しない)
       - "127.0.0.1:3000:3000" # 汎用 dev サーバ
       - "127.0.0.1:5173:5173" # vite dev
@@ -41,8 +37,6 @@ services:
       # playwright test / connect() がこのエンドポイントの
       # ヘッドレスブラウザサーバーを自動で使う
       PW_TEST_CONNECT_WS_ENDPOINT: ws://playwright:3000/
-      # wrangler login など BROWSER を見るツールが開く URL をホストのブラウザへ転送する
-      BROWSER: host-open
       TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:?dev-container/.env に TYPESAFE_API_KEY を書く}
 
   # ヘッドレスブラウザサーバー。dev からは ws://playwright:3000/ で接続。
