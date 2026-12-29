@@ -21,7 +21,7 @@ import { validate } from "../validate";
 import { dropUnregisteredTags, planBoardSync } from "./board-sync";
 import { mockJev } from "./jev-mock";
 import { board, memo, tag } from "./schema";
-import { chooseTagIcon } from "./tag-icon";
+import { chooseTagIcon, withBrandIcons } from "./tag-icon";
 
 // 板 (ユーザーごとに 1 枚) をセクションの配列としてやり取りする。
 // - セクションは自由なテキスト。中身に改行や空行 (いくつ続いても) を含んでよい
@@ -175,7 +175,12 @@ export const boardRoutes = new Hono<AppEnv>()
       selectRevision(db, userId),
       selectTags(db, userId),
     ]);
-    return c.json({ userId, sections, revision: revision[0]?.revision ?? null, tags });
+    return c.json({
+      userId,
+      sections,
+      revision: revision[0]?.revision ?? null,
+      tags: withBrandIcons(tags),
+    });
   })
   // 板を丸ごと置き換える。既存の行との突き合わせ (更新 / 新規 / 削除) は planBoardSync (board-sync.ts)
   .put("/", validate("json", putBoardSchema), async (c) => {
@@ -306,7 +311,7 @@ const tagRenameSchema = tagIdSchema.extend(tagBodySchema.shape);
 export const tagRoutes = new Hono<AppEnv>()
   .use(requireAuth)
   .get("/", async (c) => {
-    return c.json({ tags: await selectTags(createDb(c.env.DB), c.get("user").id) });
+    return c.json({ tags: withBrandIcons(await selectTags(createDb(c.env.DB), c.get("user").id)) });
   })
   // 登録する。もう同じ名前で登録されていれば何もしない (同じタグを別の端末でも登録したとき、失敗にしない)。
   // 作ったタグの id は、返す一覧から名前で探してもらう
@@ -318,7 +323,7 @@ export const tagRoutes = new Hono<AppEnv>()
     // アイコンを選ぶ (外の有料の API を数秒まで待つ) 前に、登録が要るかを確かめる。確かめずに選ぶと、
     // もうあるタグや上限を超えた登録のたびに、使わないアイコンのために払って待たせる
     const before = await selectTags(db, userId);
-    if (before.some((t) => t.name === name)) return c.json({ tags: before });
+    if (before.some((t) => t.name === name)) return c.json({ tags: withBrandIcons(before) });
     if (before.length >= TAG_MAX_REGISTERED) return c.json({ error: "TooManyTags" }, 409);
     const icon = await chooseTagIconFor(c.env, db, name);
     // 上限と名前の重なりの確認は insert と同じ文でもう一度行う (上の確認だけだと、同時に来た登録が両方通って上限を超える)。
@@ -342,7 +347,7 @@ export const tagRoutes = new Hono<AppEnv>()
       selectTags(db, userId),
     ]);
     if (!tags.some((t) => t.name === name)) return c.json({ error: "TooManyTags" }, 409);
-    return c.json({ tags });
+    return c.json({ tags: withBrandIcons(tags) });
   })
   // 登録を消し、そのタグを付けていたセクションからも外す (本文は変えない)。もう無ければ何もしない。
   // 板の版は進めない: 開いたままの別の画面は、一覧に無くなった id のタグを「タグなし」として見せ、次の保存では
@@ -360,7 +365,7 @@ export const tagRoutes = new Hono<AppEnv>()
       db.delete(tag).where(and(eq(tag.userId, userId), eq(tag.id, id))),
       selectTags(db, userId),
     ]);
-    return c.json({ tags });
+    return c.json({ tags: withBrandIcons(tags) });
   })
   // 名前を変える。アイコンは名前から選んだものなので、新しい名前で選び直す (id と登録した順は変えない)。
   // セクションは id で指しているので書き換えない (板の版も進めない)。
@@ -374,7 +379,7 @@ export const tagRoutes = new Hono<AppEnv>()
     const before = await selectTags(db, userId);
     const current = before.find((t) => t.id === id);
     if (!current) return c.json({ error: "TagNotFound" }, 404);
-    if (current.name === name) return c.json({ tags: before });
+    if (current.name === name) return c.json({ tags: withBrandIcons(before) });
     if (before.some((t) => t.name === name)) return c.json({ error: "TagExists" }, 409);
     const icon = await chooseTagIconFor(c.env, db, name);
     // 上の確認からこの batch までに同じ名前のタグが作られていたら変えない (一意のインデックスの違反で失敗させない)
@@ -388,5 +393,5 @@ export const tagRoutes = new Hono<AppEnv>()
     const renamed = tags.find((t) => t.id === id);
     if (!renamed) return c.json({ error: "TagNotFound" }, 404);
     if (renamed.name !== name) return c.json({ error: "TagExists" }, 409);
-    return c.json({ tags });
+    return c.json({ tags: withBrandIcons(tags) });
   });

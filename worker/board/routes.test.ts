@@ -552,6 +552,38 @@ describe.concurrent("タグ", () => {
     });
   });
 
+  it("ロゴ以外のアイコンで登録済みの、名前がブランドと一致するタグも、一覧を返すどの操作でもロゴで返し、DB は書き換えない", async ({
+    board,
+    db,
+  }) => {
+    await db.batch(
+      [
+        ["gh-old", "GitHub", "code", 0],
+        ["vim-old", "vim", "code", 1],
+        ["work-old", "仕事", "work", 2],
+      ].map((row) =>
+        db
+          .prepare("insert into tag (id, user_id, name, icon, created_at) values (?, ?, ?, ?, ?)")
+          .bind(row[0], USER_ID, ...row.slice(1)),
+      ),
+    );
+    const expected = [
+      { id: "gh-old", name: "GitHub", icon: "brand-github" },
+      { id: "vim-old", name: "vim", icon: "code" },
+    ];
+    expect((await board.get()).tags.slice(0, 2)).toEqual(expected);
+    expect((await board.tags.list()).slice(0, 2)).toEqual(expected);
+    expect((await board.tags.add("vim")).body.tags!.slice(0, 2)).toEqual(expected);
+    expect((await board.tags.add("買い物")).body.tags!.slice(0, 2)).toEqual(expected);
+    expect((await board.tags.rename("vim-old", "vim")).body.tags!.slice(0, 2)).toEqual(expected);
+    expect((await board.tags.rename("work-old", "家")).body.tags!.slice(0, 2)).toEqual(expected);
+    expect((await board.tags.remove("work-old")).body.tags!.slice(0, 2)).toEqual(expected);
+    const { results } = await db
+      .prepare("select icon from tag where id = 'gh-old'")
+      .all<{ icon: string }>();
+    expect(results).toEqual([{ icon: "code" }]);
+  });
+
   it("登録済みの名前をもう一度登録しても、一覧は変わらない (同じ id のまま)", async ({ board }) => {
     const id = await board.tags.addId("買い物");
     const again = await board.tags.add("買い物");

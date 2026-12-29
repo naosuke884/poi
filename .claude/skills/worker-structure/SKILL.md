@@ -24,6 +24,8 @@ worker/
                 tag-icon (asks Jev at typesafe.ai to pick a tag's icon from its name; optional secret TYPESAFE_API_KEY,
                 falls back to "other" without it or on any failure; sends only the name, never logs it; caches each
                 answer in the shared `tag_icon` table by trimmed lowercase name, but never a failure's fallback;
+                every tag list a route returns goes through withBrandIcons, which shows the TAG_BRAND_ICONS logo
+                for a matching name whatever icon the row holds;
                 on the dev server the `JEV_MOCK` binding makes routes pass jev-mock's local fake instead, so dev never
                 calls the real service and needs no key)
   link-preview/ POST /api/link-preview: fetch a linked page's title server-side (url-guard, bounded fetch, parse); stores nothing

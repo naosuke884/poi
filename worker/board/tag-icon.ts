@@ -21,6 +21,26 @@ export function tagIconKey(name: string): string {
   return name.trim().toLowerCase();
 }
 
+/** 名前が TAG_BRAND_ICONS のキーと一致するタグのロゴ。一致しなければ undefined */
+export function brandIcon(name: string): TagIcon | undefined {
+  const key = tagIconKey(name);
+  return Object.hasOwn(TAG_BRAND_ICONS, key)
+    ? TAG_BRAND_ICONS[key as keyof typeof TAG_BRAND_ICONS]
+    : undefined;
+}
+
+/**
+ * 登録済みのタグの一覧を返す前に、名前がブランドと一致するタグのアイコンをロゴにする。
+ * DB の icon を書き換えないのは、対応表にブランドを足すたびに登録済みの行を直す migration が要るため。
+ * 一覧を返す経路が 1 つでもこれを通らないと、その返事で画面のアイコンが元に戻る
+ */
+export function withBrandIcons<T extends { name: string; icon: TagIcon }>(tags: T[]): T[] {
+  return tags.map((t) => {
+    const icon = brandIcon(t.name);
+    return icon === undefined ? t : { ...t, icon };
+  });
+}
+
 /**
  * タグの名前に合うアイコン。名前が TAG_BRAND_ICONS のキーと一致すればそのロゴ (Jev に問い合わせず、キャッシュもしない)。
  * 一度 Jev が答えた名前 (tagIconKey が同じもの) は、問い合わせずに前の答えを使う。
@@ -35,12 +55,11 @@ export async function chooseTagIcon(
   apiKey: string | undefined,
   fetcher: typeof fetch = fetch,
 ): Promise<TagIcon> {
+  // 一覧を返すときにもロゴにする (withBrandIcons) が、ここでも見るのは、ロゴになる名前のために Jev に払って待たないため。
+  // キャッシュより先に見る (キャッシュにある名前は、そのアイコンが TAG_ICONS から消えない限り聞き直さない)
+  const brand = brandIcon(name);
+  if (brand !== undefined) return brand;
   const key = tagIconKey(name);
-  // キャッシュより先に見る (キャッシュにある名前は、そのアイコンが TAG_ICONS から消えない限り聞き直さないので、
-  // 後から対応表に足したブランドの名前がロゴにならない)
-  if (Object.hasOwn(TAG_BRAND_ICONS, key)) {
-    return TAG_BRAND_ICONS[key as keyof typeof TAG_BRAND_ICONS];
-  }
   const cached = await db
     .select({ icon: tagIcon.icon })
     .from(tagIcon)
