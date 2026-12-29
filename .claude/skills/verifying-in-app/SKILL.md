@@ -62,12 +62,12 @@ node <skill>/scripts/seed-session.mjs --out "$TMP/state.json"
 - Use the test user, not the user's real local account: its notes are the user's.
 - The secret is read and used locally only. Never print it or copy it anywhere.
 
-Use `$TMP` = the scratchpad directory (or any temp dir) for the state file and screenshots, not the repo.
+Use `$TMP` = the scratchpad directory (or any temp dir) for the state file and screenshots, not the repo. When Node runs in the dev container through `dx`, the host scratchpad is not visible there: use `data/tmp/` in the repo instead (`data/` is git-ignored and is the same directory on the host, so the Read tool can open the screenshots).
 
 ## 4. Drive the UI headlessly
 
-There is no local Chromium. The dev container has a Playwright server sidecar (`PW_TEST_CONNECT_WS_ENDPOINT=ws://playwright:3000/`), and `<skill>/scripts/pw.mjs` connects to it with `exposeNetwork: "<loopback>"`, so the remote browser reaches `http://localhost:5173` in this container and the `localhost` cookie applies.
-The client must match the server's Playwright version; `pw.mjs` installs `playwright-core` into `~/.cache/poi-playwright/<version>` on first use (outside the repo) and switches versions by itself when the server reports a mismatch. Do not add Playwright to `package.json` for this.
+`<skill>/scripts/pw.mjs` launches Chromium inside the dev container with the project's own `playwright-core`, so the browser reaches `http://localhost:5173` directly and the `localhost` cookie applies. Run it through `dx` (Node is only in the container).
+The Chromium lives in the `ms-playwright` volume and must match the `playwright-core` version in `package-lock.json`. If launch fails with "Executable doesn't exist" (typically after a Playwright upgrade), run `dx npx playwright install chromium` once.
 
 Quick screenshot:
 
@@ -82,7 +82,7 @@ Page errors, `console.error`s and `console.warn`s are printed to stderr. Treat p
 Interaction: write a small script in `$TMP` and run it with `node`. `openPage` returns a Playwright `page` (locale `ja-JP`, 1280x800 unless you pass `viewport`):
 
 ```js
-import { openPage } from "/home/dev-container/poi/.claude/skills/verifying-in-app/scripts/pw.mjs";
+import { openPage } from "<repo>/.claude/skills/verifying-in-app/scripts/pw.mjs";
 
 const TMP = "<scratchpad dir>";
 

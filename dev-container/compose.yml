@@ -30,28 +30,17 @@ services:
       - ../../data:${WORKSPACE}/data
       - config:/home/dev-container/.config # wrangler のログイン状態など
       - venv:/home/dev-container/.venv # pip install したパッケージを再ビルド後も残す
-      - ms-playwright:/home/dev-container/.cache/ms-playwright # e2e の Chromium
+      # Playwright の Chromium(playwright test・e2e・verifying-in-app が dev の中で起動する)。
+      # 版は package-lock.json の Playwright の版で決まり、上げたら `dx npx playwright install chromium` で入れ直す
+      - ms-playwright:/home/dev-container/.cache/ms-playwright
       - pip-cache:/home/dev-container/.cache/pip # pip のキャッシュ(全 dev コンテナで共有)
       - npm-cache:/home/dev-container/.npm # npm のキャッシュ(全 dev コンテナで共有)
     ports: # すべて 127.0.0.1 に限定(LAN には公開しない)
       - "127.0.0.1:3000:3000" # 汎用 dev サーバ
       - "127.0.0.1:5173:5173" # vite dev
+    shm_size: 1gb # Chromium の /dev/shm 不足クラッシュ回避(既定の 64MB では足りないことがある)
     environment:
-      # playwright test / connect() がこのエンドポイントの
-      # ヘッドレスブラウザサーバーを自動で使う
-      PW_TEST_CONNECT_WS_ENDPOINT: ws://playwright:3000/
       TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:?dev-container/.env に TYPESAFE_API_KEY を書く}
-
-  # ヘッドレスブラウザサーバー。dev からは ws://playwright:3000/ で接続。
-  # テストは playwright.config.ts の exposeNetwork でブラウザの localhost を dev 側に通している。
-  # サービス名の http://dev:5173 は使わない(.dev は HSTS preload の TLD なので Chromium が https に上げて開けない)
-  playwright:
-    build:
-      context: .
-      dockerfile: Dockerfile.playwright
-    init: true
-    ipc: host # Chromium の /dev/shm 不足クラッシュ回避(Playwright 公式推奨)
-    command: playwright run-server --port 3000 --host 0.0.0.0
 
 volumes:
   config:

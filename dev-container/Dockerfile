@@ -30,16 +30,17 @@ WORKDIR ${WORKSPACE}
 # 先に dev-container 所有で作っておく
 # - ~/.config: wrangler のログイン状態(~/.config/.wrangler)や cloudflare / e2e の設定
 # - ~/.cache/pip, ~/.npm: 全 dev コンテナで共有するキャッシュ
-# - ~/.cache/ms-playwright: e2e がローカルで起動する Chromium(初回実行時に自動ダウンロード)
+# - ~/.cache/ms-playwright: Playwright の Chromium(版は package-lock.json で決まる。compose.yml 参照)
 RUN mkdir -p /home/dev-container/.config \
         /home/dev-container/.cache/pip /home/dev-container/.cache/ms-playwright \
         /home/dev-container/.npm \
     && chown -R dev-container:dev-container /home/dev-container/.config \
         /home/dev-container/.cache /home/dev-container/.npm
 
-# e2e(@e2e-dev/web)はコンテナ内でローカルに Chromium を起動するため、その実行に
-# 必要なシステムライブラリを入れる。バージョンはプロジェクトの playwright-core と揃える
-RUN npx -y playwright-core@1.64.1 install-deps chromium \
+# Playwright(playwright test・e2e・verifying-in-app)はコンテナ内で Chromium を起動するので、
+# その実行に要るシステムライブラリを入れる。入れるのは OS のパッケージの一覧だけで、版による違いは
+# ほとんど無いので版は固定しない(ブラウザ本体は package-lock.json の版を ms-playwright volume に入れる)
+RUN npx -y playwright-core install-deps chromium \
     && rm -rf /var/lib/apt/lists/* /root/.npm
 
 USER dev-container

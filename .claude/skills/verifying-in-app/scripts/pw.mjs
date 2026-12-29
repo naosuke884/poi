@@ -1,67 +1,28 @@
 #!/usr/bin/env node
-// Headless browser for poi via the dev container's Playwright sidecar (PW_TEST_CONNECT_WS_ENDPOINT).
+import { parseArgs } from "node:util";
+
+// Headless browser for poi, launched inside the dev container.
 //
-// The sidecar runs the browser; this side only needs the playwright-core client, and its version must
-// match the server's major.minor. The client is installed on demand into ~/.cache/poi-playwright/<ver>
-// (outside the repo), and the version is taken from the server's mismatch error when it changes.
-// exposeNetwork "<loopback>" makes the remote browser reach this container's localhost, so
-// http://localhost:5173 and cookies for "localhost" work as-is.
+// Uses the project's own playwright-core (node_modules), so its version always matches the Chromium
+// in ~/.cache/ms-playwright (the ms-playwright volume). If launch fails because that Chromium is missing
+// after a Playwright upgrade, run `npx playwright install chromium` (through dx from the host) once.
+// The browser runs in this container, so http://localhost:5173 and cookies for "localhost" work as-is.
 //
 // CLI (quick screenshot):
 //   node .claude/skills/verifying-in-app/scripts/pw.mjs <url> <out.png> [--state state.json] [--width 1280] [--height 800] [--full]
 //
 // Library (interaction scripts; import by absolute path):
-//   import { openPage } from "/home/dev-container/poi/.claude/skills/verifying-in-app/scripts/pw.mjs";
+//   import { openPage } from "<repo>/.claude/skills/verifying-in-app/scripts/pw.mjs";
 //   const { page, browser } = await openPage({ storageState: "state.json" });
 //   ... await browser.close();
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
-import { createRequire } from "node:module";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import { parseArgs } from "node:util";
-
-const CACHE = join(homedir(), ".cache", "poi-playwright");
-const ENDPOINT = process.env.PW_TEST_CONNECT_WS_ENDPOINT ?? "ws://playwright:3000/";
-
-function loadClient(version) {
-  const dir = join(CACHE, version);
-  if (!existsSync(join(dir, "node_modules", "playwright-core"))) {
-    mkdirSync(dir, { recursive: true });
-    console.error(`installing playwright-core@${version} into ${dir}`);
-    execFileSync(
-      "npm",
-      ["install", "--prefix", dir, "--no-save", "--silent", `playwright-core@${version}`],
-      {
-        stdio: ["ignore", "ignore", "inherit"],
-      },
-    );
-  }
-  return createRequire(join(dir, "index.js"))("playwright-core");
-}
-
-async function connect() {
-  const installed = existsSync(CACHE) ? readdirSync(CACHE).sort().reverse() : [];
-  let version = installed[0] ?? "1.62";
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { chromium } = loadClient(version);
-    try {
-      return await chromium.connect(ENDPOINT, { exposeNetwork: "<loopback>" });
-    } catch (e) {
-      const server = String(e.message).match(/server version: v(\d+\.\d+)/)?.[1];
-      if (!server || server === version) throw e;
-      version = server; // retry once with the server's version
-    }
-  }
-  throw new Error("could not connect to the Playwright server");
-}
+import { chromium } from "playwright-core";
 
 export async function openPage({
   storageState,
   viewport = { width: 1280, height: 800 },
   ...contextOptions
 } = {}) {
-  const browser = await connect();
+  const browser = await chromium.launch();
   const context = await browser.newContext({
     storageState,
     viewport,
