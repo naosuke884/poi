@@ -12,8 +12,8 @@ import { MarkdownView } from "./MarkdownView";
 import {
   SectionActions,
   SectionDeleteButton,
+  SectionMoveDayButton,
   SectionPinButton,
-  SectionSendTomorrowButton,
   SectionTagButton,
   SectionTagLabel,
 } from "./SectionActions";
@@ -55,6 +55,8 @@ export type SectionHandlers = {
   togglePin(key: string): void;
   /** 今日の棚から明日の棚へ送る */
   sendToTomorrow(key: string): void;
+  /** 明日の棚から今日の棚へ戻す */
+  backToToday(key: string): void;
   /**
    * 登録済みのタグをサーバから取り直す (別の端末での登録・削除を反映する)。結果は取り直した一覧。
    * 一覧そのものは BoardTagsContext から読む
@@ -135,7 +137,7 @@ export function SectionRow(props: {
   const [pickingTag, setPickingTag] = createSignal(false);
   let tagButton: HTMLButtonElement | undefined;
   let pinButton: HTMLButtonElement | undefined;
-  let sendButton: HTMLButtonElement | undefined;
+  let moveDayButton: HTMLButtonElement | undefined;
   // 空のセクションは保存されないので、タグも付けられない (付けても残らない)
   const canTag = () => !props.readOnly && !empty();
   // Markdown 表示を出しているか (編集中と空のセクションはエディタ)
@@ -212,22 +214,26 @@ export function SectionRow(props: {
           <LifeLabel expiresAt={props.section.expiresAt} />
           <span class={classes.spacer} />
           {/* ピンは書いてあるメモだけ (空のセクションは保存されないので、留めても残らない)。閲覧のみでは出さない */}
-          <Show when={canTag() && props.pin === "today"}>
-            <SectionSendTomorrowButton
-              subject={label()}
-              onClick={() => {
-                // 押したボタンは明日の棚に移ると消えるので、先にフォーカスを同じメモのピンへ移しておく
-                // (カードが動いても useFocusAcrossMoves がそこへ戻す)。マウスで押したときはボタンにフォーカスが無く、
-                // 編集中のエディタに残っている (keepEditorFocus) ので動かさない
-                if (sendButton !== undefined && document.activeElement === sendButton) {
-                  pinButton?.focus();
-                }
-                h().sendToTomorrow(key);
-              }}
-              ref={(el) => {
-                sendButton = el;
-              }}
-            />
+          <Show when={canTag() && props.pin}>
+            {(pin) => (
+              <SectionMoveDayButton
+                subject={label()}
+                pin={pin()}
+                onClick={() => {
+                  // 押したボタンは逆向きに変わるので、続けて押して戻さないよう、
+                  // 先にフォーカスを同じメモのピンへ移しておく (カードが動いても useFocusAcrossMoves がそこへ戻す)。
+                  // マウスで押したときはボタンにフォーカスが無く、編集中のエディタに残っている (keepEditorFocus) ので動かさない
+                  if (moveDayButton !== undefined && document.activeElement === moveDayButton) {
+                    pinButton?.focus();
+                  }
+                  if (pin() === "today") h().sendToTomorrow(key);
+                  else h().backToToday(key);
+                }}
+                ref={(el) => {
+                  moveDayButton = el;
+                }}
+              />
+            )}
           </Show>
           <Show when={canTag()}>
             <SectionPinButton

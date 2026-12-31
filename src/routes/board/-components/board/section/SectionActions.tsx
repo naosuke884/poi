@@ -102,34 +102,59 @@ export function SectionPinButton(props: {
 }
 
 /**
- * 今日の棚にあるメモの、ピンの左の「明日に送る」ボタン。押すとメモを明日の棚に移す (押すと消える)。
- * 色は留めていないピンと同じ控えめな色
+ * 棚にあるメモの、ピンの左のボタン。今日の棚では「明日に送る」(押すと明日の棚へ)、明日の棚では「今日に戻す」
+ * (押すと今日の棚へ)。色は留めていないピンと同じ控えめな色。
+ * 両方を同じ <button> で描き分ける: 棚が 1 つしか無いとカードは押しても動かず、同じ位置のボタンが逆向きに
+ * 変わるので、このボタンへのダブルクリックの 2 回目 (click の detail が 2 以上) を無視して、押したそばから戻るのを防ぐ。
+ * 別の要素にすると、2 回目が新しい要素への 1 回目として届きうる。detail だけで決めないのは、カードが動いて
+ * 別のメモの同じボタンが下に来たときの素早い 2 回目も detail が 2 になり、それは押したいものだから
  */
-export function SectionSendTomorrowButton(props: {
+export function SectionMoveDayButton(props: {
   /** 読み上げ用の対象の名前 (SectionActions と同じ) */
   subject: string;
+  /** メモが今どちらの棚にあるか */
+  pin: PinDay;
   onClick: () => void;
   ref?: (el: HTMLButtonElement) => void;
 }) {
+  const label = () => (props.pin === "today" ? "明日に送る" : "今日に戻す");
+  let lastClickAt = Number.NEGATIVE_INFINITY;
+  const isRepeat = (e: MouseEvent) => {
+    const repeat = e.detail >= 2 && e.timeStamp - lastClickAt < 1000;
+    lastClickAt = e.timeStamp;
+    return repeat;
+  };
   return (
-    <Tooltip label="明日に送る" withArrow>
+    <Tooltip label={label()} withArrow>
       {(trigger) => (
         <button
           {...trigger}
           type="button"
           class={[classes.touchTarget, classes.tagIconButton]}
-          aria-label={`明日に送る (${props.subject})`}
+          aria-label={`${label()} (${props.subject})`}
           onMouseDown={keepEditorFocus}
-          onClick={() => props.onClick()}
+          onClick={(e) => {
+            if (!isRepeat(e)) props.onClick();
+          }}
           ref={[trigger.ref, (el: HTMLButtonElement) => props.ref?.(el)]}
         >
           <Svg size={16}>
-            {/* 線だけのピンを縮めて左上に寄せ、右下に右向きの矢印を添える */}
+            {/* 線だけのピンを縮めて左上に寄せ、右下に矢印を添える (明日へは右向き、今日へは左向き) */}
             <g transform="translate(-1 -2) scale(.82)">
               <PinPaths fill={false} />
             </g>
-            <path d="M13 20h9" />
-            <path d="M19 17l3 3l-3 3" />
+            <Show
+              when={props.pin === "today"}
+              fallback={
+                <>
+                  <path d="M22 20h-9" />
+                  <path d="M16 17l-3 3l3 3" />
+                </>
+              }
+            >
+              <path d="M13 20h9" />
+              <path d="M19 17l3 3l-3 3" />
+            </Show>
           </Svg>
         </button>
       )}

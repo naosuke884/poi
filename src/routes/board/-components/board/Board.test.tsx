@@ -2348,6 +2348,119 @@ describe("Board: 今日やるメモを明日の棚に送る (HAY-302)", () => {
   });
 });
 
+describe("Board: 明日の棚のメモを今日の棚に戻す (HAY-303)", () => {
+  const midnight = (days: number) => {
+    const d = new Date();
+    d.setHours(24 * days, 0, 0, 0);
+    return d.toISOString();
+  };
+  const tonight = () => midnight(1);
+  const tomorrowNight = () => midnight(2);
+  const button = (label: string, n: number) =>
+    container.querySelector<HTMLButtonElement>(`button[aria-label="${label} (セクション ${n})"]`);
+  const backButton = (n: number) => {
+    const el = button("今日に戻す", n);
+    if (!el) throw new Error(`セクション ${n} に今日に戻すボタンがありません`);
+    return el;
+  };
+  const backLabels = () =>
+    [...container.querySelectorAll<HTMLButtonElement>('button[aria-label^="今日に戻す "]')].map(
+      (b) => b.getAttribute("aria-label"),
+    );
+  const shelfDays = () =>
+    [...container.querySelectorAll<HTMLElement>("[data-section]")].map(
+      (el) => el.dataset.shelfDay ?? null,
+    );
+
+  it("明日の棚のメモにだけボタンを出し、押すと今日の棚に移す。フォーカスは同じメモのピンへ", async () => {
+    await mount([
+      { content: "a" },
+      { content: "b", pinnedUntil: tonight() },
+      { content: "c", pinnedUntil: tomorrowNight() },
+    ]);
+    expect(sectionTexts()).toEqual(["b", "c", "a"]);
+    expect(backLabels()).toEqual(["今日に戻す (セクション 2)"]);
+
+    const back = backButton(2);
+    await act(async () => {
+      back.focus();
+      back.click();
+    });
+    expect(sectionTexts()).toEqual(["b", "c", "a"]);
+    expect(shelfDays()).toEqual(["today", "today", null]);
+    expect(backLabels()).toEqual([]);
+    expect(document.activeElement).toBe(button("ピンを外す", 2));
+  });
+
+  it("今日に戻すと、ピンの外れる時刻を次の 0 時にして保存する (並びと期限は変えない)", async () => {
+    await mount([{ content: "a" }, { content: "b", pinnedUntil: tomorrowNight() }]);
+    await act(async () => backButton(1).click());
+    await waitForSave();
+    expect(puts.at(-1)).toEqual([
+      { id: "id-0", content: "a" },
+      { id: "id-1", content: "b" },
+    ]);
+    expect(pinPuts.at(-1)).toEqual([null, tonight()]);
+  });
+
+  it("今日の棚が空のときにダブルクリックしても、明日の棚に戻らない", async () => {
+    await mount([{ content: "a" }, { content: "b", pinnedUntil: tomorrowNight() }]);
+    const back = backButton(1);
+    await act(async () => {
+      back.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    });
+    expect(shelfDays()).toEqual(["today", null]);
+    // カードは動かず、同じボタンが「明日に送る」に変わる。ダブルクリックの 2 回目はそこに届く
+    expect(button("明日に送る", 1)).toBe(back);
+    await act(async () => {
+      back.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+    });
+    expect(shelfDays()).toEqual(["today", null]);
+  });
+
+  it("カードが動いて下に来た別のメモのボタンは、素早く続けて押しても効く", async () => {
+    await mount([
+      { content: "a", pinnedUntil: tonight() },
+      { content: "b", pinnedUntil: tonight() },
+    ]);
+    await act(async () => {
+      button("明日に送る", 1)!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    });
+    expect(sectionTexts()).toEqual(["b", "a"]);
+    await act(async () => {
+      button("明日に送る", 1)!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
+    });
+    expect(shelfDays()).toEqual(["tomorrow", "tomorrow"]);
+  });
+
+  it("編集中のメモを今日に戻しても、入力とカーソルは途切れない", async () => {
+    await mount([
+      { content: "a" },
+      { content: "b", pinnedUntil: tonight() },
+      { content: "c", pinnedUntil: tomorrowNight() },
+    ]);
+    await act(async () => {
+      container
+        .querySelector<HTMLElement>('[aria-label^="セクション 2 ("]')!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await act(async () => editor().dispatch({ selection: EditorSelection.cursor(1) }));
+    await act(async () => backButton(2).click());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(shelfDays()).toEqual(["today", "today", null]);
+    expect(editor().hasFocus).toBe(true);
+    await type("!");
+    expect(sectionTexts()).toEqual(["b", "c!", "a"]);
+  });
+
+  it("オフラインの閲覧のみの板には、今日に戻すボタンを出さない", async () => {
+    await mount([{ content: "a", pinnedUntil: tomorrowNight() }]);
+    expect(backLabels()).toEqual(["今日に戻す (セクション 1)"]);
+    await render("u", true);
+    expect(backLabels()).toEqual([]);
+  });
+});
+
 describe("Board: 期限切れのセクション (issue #74)", () => {
   const iso = (ms: number) => new Date(ms).toISOString();
 

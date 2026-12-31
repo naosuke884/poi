@@ -361,6 +361,8 @@ export function Board(props: {
     },
     // 次の次の 0 時まで留める。次の 0 時を過ぎると今日の棚に移る
     sendToTomorrow: (key) => setPin(key, tomorrowPinUntil(Date.now())),
+    // 次の 0 時まで留める (今日やるピンと同じ)。togglePin は明日の棚では外すので使わない
+    backToToday: (key) => setPin(key, pinUntil(Date.now())),
     reloadTags: tags.reload,
     registerTag: tags.register,
     renameTag: tags.rename,
