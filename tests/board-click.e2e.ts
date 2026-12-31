@@ -49,7 +49,7 @@ type CharPointArg = { label: string; before: string; at: string };
 /**
  * 名前が label の要素の表示の中で、at が before の直後に現れる位置を探し、at の 1 文字目の左端の少し右の座標を返す
  * (そこを押すと、カーソルは at の直前に来る)。
- * e2e の型にはブラウザの DOM が無いので、ページ内で動かす処理は文字列で渡す (e2e/a11y.spec.ts と同じ)
+ * e2e の型にはブラウザの DOM が無いので、ページ内で動かす処理は文字列で渡す (a11y.e2e.ts と同じ)
  */
 const CHAR_POINT = `({ label, before, at }) => {
   const root = document.querySelector('[aria-label="' + label + '"]');

@@ -1,16 +1,19 @@
 import { claudeCode } from "@e2e-dev/acp";
-import { web } from "@e2e-dev/web";
 import type { E2EConfig } from "e2e";
 
+import { engine } from "./tests/web-engine";
+
 // e2e (tester-army/e2e) のテスト (npm run test:e2e)。agent.act / agent.assert で自然文の目標を AI に操作させ、
-// 結果は locator の expect で確かめる。e2e/ の Playwright (npm run test:a11y) とは別の仕組みで、テストは tests/ に置く。
-// 普段の dev サーバー (:5173) や test:a11y の dev サーバー (:5174) とぶつからないよう、専用のポートで起動する
+// 結果は locator の expect で確かめる。a11y のテスト (tests/a11y.e2e.ts、npm run test:a11y) もここで動く。
+// 本番ビルドで見るテスト (tests/production.e2e.ts) は、起動するアプリが違うので e2e.production.config.ts で動かす。
+// 普段の dev サーバー (:5173) とぶつからないよう、専用のポートで起動する
 const PORT = 5175;
 
 export default {
+  tests: ["tests/**/*.e2e.ts", "!tests/production.e2e.ts"],
   targets: [
     {
-      engine: web({ locale: "ja-JP", timezoneId: "Asia/Tokyo" }),
+      engine,
       app: {
         // seed-session.mjs の Cookie は localhost 向けに作るので、127.0.0.1 ではなく localhost にする
         url: `http://localhost:${PORT}`,

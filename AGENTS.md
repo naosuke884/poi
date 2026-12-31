@@ -16,7 +16,7 @@ Production deploys and remote migrations belong to the Deploy workflow; don't ru
 
 - The dev server (:5173) runs all the time: `scripts/dev-server.sh status|restart`. Open `http://localhost:5173/`.
 - `data/` is a mount of `../data` (outside the repository), so on the host look there, not in `data/`.
-- Chromium lives in the `ms-playwright` volume and must match the Playwright version: on "Executable doesn't exist" after an upgrade, run `npx playwright install chromium`.
+- Chromium lives in the `ms-playwright` volume and must match the Playwright version. Two versions live there: e2e's (`npx e2e-web install chromium`) and the project's `playwright-core` (`npx playwright-core install chromium`, for the `verifying-in-app` skill). On "Executable doesn't exist" after an upgrade, run the one for the tool that failed.
 
 ## Branches and merging
 
@@ -54,6 +54,6 @@ Read the relevant `.claude/skills/<name>/SKILL.md` before working in its area:
 - `worker-structure` — `worker/` and `shared/`, API endpoints, auth, cron, bindings.
 - `d1-schema-changes` — tables and migrations.
 - `writing-tests` — which test to write and how to run it.
-- `e2e` — Playwright and agent-driven e2e (`npm run test:a11y`, `npm run test:e2e`).
+- `e2e` — browser tests with e2e: agent-driven tests, axe checks and the production build (`npm run test:e2e`, `npm run test:a11y`, `npm run test:production`).
 - `verifying-in-app` — running the app and checking a change in a browser.
 - `syncing-main` — updating the local main after a push to main.

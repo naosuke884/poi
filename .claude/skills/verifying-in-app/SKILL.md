@@ -68,7 +68,7 @@ Put state files, screenshots and scripts in `data/tmp/` (`data/` is git-ignored)
 ## 4. Drive the UI headlessly
 
 `<skill>/scripts/pw.mjs` launches Chromium inside the dev container with the project's own `playwright-core`, so the browser reaches `http://localhost:5173` directly and the `localhost` cookie applies. 
-The Chromium lives in the `ms-playwright` volume and must match the `playwright-core` version in `package-lock.json`. If launch fails with "Executable doesn't exist" (typically after a Playwright upgrade), run `dx npx playwright install chromium` once.
+The Chromium lives in the `ms-playwright` volume and must match the `playwright-core` version in `package-lock.json`. If launch fails with "Executable doesn't exist" (typically after a Playwright upgrade), run `dx npx playwright-core install chromium` once.
 
 Quick screenshot:
 

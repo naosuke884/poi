@@ -30,8 +30,8 @@ services:
       - ../../data:${WORKSPACE}/data
       - config:/home/dev-container/.config # wrangler のログイン状態など
       - venv:/home/dev-container/.venv # pip install したパッケージを再ビルド後も残す
-      # Playwright の Chromium(playwright test・e2e・verifying-in-app が dev の中で起動する)。
-      # 版は package-lock.json の Playwright の版で決まり、上げたら `dx npx playwright install chromium` で入れ直す
+      # Playwright の Chromium(e2e・verifying-in-app が dev の中で起動する)。版は package-lock.json の Playwright の版で決まり、
+      # 上げたら入れ直す: e2e は `dx npx e2e-web install chromium`、verifying-in-app は `dx npx playwright-core install chromium`
       - ms-playwright:/home/dev-container/.cache/ms-playwright
       - pip-cache:/home/dev-container/.cache/pip # pip のキャッシュ(全 dev コンテナで共有)
       - npm-cache:/home/dev-container/.npm # npm のキャッシュ(全 dev コンテナで共有)

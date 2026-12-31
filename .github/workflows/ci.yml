@@ -1,5 +1,5 @@
 # PR ごと / main への push ごとに lint と typecheck と単体テストと build を回し、壊れていないことを機械的に確認する。
-# a11y job では実際に描画したページを axe で検査し、アクセシビリティ違反があれば落とす。
+# e2e job では実際に描画したページを動かし、axe のアクセシビリティ検査と本番ビルド (vp preview) のテストも回す。
 # `npm run typecheck` は `cf workers types` を含むが、これは cloudflare.config.ts からローカルで型を生成するだけなので
 # Cloudflare の認証情報は不要 (secrets 無しで動く)。
 name: CI
@@ -44,10 +44,10 @@ jobs:
 
       - run: npm run build
 
-  a11y:
-    name: accessibility (Playwright + axe)
+  e2e:
+    name: e2e (tester-army/e2e, AI を使わないテスト・a11y・本番ビルド)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -65,45 +65,18 @@ jobs:
           cp .dev.vars.example .dev.vars
           sed -i "s|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=$(openssl rand -base64 32)|" .dev.vars
 
-      - run: npx playwright install --with-deps chromium
-
-      # dev サーバーと本番ビルド (vp preview) の起動、ローカル D1 のマイグレーション、テストユーザーのログインは
-      # playwright.config.ts / e2e/global-setup.ts が行う
-      - run: npm run test:a11y
-
-      # 違反の詳細 (axe の結果 JSON、スクリーンショット、trace) は HTML レポートで見る
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-report
-          path: playwright-report
-          retention-days: 14
-
-  e2e:
-    name: e2e (tester-army/e2e, AI を使わないテスト)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-
-      - run: npm ci
-
-      # テストユーザーのセッションに署名する BETTER_AUTH_SECRET だけあればよい (a11y job と同じ)
-      - name: Create .dev.vars
-        run: |
-          cp .dev.vars.example .dev.vars
-          sed -i "s|^BETTER_AUTH_SECRET=.*|BETTER_AUTH_SECRET=$(openssl rand -base64 32)|" .dev.vars
-
       - run: npx e2e-web install chromium --with-deps
 
       # AI のステップは手元の Claude Code のログインで動かす設定 (e2e.config.ts) で、CI にはログインが無いので、
-      # tag: agent のテストは外す。dev サーバーの起動とテストユーザーのログインは e2e.config.ts / tests/auth.setup.e2e.ts が行う
+      # tag: agent のテストは外す。a11y のテスト (tests/a11y.e2e.ts) もここで動く。
+      # dev サーバーの起動とテストユーザーのログインは e2e.config.ts / tests/auth.setup.e2e.ts が行う
       - run: npm run test:e2e -- --exclude-tag agent
+        env:
+          E2E_TELEMETRY_DISABLED: "1"
+
+      # 本番ビルドと vp preview の起動は e2e.production.config.ts が行う。上が落ちても、こちらの結果も見られるよう回す
+      - if: ${{ !cancelled() }}
+        run: npm run test:production
         env:
           E2E_TELEMETRY_DISABLED: "1"
 

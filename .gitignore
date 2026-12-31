@@ -11,17 +11,12 @@ dist
 # Claude Code の各自の設定 (*.local では settings.local.json に当たらない)
 .claude/settings.local.json
 
-# Playwright (npm run test:a11y)
-test-results
-playwright-report
-e2e/.auth
-
 .vitest/
 
 # Impeccable の critique の記録やライブ用サーバーの一時ファイル (/impeccable critique など)
 .impeccable/
 
-# e2e (npm run test:e2e) の実行結果・記録・所要時間。agent.act の記録 (.e2e/cache/) もまだ共有しないので、ディレクトリごと各自の手元に置く
+# e2e (npm run test:e2e / test:a11y / test:production) の実行結果・記録・所要時間。agent.act の記録 (.e2e/cache/) もまだ共有しないので、ディレクトリごと各自の手元に置く
 .e2e/
 
 # dev container のマシンごとの値 (dev-container/.env.example 参照)

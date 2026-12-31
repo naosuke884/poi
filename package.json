@@ -25,8 +25,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "cf d1 migrations apply 95b1e126-5ae4-418a-8b4f-0c9de8c4533d --dir drizzle --local",
     "db:migrate:remote": "cf d1 migrations apply 95b1e126-5ae4-418a-8b4f-0c9de8c4533d --dir drizzle",
-    "test:a11y": "playwright test",
-    "test:e2e": "e2e run"
+    "test:a11y": "e2e run tests/a11y.e2e.ts",
+    "test:e2e": "e2e run",
+    "test:production": "e2e run --config e2e.production.config.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.31",
@@ -48,13 +49,12 @@
   },
   "devDependencies": {
     "@agentclientprotocol/claude-agent-acp": "^0.118.1",
-    "@axe-core/playwright": "^4.14.1",
     "@cloudflare/vite-plugin": "^2.2.0",
     "@e2e-dev/acp": "^0.1.5",
     "@e2e-dev/web": "^0.17.2",
-    "@playwright/test": "~1.66.1",
     "@solidjs/vite-plugin": "3.0.1",
     "@types/node": "^26.6.12",
+    "axe-core": "^4.14.1",
     "cf": "^1.2.0",
     "drizzle-kit": "^0.31.11",
     "e2e": "^0.26.1",
