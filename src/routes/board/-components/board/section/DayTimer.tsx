@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 
 import { Tooltip } from "@/components/Tooltip";
+import { VisuallyHidden } from "@/components/VisuallyHidden";
 
 import { dayLeft, type PinDay } from "../../../-lib/pin";
 
@@ -33,29 +34,34 @@ function Pie(props: { ratio: number }) {
   );
 }
 
+const COUNT_LABEL: Record<PinDay, string> = { today: "今日やるメモ", tomorrow: "明日やるメモ" };
+
 /**
  * 棚の左上のタイマー: 今日の残りで減る円 (24 時間で 1 周、0 時に空になる)。明日の棚は、その右に明日の 1 日ぶんの
- * 塗りつぶした円を並べ、2 つで 1 つのタイマーとして読ませる。
+ * 塗りつぶした円を並べ、2 つで 1 つのタイマーとして読ませる。その右に棚のメモの数を数字だけで出す。
  * 「今日」「明日」の文字や日付は出さず、残り時間はカーソルを合わせたときのツールチップと読み上げだけで伝える
  */
-export function DayTimer(props: { now: number; day: PinDay }) {
+export function DayTimer(props: { now: number; day: PinDay; count: number }) {
   const left = () => dayLeft(props.now, props.day);
   return (
-    <Tooltip label={left().label} withArrow>
-      {(trigger) => (
-        <span
-          {...trigger}
-          class={classes.timer}
-          data-day={props.day}
-          role="img"
-          aria-label={left().label}
-        >
-          <Pie ratio={left().ratio} />
-          <Show when={props.day === "tomorrow"}>
-            <Pie ratio={1} />
-          </Show>
-        </span>
-      )}
-    </Tooltip>
+    <span class={classes.head} data-day={props.day}>
+      <Tooltip label={left().label} withArrow>
+        {(trigger) => (
+          <span {...trigger} class={classes.timer} role="img" aria-label={left().label}>
+            <Pie ratio={left().ratio} />
+            <Show when={props.day === "tomorrow"}>
+              <Pie ratio={1} />
+            </Show>
+          </span>
+        )}
+      </Tooltip>
+      {/* 数字だけでは何の数か読み上げで伝わらないので、読み上げには「今日やるメモ 3 件」と読ませる */}
+      <span class={classes.count} aria-hidden="true">
+        {props.count}
+      </span>
+      <VisuallyHidden>
+        {COUNT_LABEL[props.day]} {props.count} 件
+      </VisuallyHidden>
+    </span>
   );
 }

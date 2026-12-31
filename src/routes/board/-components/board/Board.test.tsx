@@ -2461,6 +2461,76 @@ describe("Board: 明日の棚のメモを今日の棚に戻す (HAY-303)", () =>
   });
 });
 
+describe("Board: 棚のメモの数 (HAY-305)", () => {
+  const midnight = (days: number) => {
+    const d = new Date();
+    d.setHours(24 * days, 0, 0, 0);
+    return d.toISOString();
+  };
+  const tonight = () => midnight(1);
+  const tomorrowNight = () => midnight(2);
+  const button = (label: string, n: number) =>
+    container.querySelector<HTMLButtonElement>(`button[aria-label="${label} (セクション ${n})"]`)!;
+  /** 棚の頭ごとに、画面に出す数字と読み上げる文 */
+  const counts = () =>
+    [...container.querySelectorAll<HTMLElement>("[data-shelf-head]")].map((head) => {
+      const spoken = [...head.querySelectorAll("span")]
+        .map((el) => el.textContent)
+        .find((t) => /^(今日|明日)やるメモ \d+ 件$/.test(t));
+      return [head.querySelector('[aria-hidden="true"]:not(svg)')?.textContent, spoken];
+    });
+
+  it("今日の棚と明日の棚の頭に、それぞれのカードの数を出し、カードが出入りするとすぐ変える", async () => {
+    await mount([
+      { content: "a" },
+      { content: "b", pinnedUntil: tonight() },
+      { content: "c", pinnedUntil: tonight() },
+      { content: "d", pinnedUntil: tomorrowNight() },
+    ]);
+    expect(counts()).toEqual([
+      ["2", "今日やるメモ 2 件"],
+      ["1", "明日やるメモ 1 件"],
+    ]);
+
+    await act(async () => button("明日に送る", 1).click());
+    expect(counts()).toEqual([
+      ["1", "今日やるメモ 1 件"],
+      ["2", "明日やるメモ 2 件"],
+    ]);
+
+    await act(async () => button("今日やる", 4).click());
+    expect(counts()).toEqual([
+      ["2", "今日やるメモ 2 件"],
+      ["2", "明日やるメモ 2 件"],
+    ]);
+  });
+
+  it("棚が出ていなければ、数も出さない", async () => {
+    await mount([{ content: "a" }, { content: "b", pinnedUntil: tomorrowNight() }]);
+    expect(counts()).toEqual([["1", "明日やるメモ 1 件"]]);
+    await act(async () => button("ピンを外す", 1).click());
+    expect(counts()).toEqual([]);
+  });
+
+  it("タグで絞り込んでいる間は、表示中のメモだけを数える", async () => {
+    register("買い物");
+    await mount([
+      { content: "a", pinnedUntil: tonight() },
+      { content: "b", tagId: idOf("買い物"), pinnedUntil: tonight() },
+      { content: "c", tagId: idOf("買い物") },
+    ]);
+    expect(counts()).toEqual([["2", "今日やるメモ 2 件"]]);
+    await filterBy("買い物");
+    expect(counts()).toEqual([["1", "今日やるメモ 1 件"]]);
+  });
+
+  it("オフラインの閲覧のみの板でも数を出す", async () => {
+    await mount([{ content: "a", pinnedUntil: tonight() }]);
+    await render("u", true);
+    expect(counts()).toEqual([["1", "今日やるメモ 1 件"]]);
+  });
+});
+
 describe("Board: 期限切れのセクション (issue #74)", () => {
   const iso = (ms: number) => new Date(ms).toISOString();
 

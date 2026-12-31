@@ -401,7 +401,12 @@ export function Board(props: {
     const [day, first, end]: [PinDay, number, number] =
       i < today ? ["today", 0, today] : ["tomorrow", today, today + tomorrow];
     if (i >= end) return undefined;
-    return { day, head: i === first, place: i === end - 1 ? "last" : "middle" } as const;
+    return {
+      day,
+      head: i === first,
+      place: i === end - 1 ? "last" : "middle",
+      size: end - first,
+    } as const;
   };
   // 並びは key を繋いだ文字列で比べる (配列だと、入力のたびに作り直される visible() で毎回「変わった」ことになる)
   const keepFocus = useFocusAcrossMoves(() =>

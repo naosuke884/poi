@@ -118,9 +118,10 @@ export function SectionRow(props: {
   pin: PinDay | null;
   /**
    * 棚 (留めているメモの並び) のどこに描くか。棚の外なら undefined。
-   * head は棚の先頭のカードで、その上に棚の頭 (タイマー) を描く。place は棚の最後のカードかどうか
+   * head は棚の先頭のカードで、その上に棚の頭 (タイマーとメモの数) を描く。place は棚の最後のカードかどうか。
+   * size はその棚のカードの数
    */
-  shelf: { day: PinDay; head: boolean; place: "middle" | "last" } | undefined;
+  shelf: { day: PinDay; head: boolean; place: "middle" | "last"; size: number } | undefined;
   /** 今の時刻 (棚の頭のタイマーに使う) */
   now: number;
   handlers: SectionHandlers;
@@ -198,11 +199,11 @@ export function SectionRow(props: {
       ref={registerBox}
       class={classes.section}
     >
-      {/* 棚の頭: 棚の残りで減るタイマー。棚の先頭のカードの上に、同じ面の上に描く */}
-      <Show when={props.shelf?.head && props.shelf.day}>
-        {(day) => (
+      {/* 棚の頭: 棚の残りで減るタイマーとメモの数。棚の先頭のカードの上に、同じ面の上に描く */}
+      <Show when={props.shelf?.head && props.shelf}>
+        {(shelf) => (
           <div class={classes.shelfHead}>
-            <DayTimer now={props.now} day={day()} />
+            <DayTimer now={props.now} day={shelf().day} count={shelf().size} />
           </div>
         )}
       </Show>
