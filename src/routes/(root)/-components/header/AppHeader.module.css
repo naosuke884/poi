@@ -26,19 +26,27 @@
 }
 
 .logo {
-  color: inherit;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.logoInner {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
 }
 
+/*
+ * マーク (viewBox の上 176) を 1.5rem にし、その上下の中心をヘッダーの中心に揃える。
+ * p の下の部分 (231 - 176) は下の余白を負にして高さから外し、ヘッダーの中心をずらさずに下へはみ出させる
+ */
 .logoImage {
   display: block;
+  height: calc(1.5rem * 231 / 176);
+  aspect-ratio: 547 / 231;
+  margin-bottom: calc(1.5rem * -55 / 176);
+}
+
+.logoMark {
+  fill: var(--poi-color-logo-mark);
+}
+
+.logoText {
+  fill: var(--poi-color-logo-text);
 }
 
 /* 折り返し禁止: 折り返すと 2 行目が 56px のヘッダーからはみ出して本文に重なる */
