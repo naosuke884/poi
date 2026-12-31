@@ -31,14 +31,14 @@
 }
 
 /*
- * マーク (viewBox の上 176) を 1.5rem にし、その上下の中心をヘッダーの中心に揃える。
+ * マーク (viewBox の上 176) を 1.25rem にし、その上下の中心をヘッダーの中心に揃える。
  * p の下の部分 (231 - 176) は下の余白を負にして高さから外し、ヘッダーの中心をずらさずに下へはみ出させる
  */
 .logoImage {
   display: block;
-  height: calc(1.5rem * 231 / 176);
+  height: calc(1.25rem * 231 / 176);
   aspect-ratio: 547 / 231;
-  margin-bottom: calc(1.5rem * -55 / 176);
+  margin-bottom: calc(1.25rem * -55 / 176);
 }
 
 .logoMark {
