@@ -15,7 +15,7 @@ import type { Tag } from "../../-lib/data/tags";
 import type { EditAnchor } from "../../-lib/editor/section-editor-view";
 import { keepEditorFocus } from "../../-lib/keep-editor-focus";
 import { setTaskChecked } from "../../-lib/markdown/markdown-task-toggle";
-import { isPinned, pinUntil, shelfFirst } from "../../-lib/pin";
+import { type PinDay, pinDay, pinUntil, shelfFirst, tomorrowPinUntil } from "../../-lib/pin";
 import { copySectionText, joinSectionsText } from "../../-lib/section-export";
 import { appendSection, changeSection, sectionMaxLength } from "../../-lib/sections/board-ops";
 import { useBoardSections } from "../../-lib/sections/use-board-sections";
@@ -41,7 +41,6 @@ import { useKeyboardInset } from "../../-lib/use-keyboard-inset";
 import { useMinuteClock } from "../../-lib/use-minute-clock";
 import { AddSectionButton } from "./header/AddSectionButton";
 import { SaveStatusIcon } from "./header/SaveStatusIcon";
-import { DayTimer } from "./section/DayTimer";
 import { type SectionHandlers, type SectionRefs, SectionRow } from "./section/SectionRow";
 import { TagFilterBar } from "./TagFilterBar";
 
@@ -148,9 +147,10 @@ export function Board(props: {
   // 右下固定の追加ボタンがソフトキーボードの裏に隠れないよう、キーボード分だけ持ち上げる
   const keyboardInset = useKeyboardInset();
 
-  // 今の時刻 (分ごと)。板を開いたまま 0 時を過ぎたら、ピンが外れてカードが元の位置に戻る
-  const now = useMinuteClock();
-  const pinned = (s: EditableSection) => isPinned(s, now());
+  // 今の時刻 (分ごと)。板を開いたまま 0 時を過ぎたら、今日の棚のピンが外れてカードが元の位置に戻り、
+  // 明日の棚のカードは今日の棚に移る
+  const [now, syncNow] = useMinuteClock();
+  const pinOf = (s: EditableSection) => pinDay(s, now());
   /** 見た目の順 (棚を先頭に) の、今のセクション。ハンドラはこの順で前後を決める */
   const shown = () => shelfFirst(latestRef.current, now());
   /** 見た目の順の中での位置 */
@@ -316,6 +316,13 @@ export function Board(props: {
     if (leaving && anchor) keepAnchor(key, anchor);
   };
 
+  // 外れる時刻は押した今 (Date.now()) から決めるので、どの棚に出すかも今の時刻で決め直す。分ごとの now のままだと、
+  // 0 時の直後に今日やるにしたメモが、まだ前の日の now から見て明日の棚に出る
+  const setPin = (key: string, pinnedUntil: string | null) => {
+    syncNow();
+    update(latestRef.current.map((s) => (s.key === key ? { ...s, pinnedUntil } : s)));
+  };
+
   // 各セクション (SectionRow) への操作
   const handlers: SectionHandlers = {
     change,
@@ -343,15 +350,17 @@ export function Board(props: {
       // フォーカスが外にあれば動かさない (登録の返事を待つ間に、別のセクションを書き始めていることがある)
       if (hadFocus && !isVisible({ tagId })) focusSectionNear(index);
     },
-    // 押した端末の次の 0 時まで留める。カードは棚と板の間を移るが、フォーカスとエディタは残る (useFocusAcrossMoves)
+    // 押した端末の次の 0 時まで留める (明日の棚にあれば外す)。カードは棚と板の間を移るが、フォーカスとエディタは
+    // 残る (useFocusAcrossMoves)
     togglePin: (key) => {
       // 外すかは見えている状態 (now) で決め、外れる時刻は押した今から決める (now は最大 1 分遅れ、0 時の直後だと
       // もう過ぎた 0 時になる)
-      const until = pinned(latestRef.current.find((s) => s.key === key)!)
-        ? null
-        : pinUntil(Date.now());
-      update(latestRef.current.map((s) => (s.key === key ? { ...s, pinnedUntil: until } : s)));
+      const until =
+        pinOf(latestRef.current.find((s) => s.key === key)!) === null ? pinUntil(Date.now()) : null;
+      setPin(key, until);
     },
+    // 次の次の 0 時まで留める。次の 0 時を過ぎると今日の棚に移る
+    sendToTomorrow: (key) => setPin(key, tomorrowPinUntil(Date.now())),
     reloadTags: tags.reload,
     registerTag: tags.register,
     renameTag: tags.rename,
@@ -376,10 +385,22 @@ export function Board(props: {
       now(),
     ),
   );
-  /** 棚に出すカードの数 (絞り込みに当てはまる、留めているもの)。0 なら棚ごと出さない */
-  const shelfSize = createMemo(() => visible().filter(pinned).length);
-  const shelfOf = (i: number) =>
-    i < shelfSize() - 1 ? "middle" : i === shelfSize() - 1 ? "last" : undefined;
+  /** 今日の棚と明日の棚に出すカードの数 (絞り込みに当てはまる、留めているもの)。0 ならその棚ごと出さない */
+  const shelfSizes = createMemo(() => {
+    const days = visible().map(pinOf);
+    return {
+      today: days.filter((d) => d === "today").length,
+      tomorrow: days.filter((d) => d === "tomorrow").length,
+    };
+  });
+  /** 見た目の順の i 枚目が、どの棚のどこにあるか (棚の外なら undefined) */
+  const shelfOf = (i: number) => {
+    const { today, tomorrow } = shelfSizes();
+    const [day, first, end]: [PinDay, number, number] =
+      i < today ? ["today", 0, today] : ["tomorrow", today, today + tomorrow];
+    if (i >= end) return undefined;
+    return { day, head: i === first, place: i === end - 1 ? "last" : "middle" } as const;
+  };
   // 並びは key を繋いだ文字列で比べる (配列だと、入力のたびに作り直される visible() で毎回「変わった」ことになる)
   const keepFocus = useFocusAcrossMoves(() =>
     visible()
@@ -432,12 +453,6 @@ export function Board(props: {
           onFocusIn={keepFocus.onFocusIn}
           onFocusOut={keepFocus.onFocusOut}
         >
-          {/* 棚の頭: 今日の残りで減るタイマー。棚の面は留めているカードの外側が続けて描く (SectionRow) */}
-          <Show when={shelfSize() > 0}>
-            <div class={classes.shelfHead}>
-              <DayTimer now={now()} />
-            </div>
-          </Show>
           {/* key で対応させる: 入力のたびに板は新しい配列になるが、行 (とエディタ) は作り直さない (issue #114) */}
           <For each={visible()} keyed={(s) => s.key}>
             {(s, i) => (
@@ -449,8 +464,9 @@ export function Board(props: {
                 placeholder={sections().length === 1 ? PLACEHOLDER : undefined}
                 tagName={tagOf(s())?.name}
                 tagIcon={tagOf(s())?.icon}
-                pinned={pinned(s())}
+                pin={pinOf(s())}
                 shelf={shelfOf(i())}
+                now={now()}
                 handlers={handlers}
                 refs={refs}
               />

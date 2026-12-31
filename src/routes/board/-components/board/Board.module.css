@@ -35,27 +35,28 @@
   gap: var(--board-gap);
 }
 
-/* 板の先頭の棚 (今日やるメモ)。頭 (タイマー) と、留めているカードの外側 (data-section) を 1 枚ずつ同じ面で塗り、
+/* 板の先頭の棚 (今日の棚と、そのすぐ下の明日の棚)。留めているカードの外側 (data-section) を 1 枚ずつ同じ面で塗り、
    間の隙間 (gap) を負の margin で詰めて 1 枚の面に見せる (棚を 1 つの要素で囲まない理由は SectionRow)。
-   面はカードより左右に 8px 広げ、中のカードの端は他のカードと揃える */
-.shelfHead,
+   頭 (タイマー) は棚の先頭のカードの外側の中に描く。面はカードより左右に 8px 広げ、中のカードの端は他のカードと揃える。
+   今日の棚と明日の棚の間は、カードどうしと同じ間隔を空ける */
 .timeline > [data-shelf] {
   margin-inline: -8px;
   padding: 0 8px 8px;
   background-color: var(--poi-color-shelf);
 }
-.shelfHead,
+.timeline > [data-shelf-day="tomorrow"] {
+  background-color: var(--poi-color-shelf-tomorrow);
+}
 .timeline > [data-shelf="middle"] {
   margin-bottom: calc(-1 * var(--board-gap));
 }
-/* 頭はタイマーだけ。タイマーはカードの文字の左端より少し外 (カードの枠から 8px) に置く */
-.shelfHead {
-  display: flex;
-  padding: 12px 16px 8px;
-  border-radius: 12px 12px 0 0;
+.timeline > [data-shelf-head] {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
 }
 .timeline > [data-shelf="last"] {
-  border-radius: 0 0 12px 12px;
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
 }
 .timeline[data-writable] {
   cursor: text;

@@ -87,12 +87,13 @@
 }
 
 /* ピンのボタン。形はタグのボタンと同じで、留めていないときは線だけの控えめな色 (他のボタンと同じ)、
-   留めているときは塗りのリンクの色にして、棚 (Board.module.css) のタイマーと揃える */
-.pinButton[data-pinned] {
+   留めているときは塗りにして、棚 (DayTimer.module.css) のタイマーと色を揃える: 今日の棚はリンクの色、
+   明日の棚は控えめな色のまま (明日の棚は今日の棚より印象を薄くする) */
+.pinButton[data-pinned="today"] {
   color: var(--poi-color-link);
 }
 @media (hover: hover) {
-  .pinButton[data-pinned]:hover {
+  .pinButton[data-pinned="today"]:hover {
     color: var(--poi-color-link);
   }
 }

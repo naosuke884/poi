@@ -42,3 +42,9 @@
 .editingCard {
   border-color: var(--poi-color-primary);
 }
+
+/* 棚の頭 (タイマー)。棚の面 (Board.module.css。左右に 8px 広げてある) の中で、タイマーをカードの枠から 8px 外に置く */
+.shelfHead {
+  display: flex;
+  padding: 12px 8px 8px;
+}

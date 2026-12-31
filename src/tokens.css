@@ -75,6 +75,8 @@
      primary-subtle と別にするのは、ダークの primary-subtle (#10192b) が机 (#1b1b1b) より暗く、棚が沈むため
      (primary-subtle は帯やボタンにも使っているので変えない) */
   --poi-color-shelf: #dde4f4;
+  /* 明日の棚の面。今日の棚の色違いで、藍を抜いた灰色寄りにして印象を薄くする */
+  --poi-color-shelf-tomorrow: #e4e7ee;
 
   /* 目立たせないボタン (variant="default") の面とホバー。文字は --poi-color-text-strong */
   --poi-color-surface: #fff;
@@ -171,6 +173,7 @@
     --poi-color-logo-mark: #7390c9;
     --poi-color-logo-text: #fff;
     --poi-color-shelf: #26324b;
+    --poi-color-shelf-tomorrow: #2a2f3a;
 
     --poi-color-surface: #2e2e2e;
     --poi-color-surface-hover: #3b3b3b;

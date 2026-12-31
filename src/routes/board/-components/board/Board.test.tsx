@@ -2091,7 +2091,7 @@ describe("Board: 今日やるメモのピン (HAY-286)", () => {
   const PAST = new Date(Date.now() - 60_000).toISOString();
   const pinButton = (n: number) => {
     const el = container.querySelector<HTMLButtonElement>(
-      `button[aria-label$=" (セクション ${n})"]`,
+      `button[aria-label="今日やる (セクション ${n})"], button[aria-label="ピンを外す (セクション ${n})"]`,
     );
     if (!el) throw new Error(`セクション ${n} にピンのボタンがありません`);
     return el;
@@ -2201,6 +2201,150 @@ describe("Board: 今日やるメモのピン (HAY-286)", () => {
     await render("u", true);
     expect(pinLabels()).toEqual([]);
     expect(timer()).not.toBeNull();
+  });
+});
+
+describe("Board: 今日やるメモを明日の棚に送る (HAY-302)", () => {
+  const midnight = (days: number) => {
+    const d = new Date();
+    d.setHours(24 * days, 0, 0, 0);
+    return d.toISOString();
+  };
+  const tonight = () => midnight(1);
+  const tomorrowNight = () => midnight(2);
+  const button = (label: string, n: number) =>
+    container.querySelector<HTMLButtonElement>(`button[aria-label="${label} (セクション ${n})"]`);
+  const sendButton = (n: number) => {
+    const el = button("明日に送る", n);
+    if (!el) throw new Error(`セクション ${n} に明日に送るボタンがありません`);
+    return el;
+  };
+  const sendLabels = () =>
+    [...container.querySelectorAll<HTMLButtonElement>('button[aria-label^="明日に送る "]')].map(
+      (b) => b.getAttribute("aria-label"),
+    );
+  const shelfDays = () =>
+    [...container.querySelectorAll<HTMLElement>("[data-section]")].map(
+      (el) => el.dataset.shelfDay ?? null,
+    );
+  const timers = () =>
+    [...container.querySelectorAll('[role="img"][aria-label^="ピンが外れるまで "]')].map(
+      (el) => el.querySelectorAll("svg").length,
+    );
+
+  it("今日の棚のメモにだけボタンを出し、押すと今日の棚のすぐ下の明日の棚に移す。フォーカスは同じメモのピンへ", async () => {
+    await mount([
+      { content: "a" },
+      { content: "b", pinnedUntil: tonight() },
+      { content: "c", pinnedUntil: tonight() },
+    ]);
+    expect(sendLabels()).toEqual(["明日に送る (セクション 1)", "明日に送る (セクション 2)"]);
+    expect(timers()).toEqual([1]);
+
+    const send = sendButton(1);
+    await act(async () => {
+      send.focus();
+      send.click();
+    });
+    expect(sectionTexts()).toEqual(["c", "b", "a"]);
+    expect(shelfDays()).toEqual(["today", "tomorrow", null]);
+    // 今日の棚と明日の棚のそれぞれの頭に、タイマー (明日の棚は円 2 つ) を出す
+    expect(timers()).toEqual([1, 2]);
+    expect(sendLabels()).toEqual(["明日に送る (セクション 1)"]);
+    expect(document.activeElement).toBe(button("ピンを外す", 2));
+  });
+
+  it("今日の棚が無ければ、明日の棚を板の先頭に出す。明日の棚のピンを押すと外れて元の位置に戻る", async () => {
+    await mount([{ content: "a" }, { content: "b", pinnedUntil: tomorrowNight() }]);
+    expect(sectionTexts()).toEqual(["b", "a"]);
+    expect(shelfDays()).toEqual(["tomorrow", null]);
+    expect(timers()).toEqual([2]);
+    expect(sendLabels()).toEqual([]);
+
+    await act(async () => button("ピンを外す", 1)!.click());
+    expect(sectionTexts()).toEqual(["a", "b"]);
+    expect(shelfDays()).toEqual([null, null]);
+    expect(timers()).toEqual([]);
+  });
+
+  it("明日に送ると、ピンの外れる時刻を次の次の 0 時にして保存する (並びと期限は変えない)", async () => {
+    await mount([{ content: "a" }, { content: "b", pinnedUntil: tonight() }]);
+    await act(async () => sendButton(1).click());
+    await waitForSave();
+    expect(puts.at(-1)).toEqual([
+      { id: "id-0", content: "a" },
+      { id: "id-1", content: "b" },
+    ]);
+    expect(pinPuts.at(-1)).toEqual([null, tomorrowNight()]);
+  });
+
+  it("明日の棚の残り時間は、次の次の 0 時までで伝える (24 時間より長い)", async () => {
+    await mount([{ content: "a", pinnedUntil: tomorrowNight() }]);
+    const label = container
+      .querySelector('[role="img"][aria-label^="ピンが外れるまで "]')!
+      .getAttribute("aria-label")!;
+    expect(Number(/^ピンが外れるまで (\d+) 時間$/.exec(label)?.[1])).toBeGreaterThanOrEqual(24);
+  });
+
+  it("編集中のメモを明日に送っても、入力とカーソルは途切れない", async () => {
+    await mount([
+      { content: "a" },
+      { content: "b", pinnedUntil: tonight() },
+      { content: "c", pinnedUntil: tonight() },
+    ]);
+    await act(async () => {
+      container
+        .querySelector<HTMLElement>('[aria-label^="セクション 1 ("]')!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await act(async () => editor().dispatch({ selection: EditorSelection.cursor(1) }));
+    await act(async () => sendButton(1).click());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(sectionTexts()).toEqual(["c", "b", "a"]);
+    expect(editor().hasFocus).toBe(true);
+    await type("!");
+    expect(sectionTexts()).toEqual(["c", "b!", "a"]);
+  });
+
+  it("↑↓ での移動は、明日の棚を含む見た目の順に従う", async () => {
+    await mount([
+      { content: "a" },
+      { content: "b", pinnedUntil: tomorrowNight() },
+      { content: "c", pinnedUntil: tonight() },
+    ]);
+    expect(sectionTexts()).toEqual(["c", "b", "a"]);
+    await act(async () => {
+      container
+        .querySelector<HTMLElement>('[aria-label^="セクション 1 ("]')!
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await act(async () => editor().dispatch({ selection: EditorSelection.cursor(1) }));
+    await key("ArrowDown");
+    expect(editor().state.doc.toString()).toBe("b");
+    await act(async () => editor().dispatch({ selection: EditorSelection.cursor(1) }));
+    await key("ArrowDown");
+    expect(editor().state.doc.toString()).toBe("a");
+  });
+
+  it("0 時の直後に今日やるにしたメモは、分ごとの時刻がまだ前の日でも今日の棚に出す", async () => {
+    // Date だけを偽にする (タイマーは本物のまま: 分ごとの時刻は 0 時を過ぎても、次の分まで進まない)
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 50));
+      await mount([{ content: "a" }]);
+      vi.setSystemTime(new Date(2027, 0, 1, 0, 0, 10));
+      await act(async () => button("今日やる", 1)!.click());
+      expect(shelfDays()).toEqual(["today"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("オフラインの閲覧のみの板には、明日に送るボタンを出さない", async () => {
+    await mount([{ content: "a", pinnedUntil: tonight() }]);
+    expect(sendLabels()).toEqual(["明日に送る (セクション 1)"]);
+    await render("u", true);
+    expect(sendLabels()).toEqual([]);
   });
 });
 

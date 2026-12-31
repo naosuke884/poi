@@ -4,13 +4,16 @@ import { createSignal, onCleanup, Show, untrack } from "solid-js";
 import type { EditableSection } from "../../../-lib/data/board";
 import type { Tag } from "../../../-lib/data/tags";
 import type { EditAnchor } from "../../../-lib/editor/section-editor-view";
+import type { PinDay } from "../../../-lib/pin";
 import { copySectionText } from "../../../-lib/section-export";
+import { DayTimer } from "./DayTimer";
 import { LifeLabel } from "./LifeLabel";
 import { MarkdownView } from "./MarkdownView";
 import {
   SectionActions,
   SectionDeleteButton,
   SectionPinButton,
+  SectionSendTomorrowButton,
   SectionTagButton,
   SectionTagLabel,
 } from "./SectionActions";
@@ -48,8 +51,10 @@ export type SectionHandlers = {
   maxLength(key: string): number;
   /** タグ (の id) を付ける (null は外す) */
   setTag(key: string, tagId: string | null): void;
-  /** ピンを留める / 外す (今の状態の逆にする) */
+  /** ピンを留める / 外す (今日の棚にも明日の棚にも無ければ今日の棚へ、どちらかにあれば外す) */
   togglePin(key: string): void;
+  /** 今日の棚から明日の棚へ送る */
+  sendToTomorrow(key: string): void;
   /**
    * 登録済みのタグをサーバから取り直す (別の端末での登録・削除を反映する)。結果は取り直した一覧。
    * 一覧そのものは BoardTagsContext から読む
@@ -107,10 +112,15 @@ export function SectionRow(props: {
    */
   tagName: string | undefined;
   tagIcon: TagIcon | undefined;
-  /** ピンが留まっているか (外れる時刻を過ぎていれば留まっていない) */
-  pinned: boolean;
-  /** 棚 (留めているメモの並び) の中の何枚目に描くか。棚の外なら undefined */
-  shelf: "middle" | "last" | undefined;
+  /** どの棚に留まっているか (外れる時刻を過ぎていれば null) */
+  pin: PinDay | null;
+  /**
+   * 棚 (留めているメモの並び) のどこに描くか。棚の外なら undefined。
+   * head は棚の先頭のカードで、その上に棚の頭 (タイマー) を描く。place は棚の最後のカードかどうか
+   */
+  shelf: { day: PinDay; head: boolean; place: "middle" | "last" } | undefined;
+  /** 今の時刻 (棚の頭のタイマーに使う) */
+  now: number;
   handlers: SectionHandlers;
   refs: SectionRefs;
 }) {
@@ -124,6 +134,8 @@ export function SectionRow(props: {
   // タグを選ぶポップオーバーを開いているか。開くのはカードの上の行のタグのボタンで、閉じたらフォーカスをそこへ戻せるよう控えておく
   const [pickingTag, setPickingTag] = createSignal(false);
   let tagButton: HTMLButtonElement | undefined;
+  let pinButton: HTMLButtonElement | undefined;
+  let sendButton: HTMLButtonElement | undefined;
   // 空のセクションは保存されないので、タグも付けられない (付けても残らない)
   const canTag = () => !props.readOnly && !empty();
   // Markdown 表示を出しているか (編集中と空のセクションはエディタ)
@@ -176,7 +188,22 @@ export function SectionRow(props: {
     // 棚の面は、留めているカードの外側 (data-section) を 1 枚ずつ塗ってつなげて描く (Board.module.css)。
     // 棚を 1 つの要素で囲まないのは、囲むと棚に出入りするカードが別の親へ移って作り直され、
     // 編集中のエディタとフォーカスが失われるため
-    <div data-section data-shelf={props.shelf} ref={registerBox} class={classes.section}>
+    <div
+      data-section
+      data-shelf={props.shelf?.place}
+      data-shelf-day={props.shelf?.day}
+      data-shelf-head={props.shelf?.head ? "" : undefined}
+      ref={registerBox}
+      class={classes.section}
+    >
+      {/* 棚の頭: 棚の残りで減るタイマー。棚の先頭のカードの上に、同じ面の上に描く */}
+      <Show when={props.shelf?.head && props.shelf.day}>
+        {(day) => (
+          <div class={classes.shelfHead}>
+            <DayTimer now={props.now} day={day()} />
+          </div>
+        )}
+      </Show>
       {/* カード: 上の行 (残り日数と操作) と本文をひとまとまりの面に載せる。
           外側 (data-section) はスクロールの位置合わせを受け持つ */}
       <div class={[classes.card, props.editing && !props.readOnly && classes.editingCard]}>
@@ -185,11 +212,31 @@ export function SectionRow(props: {
           <LifeLabel expiresAt={props.section.expiresAt} />
           <span class={classes.spacer} />
           {/* ピンは書いてあるメモだけ (空のセクションは保存されないので、留めても残らない)。閲覧のみでは出さない */}
+          <Show when={canTag() && props.pin === "today"}>
+            <SectionSendTomorrowButton
+              subject={label()}
+              onClick={() => {
+                // 押したボタンは明日の棚に移ると消えるので、先にフォーカスを同じメモのピンへ移しておく
+                // (カードが動いても useFocusAcrossMoves がそこへ戻す)。マウスで押したときはボタンにフォーカスが無く、
+                // 編集中のエディタに残っている (keepEditorFocus) ので動かさない
+                if (sendButton !== undefined && document.activeElement === sendButton) {
+                  pinButton?.focus();
+                }
+                h().sendToTomorrow(key);
+              }}
+              ref={(el) => {
+                sendButton = el;
+              }}
+            />
+          </Show>
           <Show when={canTag()}>
             <SectionPinButton
               subject={label()}
-              pinned={props.pinned}
+              pin={props.pin}
               onClick={() => h().togglePin(key)}
+              ref={(el) => {
+                pinButton = el;
+              }}
             />
           </Show>
           {/* 閲覧のみでも、付いているタグは見せる (押せない札)。空のセクションには出さない */}

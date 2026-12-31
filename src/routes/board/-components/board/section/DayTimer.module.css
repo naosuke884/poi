@@ -1,8 +1,12 @@
-/* 留めているピン (SectionActions.module.css) と同じリンクの色 */
+/* 留めているピン (SectionActions.module.css) と同じ色: 今日の棚はリンクの色、明日の棚は控えめな文字の色 */
 .timer {
   display: inline-flex;
   flex: none;
+  gap: 6px;
   color: var(--poi-color-link);
+}
+.timer[data-day="tomorrow"] {
+  color: var(--poi-color-text-muted);
 }
 .timer > svg {
   display: block;

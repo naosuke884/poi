@@ -7,6 +7,7 @@ import { TagIconSvg } from "@/components/TagIcon";
 import { Tooltip } from "@/components/Tooltip";
 
 import { keepEditorFocus } from "../../../-lib/keep-editor-focus";
+import type { PinDay } from "../../../-lib/pin";
 import { ActionButton, CopyIcon } from "../ActionButton";
 
 import classes from "./SectionActions.module.css";
@@ -63,8 +64,9 @@ export function SectionDeleteButton(props: {
 }
 
 /**
- * 上の行のピンのボタン (タグのボタンの左)。押すとメモを棚 (今日やる) に移し、もう一度押すと元の位置に戻す。
- * 留めているときは塗りの藍、留めていないときは線だけの控えめな色。
+ * 上の行のピンのボタン (タグのボタンの左)。押すとメモを今日の棚に移し、もう一度押すと元の位置に戻す。
+ * 明日の棚にあるメモも、押すと外れて元の位置に戻る。
+ * 留めているときは塗り (今日の棚はリンクの色、明日の棚は控えめな色)、留めていないときは線だけの控えめな色。
  * 名前は押したら何が起きるかにする (留めているときは「ピンを外す」)。aria-pressed を併せないのは、名前が変わる
  * トグルに押下の状態まで付けると「ピンを外す、押されている」と二重に読まれるため。
  * 要素は同じ <button> のまま描き変える (作り直すと、押したそばからフォーカスが body に落ちる)
@@ -72,10 +74,11 @@ export function SectionDeleteButton(props: {
 export function SectionPinButton(props: {
   /** 読み上げ用の対象の名前 (SectionActions と同じ) */
   subject: string;
-  pinned: boolean;
+  pin: PinDay | null;
   onClick: () => void;
+  ref?: (el: HTMLButtonElement) => void;
 }) {
-  const label = () => (props.pinned ? "ピンを外す" : "今日やる");
+  const label = () => (props.pin === null ? "今日やる" : "ピンを外す");
   return (
     <Tooltip label={label()} withArrow>
       {(trigger) => (
@@ -83,22 +86,67 @@ export function SectionPinButton(props: {
           {...trigger}
           type="button"
           class={[classes.touchTarget, classes.tagIconButton, classes.pinButton]}
-          data-pinned={props.pinned ? "" : undefined}
+          data-pinned={props.pin ?? undefined}
           aria-label={`${label()} (${props.subject})`}
           onMouseDown={keepEditorFocus}
           onClick={() => props.onClick()}
+          ref={[trigger.ref, (el: HTMLButtonElement) => props.ref?.(el)]}
         >
           <Svg size={16}>
-            <path
-              d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4z"
-              fill={props.pinned ? "currentColor" : "none"}
-            />
-            <path d="M9 15l-4.5 4.5" />
-            <path d="M14.5 4l5.5 5.5" />
+            <PinPaths fill={props.pin !== null} />
           </Svg>
         </button>
       )}
     </Tooltip>
+  );
+}
+
+/**
+ * 今日の棚にあるメモの、ピンの左の「明日に送る」ボタン。押すとメモを明日の棚に移す (押すと消える)。
+ * 色は留めていないピンと同じ控えめな色
+ */
+export function SectionSendTomorrowButton(props: {
+  /** 読み上げ用の対象の名前 (SectionActions と同じ) */
+  subject: string;
+  onClick: () => void;
+  ref?: (el: HTMLButtonElement) => void;
+}) {
+  return (
+    <Tooltip label="明日に送る" withArrow>
+      {(trigger) => (
+        <button
+          {...trigger}
+          type="button"
+          class={[classes.touchTarget, classes.tagIconButton]}
+          aria-label={`明日に送る (${props.subject})`}
+          onMouseDown={keepEditorFocus}
+          onClick={() => props.onClick()}
+          ref={[trigger.ref, (el: HTMLButtonElement) => props.ref?.(el)]}
+        >
+          <Svg size={16}>
+            {/* 線だけのピンを縮めて左上に寄せ、右下に右向きの矢印を添える */}
+            <g transform="translate(-1 -2) scale(.82)">
+              <PinPaths fill={false} />
+            </g>
+            <path d="M13 20h9" />
+            <path d="M19 17l3 3l-3 3" />
+          </Svg>
+        </button>
+      )}
+    </Tooltip>
+  );
+}
+
+function PinPaths(props: { fill: boolean }) {
+  return (
+    <>
+      <path
+        d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4z"
+        fill={props.fill ? "currentColor" : "none"}
+      />
+      <path d="M9 15l-4.5 4.5" />
+      <path d="M14.5 4l5.5 5.5" />
+    </>
   );
 }
 
