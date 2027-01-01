@@ -15,7 +15,18 @@ afterEach(() => {
   unmount?.();
   unmount = undefined;
   Reflect.deleteProperty(document, "caretPositionFromPoint");
+  Reflect.deleteProperty(window, "matchMedia");
 });
+
+/** タッチ操作の端末 (スマホ・タブレット) かどうかのメディアクエリが touch のときの matchMedia */
+function stubTouchDevice(touch: boolean) {
+  window.matchMedia = ((query: string) => ({
+    matches: touch && query === "(hover: none) and (pointer: coarse)",
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+}
 
 function render(source: string, handlers: Omit<ComponentProps<typeof MarkdownView>, "content">) {
   setContent(source);
@@ -124,5 +135,27 @@ describe("MarkdownView", () => {
     expect(ok!.getAttribute("target")).toBe("_blank");
     expect(ok!.getAttribute("rel")).toBe("noopener noreferrer");
     expect(bad!.getAttribute("href")).toBe("");
+  });
+
+  it("タッチ操作の端末では、電話番号を押すと電話をかけ、編集には切り替えない", () => {
+    stubTouchDevice(true);
+    const edits: number[] = [];
+    const root = render("店 03-1234-5678", { onEdit: (pos) => edits.push(pos) });
+    const tel = root.querySelector("a")!;
+    expect(tel.getAttribute("href")).toBe("tel:0312345678");
+    expect(tel.textContent).toBe("03-1234-5678");
+    expect(tel.hasAttribute("target")).toBe(false);
+
+    tel.addEventListener("click", (e) => e.preventDefault());
+    tel.click();
+
+    expect(edits).toEqual([]);
+  });
+
+  it("PC では電話番号を文字のまま見せる", () => {
+    stubTouchDevice(false);
+    const root = render("店 03-1234-5678", {});
+    expect(root.querySelector("a")).toBeNull();
+    expect(root.textContent).toBe("店 03-1234-5678");
   });
 });

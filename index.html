@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Safari が電話番号を勝手にリンクにするのを止める。電話番号のリンクは板の表示 (markdown-phone-links.ts) が決める
+         (Safari に任せると、日付や番号の一部までリンクになり、押すと編集に切り替わらずに電話の確認が出る) -->
+    <meta name="format-detection" content="telephone=no" />
     <!-- タイトルと説明文は shared/site.ts と同じ文言 (worker/index.test.ts で検査) -->
     <title>poi - 溜まらないメモ帳</title>
     <meta name="description" content="後で片付けるつもりのメモを、とりあえず置いておく場所です。片付けたメモは簡単に消せて、消し忘れたメモも 30 日で自動で消えます。Markdown とタグに対応し、スマホのホーム画面に追加しても使えます。" />

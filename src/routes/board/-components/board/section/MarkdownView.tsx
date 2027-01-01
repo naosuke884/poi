@@ -9,10 +9,16 @@ import {
   useContext,
 } from "solid-js";
 
+import { useMediaQuery } from "@/lib/use-media-query";
+
 import { sourceOffsetAtPoint } from "../../../-lib/markdown/markdown-source-offset";
 import { taskItemStart } from "../../../-lib/markdown/markdown-task-toggle";
 import type { MdNode } from "../../../-lib/markdown/markdown-tree";
-import { boardMarkdownTree } from "../../../-lib/markdown/pipeline";
+import {
+  BOARD_MARKDOWN_PASSES,
+  boardMarkdownTree,
+  TOUCH_BOARD_MARKDOWN_PASSES,
+} from "../../../-lib/markdown/pipeline";
 import { useLinkTitle } from "../../../-lib/use-link-title";
 
 import classes from "./MarkdownView.module.css";
@@ -52,7 +58,8 @@ function TaskCheckbox(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
 }
 
 /**
- * 本文のリンク。別タブで開く。URL だけのリンク (shortenLinkLabels が data-link-label を付けたもの) は、
+ * 本文のリンク。別タブで開く (tel: の電話番号は、開くページが無いのでそのまま)。
+ * URL だけのリンク (shortenLinkLabels が data-link-label を付けたもの) は、
  * 行き先のページの題名が取れたら、縮めた URL の代わりに題名を見せる (取れるまでと取れなかったときは縮めた URL)。
  * カードにして本文の下に並べないのは、どのリンクの題名かが離れて分かりにくく、リンクの多いメモでは本文より長くなるため
  */
@@ -66,8 +73,14 @@ function BoardLink(props: JSX.AnchorHTMLAttributes<HTMLAnchorElement>) {
     () => anchor,
   );
   const attrs = omit(props, "children");
+  const tel = () => typeof props.href === "string" && props.href.startsWith("tel:");
   return (
-    <a ref={anchor} {...attrs} target="_blank" rel="noopener noreferrer">
+    <a
+      ref={anchor}
+      {...attrs}
+      target={tel() ? undefined : "_blank"}
+      rel={tel() ? undefined : "noopener noreferrer"}
+    >
       <Show when={title()} fallback={props.children}>
         {(t) => <span data-link-title="">{t()}</span>}
       </Show>
@@ -99,7 +112,15 @@ function MarkdownBody(props: { content: string }) {
   // props.content を直に読むと、文字列ではなくセクションのオブジェクトの入れ替わりを追ってしまう (保存のたびに
   // 全セクションが新しいオブジェクトになる)。文字列の memo を挟み、同じ文字列なら下の解析まで届かせない
   const content = createMemo(() => props.content);
-  const view = createMemo(() => boardMarkdownTree(content()).children.map(renderNode));
+  // 画面の幅で分けないのは、幅の広いタブレットでも電話をかけられ、幅の狭い PC の窓ではかけられないため
+  // memo で包むのは、useMediaQuery が同じ値でも知らせる (描いた直後にも一度知らせる) ので、そのたびに解析し直さないため
+  const touch = createMemo(useMediaQuery("(hover: none) and (pointer: coarse)"));
+  const view = createMemo(() =>
+    boardMarkdownTree(
+      content(),
+      touch() ? TOUCH_BOARD_MARKDOWN_PASSES : BOARD_MARKDOWN_PASSES,
+    ).children.map(renderNode),
+  );
   // 作り直すと、そこにあったフォーカスが body に落ちる (キーボードでチェックボックスを押すと、押した後に
   // 続けて操作できなくなる)。作り直す前 (画面を書き換える前) に何番目のチェックボックスにあったかを読んでおき、
   // 作り直した同じ位置のものへ戻す。項目の数と順番は押しても変わらない
@@ -142,6 +163,7 @@ function selectionIntersects(el: Element): boolean {
  * - 見出しの 1 行目は、エディタで見える記号 (`## `) の幅だけ右を空けて折り返す (addHeadingMarks。
  *   狭い画面で長い見出しの行の数が表示と編集で変わらないように)
  * - リンクは別タブで開く (同じタブで開くと編集中の板から離れてしまうため)
+ * - タッチ操作の端末では、電話番号を tel: のリンクにする (linkPhoneNumbers)
  * - URL のリンクはドメインと縮めたパスで見せ、必ず 1 行に収める (shortenLinkLabels。長い URL が何行にも折り返して
  *   メモが読みにくくなるため)。エディタではソースのまま折り返すので、長い URL があると表示と編集で高さが変わる。
  *   行き先のページの題名が取れたら、題名に置き換える (BoardLink)
