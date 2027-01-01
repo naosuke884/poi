@@ -133,33 +133,37 @@ const it = test
       },
   )
   /** 登録から同意、トークンの発行までを通し、クライアントとトークンを返す */
-  .extend("connect", ({ request, origin, register, authorize }) => async (cookie: string) => {
-    const clientId = await register();
-    const { location, verifier } = await authorize(clientId, cookie);
-    const consent = await request("/api/auth/oauth2/consent", {
-      method: "POST",
-      headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" },
-      body: JSON.stringify({ accept: true, oauth_query: location.search.slice(1) }),
-    });
-    expect(consent.status).toBe(200);
-    const { url } = (await consent.json()) as { url: string };
-    const code = new URL(url).searchParams.get("code")!;
-    const token = await request("/api/auth/oauth2/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "authorization_code",
-        code,
-        redirect_uri: REDIRECT_URI,
-        client_id: clientId,
-        code_verifier: verifier,
-        resource: `${origin}/mcp`,
-      }),
-    });
-    expect(token.status).toBe(200);
-    const tokens = (await token.json()) as { access_token: string; refresh_token?: string };
-    return { clientId, accessToken: tokens.access_token, refreshToken: tokens.refresh_token };
-  })
+  .extend(
+    "connect",
+    ({ request, origin, register, authorize }) =>
+      async (cookie: string, scope?: string) => {
+        const clientId = await register();
+        const { location, verifier } = await authorize(clientId, cookie, scope);
+        const consent = await request("/api/auth/oauth2/consent", {
+          method: "POST",
+          headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" },
+          body: JSON.stringify({ accept: true, oauth_query: location.search.slice(1) }),
+        });
+        expect(consent.status).toBe(200);
+        const { url } = (await consent.json()) as { url: string };
+        const code = new URL(url).searchParams.get("code")!;
+        const token = await request("/api/auth/oauth2/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            grant_type: "authorization_code",
+            code,
+            redirect_uri: REDIRECT_URI,
+            client_id: clientId,
+            code_verifier: verifier,
+            resource: `${origin}/mcp`,
+          }),
+        });
+        expect(token.status).toBe(200);
+        const tokens = (await token.json()) as { access_token: string; refresh_token?: string };
+        return { clientId, accessToken: tokens.access_token, refreshToken: tokens.refresh_token };
+      },
+  )
   /** /mcp に initialize を送る */
   .extend(
     "callMcp",
@@ -174,7 +178,71 @@ const it = test
           },
           body: INITIALIZE,
         }),
+  )
+  /** /mcp に JSON-RPC のリクエストを 1 つ送り、応答 (ステータスと、本文があれば JSON-RPC の応答) を返す */
+  .extend(
+    "rpc",
+    ({ request }) =>
+      async (accessToken: string, method: string, params: Record<string, unknown> = {}) => {
+        const res = await request("/mcp", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json, text/event-stream",
+            "MCP-Protocol-Version": "2025-06-18",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 2, method, params }),
+        });
+        const text = await res.text();
+        // SSE で返ってきたら data の行が応答
+        const json = text.startsWith("{") ? text : text.match(/^data: (.*)$/m)?.[1];
+        return {
+          res,
+          body: json ? (JSON.parse(json) as { result?: ToolResult; error?: unknown }) : undefined,
+        };
+      },
+  )
+  /** ツールを呼び、その結果を返す */
+  .extend(
+    "callTool",
+    ({ rpc }) =>
+      async (accessToken: string, name: string, args: Record<string, unknown> = {}) => {
+        const { res, body } = await rpc(accessToken, "tools/call", { name, arguments: args });
+        expect(res.status).toBe(200);
+        return body!.result!;
+      },
   );
+
+type ToolResult = {
+  content: { type: string; text: string }[];
+  structuredContent?: { memos: { id: string; content: string; contentHash: string }[] };
+  isError?: boolean;
+  tools?: { name: string; annotations?: Record<string, boolean>; description: string }[];
+};
+
+/** 板にメモを入れ、版の行も作る (画面で保存したときと同じ) */
+async function seedBoard(db: D1Database, userId: string, contents: string[]) {
+  const now = Date.now();
+  await db.batch([
+    db.prepare("insert into board (user_id, revision) values (?, ?)").bind(userId, `rev-${userId}`),
+    ...contents.map((content, i) =>
+      db
+        .prepare(
+          "insert into memo (id, user_id, content, position, created_at, updated_at, expires_at) values (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(`${userId}-m${i}`, userId, content, i, now, now, now + 86_400_000),
+    ),
+  ]);
+}
+
+async function revisionOf(db: D1Database, userId: string) {
+  const row = await db
+    .prepare("select revision from board where user_id = ?")
+    .bind(userId)
+    .first<{ revision: string }>();
+  return row?.revision;
+}
 
 async function count(db: D1Database, table: string) {
   const row = await db.prepare(`select count(*) as n from ${table}`).first<{ n: number }>();
@@ -389,5 +457,112 @@ describe.concurrent("接続の一覧と解除", () => {
     for (const table of ["oauth_consent", "oauth_refresh_token", "oauth_access_token"]) {
       expect(await count(env.DB, table)).toBe(0);
     }
+  });
+});
+
+describe.concurrent("ツール", () => {
+  it("ツールは読むのと消すのの 2 つで、消すほうは元に戻せないことを示す", async ({
+    signIn,
+    connect,
+    rpc,
+  }) => {
+    const { accessToken } = await connect(await signIn());
+    const { body } = await rpc(accessToken, "tools/list");
+    const tools = body!.result!.tools!;
+    expect(tools.map((t) => t.name)).toEqual(["read_memos", "delete_memo"]);
+    expect(tools[0]!.annotations?.readOnlyHint).toBe(true);
+    expect(tools[1]!.annotations?.destructiveHint).toBe(true);
+    expect(tools[1]!.description).toContain("元に戻せない");
+  });
+
+  it("自分の板のメモだけを読める", async ({ env, signIn, connect, callTool }) => {
+    await seedBoard(env.DB, USER_ID, ["牛乳を買う", "電話する"]);
+    await seedBoard(env.DB, OTHER_USER_ID, ["他人のメモ"]);
+    const { accessToken } = await connect(await signIn());
+    const result = await callTool(accessToken, "read_memos");
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent!.memos.map((m) => m.content)).toEqual([
+      "牛乳を買う",
+      "電話する",
+    ]);
+  });
+
+  it("読んだメモを消すと、板から消えて版が進む", async ({ env, signIn, connect, callTool }) => {
+    await seedBoard(env.DB, USER_ID, ["済んだ", "まだ"]);
+    const { accessToken } = await connect(await signIn());
+    const [done] = (await callTool(accessToken, "read_memos")).structuredContent!.memos;
+    const result = await callTool(accessToken, "delete_memo", {
+      id: done!.id,
+      contentHash: done!.contentHash,
+    });
+    expect(result.isError).toBeFalsy();
+    const after = (await callTool(accessToken, "read_memos")).structuredContent!.memos;
+    expect(after.map((m) => m.content)).toEqual(["まだ"]);
+    expect(await revisionOf(env.DB, USER_ID)).not.toBe(`rev-${USER_ID}`);
+  });
+
+  it("読んだ後に本文が変わったメモは消さず、読み直しを求める", async ({
+    env,
+    signIn,
+    connect,
+    callTool,
+  }) => {
+    await seedBoard(env.DB, USER_ID, ["済んだ"]);
+    const { accessToken } = await connect(await signIn());
+    const [memo] = (await callTool(accessToken, "read_memos")).structuredContent!.memos;
+    await env.DB.prepare("update memo set content = ? where id = ?")
+      .bind("済んだ、と思ったけど続きがある", memo!.id)
+      .run();
+    const result = await callTool(accessToken, "delete_memo", {
+      id: memo!.id,
+      contentHash: memo!.contentHash,
+    });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]!.text).toContain("read_memos");
+    expect(await count(env.DB, "memo")).toBe(1);
+    expect(await revisionOf(env.DB, USER_ID)).toBe(`rev-${USER_ID}`);
+  });
+
+  it("他の利用者のメモと無い id は、同じく見つからないと返す", async ({
+    env,
+    signIn,
+    connect,
+    callTool,
+  }) => {
+    await seedBoard(env.DB, OTHER_USER_ID, ["他人のメモ"]);
+    const { accessToken } = await connect(await signIn());
+    const texts = [];
+    for (const id of [`${OTHER_USER_ID}-m0`, "missing"]) {
+      const result = await callTool(accessToken, "delete_memo", { id, contentHash: "0" });
+      expect(result.isError).toBe(true);
+      texts.push(result.content[0]!.text.replace(id, "<id>"));
+    }
+    expect(texts[0]).toBe(texts[1]);
+    expect(await count(env.DB, "memo")).toBe(1);
+  });
+
+  it("読む許可だけの接続では、読めるが消せない", async ({
+    env,
+    signIn,
+    connect,
+    callTool,
+    rpc,
+  }) => {
+    await seedBoard(env.DB, USER_ID, ["済んだ"]);
+    const { accessToken } = await connect(await signIn(), "memo:read offline_access");
+    const [memo] = (await callTool(accessToken, "read_memos")).structuredContent!.memos;
+    const { res } = await rpc(accessToken, "tools/call", {
+      name: "delete_memo",
+      arguments: { id: memo!.id, contentHash: memo!.contentHash },
+    });
+    expect(res.status).toBe(403);
+    expect(res.headers.get("WWW-Authenticate")).toContain("insufficient_scope");
+    expect(await count(env.DB, "memo")).toBe(1);
+  });
+
+  it("消す許可だけの接続では、読めない", async ({ signIn, connect, rpc }) => {
+    const { accessToken } = await connect(await signIn(), "memo:delete offline_access");
+    const { res } = await rpc(accessToken, "tools/call", { name: "read_memos", arguments: {} });
+    expect(res.status).toBe(403);
   });
 });

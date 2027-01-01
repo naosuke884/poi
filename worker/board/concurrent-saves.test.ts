@@ -23,6 +23,7 @@ import { mergeBoard } from "../../src/routes/board/-lib/sections/board-merge";
 import { test } from "../d1-test";
 import { createDb } from "../db";
 import type { AppEnv } from "../types";
+import { deleteMemo, readMemos } from "./memos";
 import { boardRoutes } from "./routes";
 import { sweepExpiredMemos } from "./sweep";
 
@@ -57,6 +58,8 @@ type World = {
   lifetimes: Map<string, { createdAt: string; expiresAt: string }>;
   /** 書き込む内容を重ならないようにする通し番号 (内容が偶然同じだと、マージが「変えていない」と見なすため) */
   seq: number;
+  /** エージェント (MCP の delete_memo) が消したメモの本文 */
+  agentDeleted: Set<string>;
 };
 
 type Command = fc.AsyncCommand<object, World>;
@@ -152,6 +155,13 @@ async function saveOnce(world: World, tab: Tab): Promise<"same" | "stale" | "ok"
   expect(res.status).toBe(200);
   const after = await visibleRows(world);
   const saved = body.sections.filter((s) => s !== null);
+  // エージェントが消したメモは、開いたままのタブの保存で戻らない (そのタブで書き換えたものは、別の本文で残る)
+  for (const row of after) {
+    expect(
+      world.agentDeleted.has(row.content),
+      `エージェントが消した「${row.content}」が保存で戻った`,
+    ).toBe(false);
+  }
   recordLifetimes(world, saved);
 
   // 保存で消えた行は、このタブで消したもので、別の場所で変えられていないものだけ
@@ -293,6 +303,23 @@ const tick = fc
       `tick(${ms % DAY_MS === 0 ? `${ms / DAY_MS} 日` : `${ms} ms`}${cron ? " + sweep" : ""})`,
   }));
 
+/** エージェントが板を読み、メモを 1 つ消す (MCP の read_memos → delete_memo。HAY-309) */
+const agentDelete = fc.nat().map((index): Command => ({
+  check: () => true,
+  run: async (_, world) => {
+    const db = createDb(world.db);
+    const memos = await readMemos(db, USER_ID, new Date());
+    if (memos.length === 0) return;
+    const target = memos[index % memos.length]!;
+    expect(await deleteMemo(db, USER_ID, target.id, target.contentHash, new Date())).toBe(
+      "deleted",
+    );
+    // 空のセクション (板が空になったときに画面が足すもの) は本文で見分けられないので数えない
+    if (target.content !== "") world.agentDeleted.add(target.content);
+  },
+  toString: () => `agentDelete(#${index})`,
+}));
+
 const sweep = fc.constant<Command>({
   check: () => true,
   run: async (_, world) => {
@@ -302,7 +329,7 @@ const sweep = fc.constant<Command>({
 });
 
 test(
-  "どのタブのどの順の保存・取り直し・時計・後始末でも、セクションが消えたり期限切れから戻ったりしない (HAY-235)",
+  "どのタブのどの順の保存・取り直し・時計・後始末・エージェントの削除でも、セクションが消えたり期限切れや削除から戻ったりしない (HAY-235, HAY-309)",
   { timeout: 120_000 },
   // d1-test.ts の型は、このファイルの tsconfig からは解決できない (宣言ファイルが vitest を直接参照する) ので書いておく
   async ({ db }: { db: D1Database }) => {
@@ -319,7 +346,21 @@ test(
             maxLength: TAB_COUNT,
           }),
           fc.commands(
-            [reload, refresh, add, add, edit, edit, remove, save, save, tick, tick, sweep],
+            [
+              reload,
+              refresh,
+              add,
+              add,
+              edit,
+              edit,
+              remove,
+              save,
+              save,
+              tick,
+              tick,
+              sweep,
+              agentDelete,
+            ],
             { maxCommands: 50, size: "max" },
           ),
           async (lags, commands) => {
@@ -336,6 +377,7 @@ test(
               })),
               lifetimes: new Map(),
               seq: 0,
+              agentDeleted: new Set(),
             };
             await fc.asyncModelRun(() => ({ model: {}, real: world }), commands);
           },
