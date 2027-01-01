@@ -1,0 +1,35 @@
+/* 接続中のアプリの一覧 (ConnectionsModal.tsx) */
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li + li {
+  border-top: 1px solid var(--poi-color-divider);
+}
+
+/* 名前と許可の範囲を左に、解除のボタンを右に */
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--poi-space-md);
+  padding-block: var(--poi-space-sm);
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.scopes {
+  composes: xs muted from "../../../../../components/typography.module.css";
+}

@@ -51,6 +51,9 @@ export const Router = createRouter({
       component: GuidePage,
       info: { source: "src/routes/(docs)/docs/guide", preload: () => GuidePage.preload() },
     },
+    // MCP クライアントの接続の前のログインと、接続の同意 (shared/mcp.ts の OAUTH_LOGIN_PATH / OAUTH_CONSENT_PATH)
+    { path: "/oauth/login", component: lazy(() => import("./routes/oauth/login/index")) },
+    { path: "/oauth/consent", component: lazy(() => import("./routes/oauth/consent/index")) },
     { path: "/terms", component: lazy(() => import("./routes/(docs)/terms")) },
     { path: "/privacy", component: lazy(() => import("./routes/(docs)/privacy")) },
     { path: "/login", component: () => <Redirect to="/" /> },

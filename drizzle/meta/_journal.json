@@ -113,6 +113,13 @@
       "when": 1798550683328,
       "tag": "0015_add_memo_pinned_until",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1798779064103,
+      "tag": "0016_add_mcp_oauth",
+      "breakpoints": true
     }
   ]
 }

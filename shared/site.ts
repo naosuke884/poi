@@ -1,4 +1,5 @@
 import { MEMO_TTL_DAYS } from "./constants";
+import { OAUTH_CONSENT_PATH, OAUTH_LOGIN_PATH } from "./mcp";
 
 // サイトの名前と、検索結果・リンクのカードに出す文言。index.html の <title> / description / og:* と、
 // ページを移ったときの document.title (src/lib/use-document-title.ts) で同じ文字列を使う
@@ -45,9 +46,9 @@ export const SUB_PAGES = {
 
 /**
  * ログインして使う画面のパス。検索結果に出しても未ログインの人はランディングへ戻されるだけなので、
- * sitemap に載せず noindex にする (issue #156)
+ * sitemap に載せず noindex にする (issue #156)。MCP クライアントの接続の画面 (ログインと同意) も、クライアントから送られて来るだけなので同じ扱い
  */
-export const APP_PATHS = ["/board"] as const;
+export const APP_PATHS = ["/board", OAUTH_LOGIN_PATH, OAUTH_CONSENT_PATH] as const;
 
 /** 検索エンジンに知らせるページのパス (sitemap.xml に載せる) */
 export const INDEXED_PAGE_PATHS = [

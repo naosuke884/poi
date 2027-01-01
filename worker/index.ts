@@ -3,17 +3,25 @@ import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 
+import { connectionRoutes } from "./auth/connections";
 import { authMiddleware } from "./auth/middleware";
 import { deleteExpiredAuthRecords } from "./auth/sweep";
 import { boardRoutes, tagRoutes } from "./board/routes";
 import { sweepExpiredMemos } from "./board/sweep";
 import { createDb } from "./db";
 import { linkPreviewRoutes } from "./link-preview/routes";
+import { mcpRoutes } from "./mcp/routes";
 import { rateLimit } from "./rate-limit";
 import { servePage } from "./site/pages";
 import type { AppEnv } from "./types";
 
 const app = new Hono<AppEnv>();
+
+/**
+ * MCP クライアントのサーバーが呼ぶ、トークンの発行 (取り直しを含む) と取り消し。claude.ai などは 1 つのサーバーから
+ * すべての利用者の分を送るので、ログインの入口と同じ IP ごとの上限では、利用者が増えると取り直しが断られる
+ */
+const OAUTH_TOKEN_PATHS = ["/api/auth/oauth2/token", "/api/auth/oauth2/revoke"];
 
 // /api/* のレスポンスにセキュリティ関連のヘッダーを付ける (401 や 404 も含め、authMiddleware より前に置く)。
 // 静的アセット側は public/_headers で付ける。iframe 埋め込みの禁止はそちらと値を揃えている。
@@ -34,14 +42,24 @@ app.use(
 // IP アドレスで数える。Better Auth のインスタンスを作るより前に止める。cf-connecting-ip が無い (テスト) ときは数えない。
 // セッションの確認などの読み込み (GET) は数えない: ページを開くたび・タブに戻るたびに get-session が飛ぶので、
 // 数えると普通に使っているだけで上限に当たり、ログアウトしたように見える (CI の a11y で 1 分に 30 回を超えた)
+// MCP クライアントのトークンの発行と取り消しは、OAUTH_TOKEN_RATE_LIMITER で別に数える (下)
 app.use(
   "/api/auth/*",
   rateLimit(
     (env) => env.AUTH_RATE_LIMITER,
     (c) =>
-      c.req.method === "GET" && !c.req.path.startsWith("/api/auth/callback/")
+      (c.req.method === "GET" && !c.req.path.startsWith("/api/auth/callback/")) ||
+      OAUTH_TOKEN_PATHS.includes(c.req.path)
         ? null
         : c.req.header("cf-connecting-ip"),
+  ),
+);
+app.on(
+  "POST",
+  OAUTH_TOKEN_PATHS,
+  rateLimit(
+    (env) => env.OAUTH_TOKEN_RATE_LIMITER,
+    (c) => c.req.header("cf-connecting-ip"),
   ),
 );
 app.use("/api/*", authMiddleware);
@@ -82,9 +100,14 @@ app.all("/api/auth/*", (c) => c.get("auth").handler(c.req.raw));
 const api = new Hono<AppEnv>()
   .route("/board", boardRoutes)
   .route("/tags", tagRoutes)
-  .route("/link-preview", linkPreviewRoutes);
+  .route("/link-preview", linkPreviewRoutes)
+  .route("/connections", connectionRoutes);
 
 app.route("/api", api);
+
+// MCP クライアント向けの入口 (/mcp) と、認可の場所を知らせるメタデータ (/.well-known/*)。
+// アクセストークンで呼ばれ、セッションの cookie は見ないので、authMiddleware の外に置く
+app.route("/", mcpRoutes);
 
 // 未定義の /api/* は 404 JSON。それ以外 (静的アセットに無いパス = /terms などのページと存在しないパス) は
 // SPA の index.html を、知らないパスなら 404 で返す (site/pages.ts)
@@ -108,7 +131,7 @@ app.onError((error, c) => {
 
 export type ApiType = typeof api;
 
-// Cron Trigger (cloudflare.config.ts の triggers) から呼ばれ、期限切れのセクションと、期限切れのセッション / 検証用の値を物理削除する。
+// Cron Trigger (cloudflare.config.ts の triggers) から呼ばれ、期限切れのセクションと、期限切れのセッション / 検証用の値 / MCP クライアントのトークンを物理削除する。
 // 削除件数 (メモは中身を消した件数も) は console.log に出す (observability が有効なので Workers Logs で確認できる)。
 // ローカルでは `npm run dev` の間に次で呼べる (dev server のログに [memo sweep] ... が出る):
 //   curl -X POST "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?worker=poi" \
@@ -132,8 +155,8 @@ const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) 
     [
       "auth sweep",
       async () => {
-        const { sessions, verifications } = await deleteExpiredAuthRecords(db, now);
-        return `deleted ${sessions} session(s), ${verifications} verification(s)`;
+        const deleted = await deleteExpiredAuthRecords(db, now);
+        return `deleted ${deleted.sessions} session(s), ${deleted.verifications} verification(s), ${deleted.accessTokens} OAuth access token(s), ${deleted.refreshTokens} OAuth refresh token(s), ${deleted.clientAssertions} OAuth client assertion(s), ${deleted.clients} unused OAuth client(s)`;
       },
     ],
   ];

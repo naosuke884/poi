@@ -1,0 +1,83 @@
+/* MCP クライアントの接続の画面 (oauth/consent/index.tsx・ConsentForm.tsx) */
+
+/* 画面の縦の中ほどに、カード 1 枚を置く (本文の列が縦の flex で画面の下まで伸びている) */
+.page {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-block: var(--poi-space-xl);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--poi-space-lg);
+  width: 100%;
+  max-width: 28rem;
+  padding: var(--poi-space-lg);
+  border: 1px solid var(--poi-color-border);
+  border-radius: var(--poi-radius-md);
+  background: var(--poi-color-surface);
+  box-shadow: var(--poi-shadow-md);
+}
+
+/* ページを移ったときのフォーカス先 (tabindex={-1}。#121) だが、操作できる物ではないので枠は出さない */
+.title {
+  composes: h3 from "../../../components/typography.module.css";
+  word-break: auto-phrase;
+  outline: none;
+}
+
+.text {
+  composes: sm from "../../../components/typography.module.css";
+  margin: 0;
+}
+
+.loader {
+  align-self: center;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--poi-space-md);
+}
+
+/* 接続の中身。項目名を小さく控えめに、値を本文の大きさで */
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--poi-space-sm);
+  margin: 0;
+}
+
+.details dt {
+  color: var(--poi-color-text-muted);
+  font-size: var(--poi-font-size-xs);
+  line-height: 1.4;
+}
+
+.details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.scopes {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.error {
+  composes: sm from "../../../components/typography.module.css";
+  margin: 0;
+  color: var(--poi-color-danger);
+}
+
+/* 許可しない / 許可する。許可するを右 (先に目が行く終わりの位置) に置く */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--poi-space-sm);
+}

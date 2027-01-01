@@ -9,8 +9,10 @@ import { readCachedUser } from "@/lib/session-cache";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 
 import { useAccountActions } from "../../../-lib/use-account-actions";
+import { useConnections } from "../../../-lib/use-connections";
 import { useOnBackOnline, useOnline } from "../../../-lib/use-online";
 import { Avatar } from "./Avatar";
+import { ConnectionsModal } from "./ConnectionsModal";
 import { DeleteAccountConfirmModal } from "./DeleteAccountConfirmModal";
 import { InstallGuideModal, useInstallApp } from "./InstallGuideModal";
 import { LoginButton } from "./LoginButton";
@@ -29,6 +31,9 @@ export function UserMenu() {
   // アカウント操作 (切り替え / 追加 / ログアウト / 削除) と実行中の状態・失敗の文言
   const actions = useAccountActions();
   const [confirmingDelete, setConfirmingDelete] = createSignal(false);
+  // 板につないだ MCP クライアント。1 つも無ければメニューに項目を出さない
+  const connections = useConnections();
+  const [showingConnections, setShowingConnections] = createSignal(false);
   const data = () => session().data;
   const error = createMemo(() => session().error);
   // セッション取得が通信エラーで失敗したら (オフライン)、前回ログインしていたユーザーを表示する
@@ -65,11 +70,13 @@ export function UserMenu() {
       <Match when={user()}>
         {(me) => (
           <div class={classes.root}>
-            {/* 他アカウントの一覧はメニューを開くたびに取り直す (オフラインでは取れないので前のまま) */}
+            {/* 他アカウントと接続中のアプリの一覧はメニューを開くたびに取り直す (オフラインでは取れないので前のまま) */}
             <Menu
               label={me().name}
               onOpen={() => {
-                if (!offline()) void actions.loadDeviceSessions();
+                if (offline()) return;
+                void actions.loadDeviceSessions();
+                void connections.load();
               }}
               trigger={
                 <>
@@ -104,6 +111,17 @@ export function UserMenu() {
                 アカウントを追加
               </MenuItem>
               <MenuDivider />
+              <Show when={connections.connections().length > 0}>
+                <MenuItem
+                  onClick={() => {
+                    connections.clearError();
+                    setShowingConnections(true);
+                  }}
+                >
+                  接続中のアプリ
+                </MenuItem>
+                <MenuDivider />
+              </Show>
               {/* スマホでホーム画面にまだ追加していない人だけに出す (InstallGuideModal を参照) */}
               <Show when={install.available()}>
                 <MenuItem onClick={install.start}>ホーム画面に追加</MenuItem>
@@ -128,6 +146,14 @@ export function UserMenu() {
               </MenuItem>
             </Menu>
             {/* メニューの中だと閉じたときに一緒に消えるので、Modal はメニューの外に置く */}
+            <ConnectionsModal
+              opened={showingConnections()}
+              onClose={() => setShowingConnections(false)}
+              connections={connections.connections()}
+              revoking={connections.revoking()}
+              error={connections.error()}
+              onRevoke={(clientId) => void connections.revoke(clientId)}
+            />
             <InstallGuideModal opened={install.guide.opened()} onClose={install.guide.onClose} />
             <DeleteAccountConfirmModal
               opened={confirmingDelete()}

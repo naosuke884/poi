@@ -49,6 +49,8 @@ function testEnv(db: D1Database) {
     TAGS_RATE_LIMITER: fakeRateLimiter(),
     LINK_PREVIEW_RATE_LIMITER: fakeRateLimiter(),
     AUTH_RATE_LIMITER: fakeRateLimiter(),
+    MCP_RATE_LIMITER: fakeRateLimiter(),
+    OAUTH_TOKEN_RATE_LIMITER: fakeRateLimiter(),
     BETTER_AUTH_SECRET: "test-secret-0123456789abcdef0123456789",
     GOOGLE_CLIENT_ID: "test-client-id",
     GOOGLE_CLIENT_SECRET: "test-client-secret",
@@ -655,6 +657,25 @@ describe.concurrent("レート制限", () => {
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: "TooManyRequests" });
     expect((await signOut("192.0.2.2")).status).not.toBe(429);
+  });
+
+  it("MCP クライアントのトークンの発行は、ログインの入口とは別の上限で数える", async ({
+    env,
+    request,
+  }) => {
+    env.AUTH_RATE_LIMITER = fakeRateLimiter(0);
+    env.OAUTH_TOKEN_RATE_LIMITER = fakeRateLimiter(1);
+    const token = () =>
+      request("/api/auth/oauth2/token", {
+        method: "POST",
+        body: "grant_type=refresh_token&refresh_token=x&client_id=y",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "cf-connecting-ip": "192.0.2.1",
+        },
+      });
+    expect((await token()).status).not.toBe(429);
+    expect((await token()).status).toBe(429);
   });
 
   it("OAuth のコールバックは GET でも数える", async ({ env, request }) => {

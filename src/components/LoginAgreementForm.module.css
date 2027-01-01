@@ -1,4 +1,4 @@
-/* ログインの同意モーダル (LoginModal.tsx) */
+/* 規約に同意してログインするフォーム (LoginAgreementForm.tsx) */
 
 /*
  * 同意する文書 2 行と同意の行をまとめる枠。チェックを入れると枠の線を藍にして、枠の中身に同意したことを見せる。
@@ -133,4 +133,17 @@
   .consent {
     transition: none;
   }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--poi-space-md);
+}
+
+.error {
+  margin: 0;
+  color: var(--poi-color-danger);
+  font-size: var(--poi-font-size-sm);
+  line-height: 1.45;
 }

@@ -77,6 +77,17 @@ export default defineConfig({
         namespace: "1003",
         simple: { limit: 30, period: 60 },
       }),
+      // POST /api/auth/oauth2/token・revoke: IP アドレスごと。claude.ai などは、そのクライアントのサーバーから
+      // すべての利用者の分のトークンの取り直しを送るので、AUTH_RATE_LIMITER (ログインの入口) とは分けて多めに取る
+      OAUTH_TOKEN_RATE_LIMITER: bindings.rateLimit({
+        namespace: "1007",
+        simple: { limit: 300, period: 60 },
+      }),
+      // /mcp: ユーザーごと (worker/mcp/routes.ts で、アクセストークンを確かめた後に数える)
+      MCP_RATE_LIMITER: bindings.rateLimit({
+        namespace: "1006",
+        simple: { limit: 60, period: 60 },
+      }),
     },
   }),
 });
