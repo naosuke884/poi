@@ -14,7 +14,7 @@ export function LandingHero() {
     <div class={classes.hero}>
       {/* ページを移ったときのフォーカス先 (#121。枠を出さないのは heroTitle で) */}
       <h1 class={classes.heroTitle} tabindex={-1}>
-        メモの一時置き場
+        溜まらないメモ帳
       </h1>
       <p class={classes.lead}>
         後で片付けるつもりのメモを、とりあえず置いておくアプリです。片付けたメモは簡単に消せて、消し忘れたメモも{" "}

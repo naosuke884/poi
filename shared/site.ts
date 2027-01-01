@@ -11,7 +11,7 @@ export const SITE_ORIGIN = "https://poinote.app";
  * トップ (ランディング) のタイトル。「poi」だけでは何のサービスか伝わらないので一言添える。
  * 「N 日で消えるメモ帳」にしないのは、処理したメモは自分で消す使い方と合わないため (HAY-233)
  */
-export const TOP_TITLE = `${SITE_NAME} - メモの一時置き場`;
+export const TOP_TITLE = `${SITE_NAME} - 溜まらないメモ帳`;
 
 /**
  * 板のタイトル。使っている本人には説明は要らず、noindex で検索結果にも出ないので、トップのように一言添えず
@@ -32,15 +32,15 @@ export const pageTitle = (name?: string) => (name ? `${name} | ${SITE_NAME}` : T
 export const SUB_PAGES = {
   "/docs/guide": {
     name: "使い方とよくある質問",
-    description: `${SITE_NAME} (メモの一時置き場) の使い方とよくある質問です。メモの書き方、メモが消えるしくみ、タグでの絞り込みを説明し、消えたメモは戻せるか、無料か、スマホで使えるかなどに答えます。`,
+    description: `${SITE_NAME} (溜まらないメモ帳) の使い方とよくある質問です。メモの書き方、メモが消えるしくみ、タグでの絞り込みを説明し、消えたメモは戻せるか、無料か、スマホで使えるかなどに答えます。`,
   },
   "/terms": {
     name: "利用規約",
-    description: `${SITE_NAME} (メモの一時置き場) の利用規約です。`,
+    description: `${SITE_NAME} (溜まらないメモ帳) の利用規約です。`,
   },
   "/privacy": {
     name: "プライバシーポリシー",
-    description: `${SITE_NAME} (メモの一時置き場) が取得する情報と、その使い方・保存・削除についての説明です。`,
+    description: `${SITE_NAME} (溜まらないメモ帳) が取得する情報と、その使い方・保存・削除についての説明です。`,
   },
 } as const satisfies Record<string, { name: string; description: string }>;
 
