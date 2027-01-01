@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { CONTACT_URL, X_URL } from "@/components/contact";
 import { act, createTestRouter, mount } from "@/lib/render-test";
 
 import { installDialogPolyfill } from "../../dialog-test";
@@ -152,6 +153,30 @@ describe("ユーザーメニュー", () => {
       item.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     });
     expect(menu().classList.contains(classes.flat)).toBe(false);
+  });
+});
+
+describe("ユーザーメニューの外部リンク (HAY-313)", () => {
+  beforeEach(() => renderMenu());
+
+  it("「問い合わせ」のすぐ後の「X」で、poi の X を新しいタブで開ける", async () => {
+    await openWithPointer();
+    const items = [...menu().querySelectorAll("[role=menuitem]")];
+    const contactIndex = items.findIndex((item) => item.textContent === "問い合わせ");
+    const x = items[contactIndex + 1];
+    expect(x?.textContent).toBe("X");
+    expect(x?.getAttribute("href")).toBe(X_URL);
+    expect(x?.getAttribute("target")).toBe("_blank");
+    expect(x?.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("「問い合わせ」はメールのリンクのまま、同じタブで開く", async () => {
+    await openWithPointer();
+    const contact = [...menu().querySelectorAll("[role=menuitem]")].find(
+      (item) => item.textContent === "問い合わせ",
+    );
+    expect(contact?.getAttribute("href")).toBe(CONTACT_URL);
+    expect(contact?.hasAttribute("target")).toBe(false);
   });
 });
 

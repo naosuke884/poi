@@ -263,10 +263,20 @@ export function MenuLink(props: { href: string; children: JSX.Element }) {
 }
 
 /** アプリの外 (mailto: など) への項目 */
-export function MenuAnchor(props: { href: string; children: JSX.Element }) {
+export function MenuAnchor(props: {
+  href: string;
+  /** 新しいタブで開く (外部のサイト) */
+  newTab?: boolean;
+  children: JSX.Element;
+}) {
   const item = useItemProps({});
   return (
-    <a href={props.href} {...item}>
+    <a
+      href={props.href}
+      target={props.newTab ? "_blank" : undefined}
+      rel={props.newTab ? "noopener noreferrer" : undefined}
+      {...item}
+    >
       <span class={classes.itemLabel}>{props.children}</span>
     </a>
   );

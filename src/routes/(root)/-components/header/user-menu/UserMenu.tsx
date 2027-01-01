@@ -3,7 +3,7 @@ import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 
 import { BottomLeftNotice } from "@/components/BottomLeftNotice";
 import { buttonClass } from "@/components/button-class";
-import { CONTACT_URL } from "@/components/contact";
+import { CONTACT_URL, X_URL } from "@/components/contact";
 import { useSessionState } from "@/lib/auth-client";
 import { readCachedUser } from "@/lib/session-cache";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
@@ -130,6 +130,9 @@ export function UserMenu() {
               <MenuLink href="/terms">利用規約</MenuLink>
               <MenuLink href="/privacy">プライバシーポリシー</MenuLink>
               <MenuAnchor href={CONTACT_URL}>問い合わせ</MenuAnchor>
+              <MenuAnchor href={X_URL} newTab>
+                X
+              </MenuAnchor>
               <MenuDivider />
               <Show when={offline()}>
                 <MenuLabel>オフライン (ログアウトはオンラインで)</MenuLabel>
