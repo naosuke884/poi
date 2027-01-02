@@ -1,16 +1,6 @@
 #!/usr/bin/env node
-// Checks placement under src/ against the route-colocation rules (no dependencies).
-//
 //   node .claude/skills/route-colocation/scripts/check-placement.mjs            check everything
 //   node .claude/skills/route-colocation/scripts/check-placement.mjs <file>...  explain those files' users and placement
-//
-// Checks:
-//   1. Each piece's placement matches where the files importing it live (the table in SKILL.md)
-//   2. Every .ts / .tsx in src/routes outside -components / -lib is a page: a module with a default export
-//      that src/router.tsx imports (the route table)
-//   3. Relative / @/ imports, import() and vi.mock point to existing files
-//   4. src/... paths written in comments etc. exist (src, worker, shared, config files)
-// Imports are resolved from how the path is written (./ ../ @/ only; extensions and index are filled in).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,26 +19,22 @@ function walk(dir, out = []) {
 }
 
 const SKIP = new Set(["src/vite-env.d.ts"]);
-// The route table: it imports every page and the root layout, and wires route pieces into routes
 const ROUTER = "src/router.tsx";
 const srcFiles = walk(join(ROOT, "src")).filter((f) => /\.(tsx?|css)$/.test(f) && !SKIP.has(f));
-// テスト用の部品 (`*-test.ts(x)`。worker/d1-test.ts と同じ名付け) もテスト側として扱う
 const isTest = (f) => /(\.test|-test)\.tsx?$/.test(f);
 const isCode = (f) => /\.tsx?$/.test(f);
-
-// --- Resolving imports ---
 
 const EXTS = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"];
 function resolveSpec(from, spec) {
   let base;
   if (spec.startsWith("./") || spec.startsWith("../")) base = posix.join(posix.dirname(from), spec);
   else if (spec.startsWith("@/")) base = `src/${spec.slice(2)}`;
-  else return undefined; // packages, @shared/, etc. are out of scope
+  else return undefined;
   for (const ext of EXTS) {
     const p = base + ext;
     if (existsSync(join(ROOT, p)) && statSync(join(ROOT, p)).isFile()) return p;
   }
-  return null; // unresolved
+  return null;
 }
 
 const IMPORT_RE = [
@@ -58,7 +44,7 @@ const IMPORT_RE = [
   { re: /\bvi\.mock\(\s*["']([^"']+)["']/g, kind: "vi.mock" },
 ];
 
-const importers = new Map(); // target → set of files importing it (vi.mock not counted)
+const importers = new Map();
 const unresolved = [];
 for (const f of srcFiles.filter(isCode)) {
   const text = readFileSync(join(ROOT, f), "utf8");
@@ -77,26 +63,18 @@ for (const f of srcFiles.filter(isCode)) {
   }
 }
 
-// --- Classifying places ---
-// A "place" is one of:
-//   { kind: "route", dir }  a route directory inside src/routes (pieces go in its -components / -lib)
-//   { kind: "shared" }      src/components / src/lib
-//   { kind: "entry" }       directly under src/ (next to main.tsx)
-
 const isRouteFile = (f) => {
   if (!f.startsWith("src/routes/") || !isCode(f) || isTest(f)) return false;
   if (f.split("/").some((s) => s.startsWith("-"))) return false;
   return true;
 };
 
-// The place of a file seen as a user
 function userPlace(f) {
   if (f.startsWith("src/components/") || f.startsWith("src/lib/")) return { kind: "shared" };
   if (f.startsWith("src/routes/")) {
     const segs = f.split("/");
     const dash = segs.findIndex((s) => s.startsWith("-"));
     if (dash >= 0) return { kind: "route", dir: segs.slice(0, dash).join("/") };
-    // Pages: index maps to its directory, <name>.tsx to <name>/ (it becomes <name>/index.tsx once it has pieces)
     const name = segs.at(-1).replace(/\.tsx?$/, "");
     const dir = segs.slice(0, -1).join("/");
     return { kind: "route", dir: name === "index" ? dir : `${dir}/${name}` };
@@ -104,7 +82,6 @@ function userPlace(f) {
   return { kind: "entry" };
 }
 
-// Where a piece currently lives (and whether in -components or -lib)
 function homeOf(f) {
   if (f.startsWith("src/components/")) return { kind: "shared", sub: "components" };
   if (f.startsWith("src/lib/")) return { kind: "shared", sub: "lib" };
@@ -126,22 +103,20 @@ function commonDir(dirs) {
   return out.join("/");
 }
 
-// The place of user u as seen from piece f. The route table wires a route's pieces into that route
-// (RootLayout / NotFound for (root), the board's data for /board), so for a piece inside a route it
-// counts as that route; it never pulls the piece out into src/components / src/lib
+// ルートの表を別の使う側として数えないのは、表がすべてのルートの部品をそれぞれのルートにつなぐので、
+// 数えるとそれらがすべて src/components / src/lib へ追い出されるため
 function userPlaceFor(u, f) {
   const home = homeOf(f);
   if (u === ROUTER && home?.kind === "route") return { kind: "route", dir: home.dir };
   return userPlace(u);
 }
 
-// Decide where a piece belongs from its set of users
 function expectedPlace(users, f) {
   const places = users.map((u) => userPlaceFor(u, f));
-  if (places.some((p) => p.kind === "shared")) return { kind: "shared" }; // src/components / src/lib cannot import from routes
+  if (places.some((p) => p.kind === "shared")) return { kind: "shared" };
   const routes = places.filter((p) => p.kind === "route");
   if (routes.length === 0) return { kind: "entry" };
-  if (routes.length < places.length) return { kind: "shared" }; // both main.tsx and routes
+  if (routes.length < places.length) return { kind: "shared" };
   const dir = commonDir(routes.map((p) => p.dir));
   if (dir === "src/routes" || !dir.startsWith("src/routes/")) return { kind: "shared" };
   return { kind: "route", dir };
@@ -156,7 +131,6 @@ const describe = (p, sub) =>
 
 const samePlace = (a, b) => a.kind === b.kind && (a.kind !== "route" || a.dir === b.dir);
 
-// 使う側が 1 つのルートだけになっても src/components / src/lib に置いたままにするもの (SKILL.md の "Kept shared by design")
 const SHARED_BY_DESIGN = new Set([
   "src/lib/api.ts",
   "src/components/Tooltip.tsx",
@@ -169,7 +143,6 @@ function check(f) {
   const users = all.filter((u) => !isTest(u));
   if (!home || isTest(f) || isRouteFile(f)) return { f, users, skip: true };
   if (f.endsWith(".css")) {
-    // CSS lives in the same folder as the component using it
     const bad = users.filter((u) => posix.dirname(u) !== posix.dirname(f));
     return {
       f,
@@ -178,7 +151,7 @@ function check(f) {
     };
   }
   if (users.length === 0) {
-    if (home.kind === "entry") return { f, users, skip: true }; // main.tsx etc.
+    if (home.kind === "entry") return { f, users, skip: true };
     return {
       f,
       users,
@@ -195,8 +168,6 @@ function check(f) {
     problem: `belongs in ${describe(want, home.sub)} (currently ${describe(home, home.sub)})`,
   };
 }
-
-// --- Explaining individual files ---
 
 const args = process.argv.slice(2);
 if (args.length > 0) {
@@ -220,8 +191,6 @@ if (args.length > 0) {
   process.exit(0);
 }
 
-// --- Checking everything ---
-
 const problems = { placement: [], stray: [], unresolved, stale: [] };
 
 for (const f of srcFiles) {
@@ -238,7 +207,6 @@ for (const f of srcFiles.filter(isRouteFile)) {
     );
 }
 
-// src/... paths written in comments etc.
 const TEXT_ROOTS = ["src", "worker", "shared"].filter((d) => existsSync(join(ROOT, d)));
 const textFiles = [
   ...TEXT_ROOTS.flatMap((d) => walk(join(ROOT, d))),
@@ -246,13 +214,11 @@ const textFiles = [
     (n) => /\.(ts|mts|js|mjs|json|jsonc)$/.test(n) && !n.includes("lock"),
   ),
 ].filter((f) => /\.(tsx?|mts|m?js|jsonc?|css)$/.test(f) && !SKIP.has(f));
-// src/... and the (group)/... form that omits src/routes/
 const PATH_RE = /(?<![\w@/.-])(?:src\/[\w()$./-]*[\w)]|\([\w-]+\)\/[\w()$./-]*\.(?:tsx?|css)\b)/g;
 for (const f of textFiles) {
   const lines = readFileSync(join(ROOT, f), "utf8").split("\n");
   lines.forEach((line, i) => {
     for (const m of line.matchAll(PATH_RE)) {
-      // Strip a trailing . and closing parens outside the path (e.g. "(src/lib/x.ts)")
       let p = m[0];
       const count = (s, c) => s.split(c).length - 1;
       while (/[.)]$/.test(p) && (p.endsWith(".") || count(p, ")") > count(p, "(")))

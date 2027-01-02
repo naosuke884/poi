@@ -1,12 +1,6 @@
 FROM node:26-bookworm-slim
 
-# このコンテナは「実行環境」専用。Claude Code・git・gh・エディタはホストで動かし、
-# ビルド・テスト・dev サーバーだけをここで動かす(ホストからは dx コマンドで実行する。
-# ~/.local/bin/dx)。ソース(このリポジトリ)はホストと同じ絶対パスに bind mount する(WORKSPACE。dev-container/.env で渡す)
-#
-# python3 は npm パッケージのビルドスクリプトなど用。python-is-python3 で `python` でも
-# 呼べるようにし、追加パッケージは下で作る ~/.venv に入れる(システムの pip は
-# PEP 668 で使えないため python3-pip は入れない)
+# python3-pip を入れないのは、システムの pip が PEP 668 で使えないため(追加パッケージは下で作る ~/.venv に入れる)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git ca-certificates curl \
         python3 python3-venv python-is-python3 \
@@ -20,26 +14,20 @@ RUN userdel -r node || true \
     && useradd -m -u 1000 -g dev-container -s /bin/bash dev-container
 
 # ソースはホストと同じ絶対パスに bind mount する。エラーやスタックトレースに出るパスが
-# ホストと一致し、ホストの Claude Code やエディタがそのまま開けるようにするため。
-# マウントポイントを dev-container 所有で作っておく
+# ホストと一致し、ホストの Claude Code やエディタがそのまま開けるようにするため
 ARG WORKSPACE
 RUN mkdir -p ${WORKSPACE} && chown dev-container:dev-container ${WORKSPACE}
 WORKDIR ${WORKSPACE}
 
 # named volume にするディレクトリ。volume の初回作成時にイメージ側の所有権がコピーされるよう、
 # 先に dev-container 所有で作っておく
-# - ~/.config: wrangler のログイン状態(~/.config/.wrangler)や cloudflare / e2e の設定
-# - ~/.cache/pip, ~/.npm: 全 dev コンテナで共有するキャッシュ
-# - ~/.cache/ms-playwright: Playwright の Chromium(版は package-lock.json で決まる。compose.yml 参照)
 RUN mkdir -p /home/dev-container/.config \
         /home/dev-container/.cache/pip /home/dev-container/.cache/ms-playwright \
         /home/dev-container/.npm \
     && chown -R dev-container:dev-container /home/dev-container/.config \
         /home/dev-container/.cache /home/dev-container/.npm
 
-# Playwright(playwright test・e2e・verifying-in-app)はコンテナ内で Chromium を起動するので、
-# その実行に要るシステムライブラリを入れる。入れるのは OS のパッケージの一覧だけで、版による違いは
-# ほとんど無いので版は固定しない(ブラウザ本体は package-lock.json の版を ms-playwright volume に入れる)
+# 版を固定しないのは、入れるのは OS のパッケージの一覧だけで、版による違いがほとんど無いため
 RUN npx -y playwright-core install-deps chromium \
     && rm -rf /var/lib/apt/lists/* /root/.npm
 

@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# dev サーバー (npm run dev = vite + Cloudflare プラグイン、:5173) をバックグラウンドで常駐させる。
-# ターミナルやエージェントのセッションが終わっても止まらず、落ちたら 2 秒後に起動し直す。
-# dev container の起動時 (docker-compose.yml の command) からも呼ぶ想定で、何度実行しても安全。
-#
 #   scripts/dev-server.sh start    # 起動 (既に応答していれば何もしない)
 #   scripts/dev-server.sh stop     # 止める (このスクリプトで起動したものだけ)
 #   scripts/dev-server.sh restart
@@ -12,19 +8,17 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-PORT=5173 # vite.config.ts の server.port と同じ (strictPort)
+PORT=5173
 LOG="${DEV_SERVER_LOG:-/tmp/poi-dev-server.log}"
 PIDFILE="${DEV_SERVER_PIDFILE:-/tmp/poi-dev-server.pid}"
 
-# 応答するか (vite は起動していても workerd が落ちるとリクエストが返らなくなるので、プロセスではなく HTTP で見る)
+# プロセスではなく HTTP で見るのは、vite が起動していても workerd が落ちるとリクエストが返らなくなるため
 responding() {
   curl -s -o /dev/null --max-time 3 "http://localhost:${PORT}/"
 }
 
-# 常駐ループの $0。PIDFILE の pid が本当にこのループかを確かめる目印にする
 SUPERVISOR_NAME=poi-dev-server
 
-# このスクリプトで起動した常駐ループ (プロセスグループのリーダー) の pid。無ければ空。
 # コンテナを再起動すると /tmp の PIDFILE は残ったまま pid だけ別のプロセスに再利用されうるので、生存だけでなく中身も見る
 supervisor_pid() {
   local pid
@@ -47,8 +41,8 @@ start() {
     echo "[dev-server] node_modules が無いので npm ci します" | tee -a "$LOG"
     npm ci >>"$LOG" 2>&1
   fi
-  # setsid で新しいプロセスグループにして、呼び出し元のセッション終了 (SIGHUP) の影響を受けないようにする。
-  # stop ではこのグループ (npm → vite → workerd) をまとめて止める
+  # setsid で新しいプロセスグループにしないと、呼び出し元のセッション終了 (SIGHUP) で止まり、
+  # stop でグループ (npm → vite → workerd) をまとめて止めることもできない
   setsid bash -c '
     while :; do
       echo "[dev-server] $(date -Is) starting npm run dev"
@@ -78,13 +72,12 @@ stop() {
     rm -f "$PIDFILE"
     return 0
   fi
-  # グループごと止める (ループ本体・npm・vite・workerd)。他の node / workerd には触らない。
   # 別ユーザー (コンテナ起動時の root など) が起動したものは止められないので、黙って成功扱いにしない
   if ! kill -TERM -- "-${pid}"; then
     echo "failed to stop dev server (pid ${pid}); it may have been started by another user" >&2
     return 1
   fi
-  # ループ本体は TERM ですぐ死ぬので、vite / workerd の終了はグループ全体が消えたかで待つ
+  # ループ本体ではなくグループ全体が消えたかで待つのは、ループ本体は TERM ですぐ死ぬため
   for _ in $(seq 1 10); do
     kill -0 -- "-${pid}" 2>/dev/null || break
     sleep 1

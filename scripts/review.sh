@@ -1,10 +1,6 @@
 #!/bin/sh
-# push するコミットの差分を AI にレビューさせ、重大な指摘があれば非 0 で終わる。
-# lefthook の pre-push から、git の pre-push フックと同じ標準入力
-# (`<local ref> <local sha> <remote ref> <remote sha>` の行)を受け取って呼ばれる。
-#
-# git はホストで動くので、このスクリプトもホストで動く。ホストに Node や jq が無くても動くよう、
-# POSIX sh と git だけで書く(timeout コマンドも macOS には無いので使わない)。
+# ホストで動くので、ホストに Node や jq が無くても動くよう、POSIX sh と git だけで書く
+# (timeout コマンドも macOS には無いので使わない)。
 set -eu
 
 cd "$(git rev-parse --show-toplevel)"
@@ -26,7 +22,6 @@ trap 'rm -rf "$tmp"' EXIT INT TERM
 
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ -n "$local_sha" ] || continue
-  # ブランチの削除は、レビューするコードが無い
   [ "$local_sha" = "$ZERO_SHA" ] && continue
 
   if [ "$remote_sha" != "$ZERO_SHA" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
@@ -60,7 +55,6 @@ prompt='標準入力は、git push しようとしているコミットのメッ
 
 echo "review: push する差分を AI がレビューしています(数分かかります)..." >&2
 
-# AI を呼ぶのはここだけ。読み取りの道具だけを渡す。
 # プロジェクトの設定(.claude/settings.json)を読ませないのは、その SessionStart のフックやプラグインを
 # レビューのたびに動かさないため
 claude -p "$prompt" \
@@ -71,7 +65,6 @@ claude -p "$prompt" \
   <"$tmp/diff" >"$tmp/out" 2>"$tmp/err" &
 pid=$!
 
-# timeout コマンドの代わり。時間切れなら claude を止め、印のファイルを残す
 (
   sleep "$TIMEOUT_SECONDS"
   touch "$tmp/timed_out"

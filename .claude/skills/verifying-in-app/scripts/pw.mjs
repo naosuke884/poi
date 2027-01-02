@@ -1,13 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 
-// Headless browser for poi, launched inside the dev container.
-//
-// Uses the project's own playwright-core (node_modules), so its version always matches the Chromium
-// in ~/.cache/ms-playwright (the ms-playwright volume). If launch fails because that Chromium is missing
-// after a Playwright upgrade, run `npx playwright install chromium` (through dx from the host) once.
-// The browser runs in this container, so http://localhost:5173 and cookies for "localhost" work as-is.
-//
 // CLI (quick screenshot):
 //   node .claude/skills/verifying-in-app/scripts/pw.mjs <url> <out.png> [--state state.json] [--width 1280] [--height 800] [--full]
 //

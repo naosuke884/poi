@@ -1,14 +1,7 @@
 #!/usr/bin/env node
-// Signs a fixed local test user into poi without Google OAuth.
-//
-// Inserts the user (once) and a fresh session row into the LOCAL D1 (.cloudflare/state), then signs
-// the session token with BETTER_AUTH_SECRET from .dev.vars the same way Better Auth does
-// (HMAC-SHA256, base64, "<token>.<sig>", URL-encoded) so the worker's getSession accepts it.
-//
 //   node .claude/skills/verifying-in-app/scripts/seed-session.mjs [--email a@example.com] [--name "Test"] [--out state.json]
 //
-// Prints the Cookie header value on stdout. With --out, also writes a Playwright storageState file.
-// Never touches remote D1 (always passes --local). Must run from the repository root.
+// Must run from the repository root.
 import { execFileSync } from "node:child_process";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -34,12 +27,12 @@ if (!secret) {
 }
 
 const q = (s) => `'${String(s).replaceAll("'", "''")}'`;
-// Better Auth ids/tokens are 32 alphanumeric chars; any unique string works
+// Better Auth の id の形に合わせないのは、一意な文字列なら何でも通るため
 const rand = () => randomBytes(24).toString("base64url").replace(/[-_]/g, "").slice(0, 32);
 const userId = `local-${createHash("sha256").update(values.email).digest("hex").slice(0, 26)}`;
 const token = rand();
 const now = Date.now();
-const expiresAt = now + 7 * 24 * 60 * 60 * 1000; // Better Auth's default session lifetime
+const expiresAt = now + 7 * 24 * 60 * 60 * 1000;
 
 const sql = [
   `INSERT OR IGNORE INTO user (id, name, email, email_verified, created_at, updated_at)

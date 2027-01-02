@@ -1,7 +1,3 @@
-# poi の実行環境。Claude Code・git・gh・エディタはホストで動かし、ここではビルド・テスト・
-# dev サーバーだけを動かす。ホストからは `dx <command>` で実行する
-# (dx はリポジトリの dev-container/compose.yml を見つけて dev サービスに exec する)。
-#
 # マシンごとの値(ソースの絶対パス WORKSPACE、秘密の値)は同じディレクトリの .env に置く
 # (compose が自動で読む。git に載せない)。例は .env.example
 #
@@ -17,28 +13,24 @@ services:
       args:
         WORKSPACE: ${WORKSPACE:?dev-container/.env に WORKSPACE(このリポジトリの絶対パス)を書く}
     init: true
-    # dev サーバー(:5173)を常駐させる(scripts/dev-server.sh。落ちても自動で起動し直す)
     command: bash -c 'scripts/dev-server.sh start || true; exec sleep infinity'
     working_dir: ${WORKSPACE}
     volumes:
-      # ソース(このリポジトリ)を、ホストと同じ絶対パスに mount する(Dockerfile 参照)
       - ..:${WORKSPACE}
       # .git は読み取り専用で重ねる。.git/hooks や .git/config はホストの git が実行・解釈するので、
       # コンテナの中で動くコード(依存の install スクリプトなど)に書き換えさせない。git の読み取りはできる
       - ../.git:${WORKSPACE}/.git:ro
-      # リポジトリの外の作業データ(<repo>/data。ワークスペースの data/ は gitignore 済み)
       - ../../data:${WORKSPACE}/data
-      - config:/home/dev-container/.config # wrangler のログイン状態など
-      - venv:/home/dev-container/.venv # pip install したパッケージを再ビルド後も残す
-      # Playwright の Chromium(e2e・verifying-in-app が dev の中で起動する)。版は package-lock.json の Playwright の版で決まり、
-      # 上げたら入れ直す: e2e は `dx npx e2e-web install chromium`、verifying-in-app は `dx npx playwright-core install chromium`
+      - config:/home/dev-container/.config
+      - venv:/home/dev-container/.venv
+      # Playwright を上げたら入れ直す: e2e は `dx npx e2e-web install chromium`、verifying-in-app は `dx npx playwright-core install chromium`
       - ms-playwright:/home/dev-container/.cache/ms-playwright
-      - pip-cache:/home/dev-container/.cache/pip # pip のキャッシュ(全 dev コンテナで共有)
-      - npm-cache:/home/dev-container/.npm # npm のキャッシュ(全 dev コンテナで共有)
-    ports: # すべて 127.0.0.1 に限定(LAN には公開しない)
-      - "127.0.0.1:3000:3000" # 汎用 dev サーバ
-      - "127.0.0.1:5173:5173" # vite dev
-    shm_size: 1gb # Chromium の /dev/shm 不足クラッシュ回避(既定の 64MB では足りないことがある)
+      - pip-cache:/home/dev-container/.cache/pip
+      - npm-cache:/home/dev-container/.npm
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:5173:5173"
+    shm_size: 1gb # 既定の 64MB では Chromium が /dev/shm の不足で落ちることがある
     environment:
       TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:?dev-container/.env に TYPESAFE_API_KEY を書く}
 
