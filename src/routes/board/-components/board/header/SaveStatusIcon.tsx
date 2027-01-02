@@ -19,18 +19,11 @@ import classes from "./SaveStatusIcon.module.css";
 const OFFLINE_SAVE_MESSAGE = "オフラインです。オンライン復帰後に再保存してください";
 
 /**
- * ヘッダーに出す板の保存状態 (雲のアイコンのみ、説明は Tooltip)。
- * 雲+チェック = 保存済み、雲 = 未保存、雲+↑ = 保存中、雲に斜線 = オフライン、雲+! = 失敗。
- * 閲覧のみ (state が null) のときはアイコンを出さない。offline / error はクリックで再試行。
- * 今の状態の文言は隠しテキストで添える (読み上げの対象にはなるが、変わるたびには読まない)。
- *
- * 変化の読み上げは意味のあるものだけにする (#113、nextSaveAnnouncement)。入力のたびに
- * 「未保存の変更があります」→「保存中…」→「保存済み」と読むと割り込みが続くため。
- * オフライン / エラーは role="alert" で割り込んで伝え、そこから戻って保存できたら role="status" で「保存済み」と読む。
- * どちらのライブリージョンも中身が空のときも残しておく (中身と同時に挿入すると読み上げられないことが多い)
+ * 変化をすべて読まないのは、入力のたびに「未保存の変更があります」→「保存中…」→「保存済み」と読むと
+ * 割り込みが続くため (#113)。
+ * 空のときにライブリージョンを外さないのは、中身と同時に挿入すると読み上げられないことが多いため
  */
 export function SaveStatusIcon(props: { state: SaveState | null }) {
-  // 前の状態の読み上げ文言から次を決める
   const announcement = createMemo((prev?: SaveAnnouncement) =>
     props.state
       ? nextSaveAnnouncement(
@@ -49,7 +42,6 @@ export function SaveStatusIcon(props: { state: SaveState | null }) {
   );
 }
 
-/** offline / error の文言 (ツールチップ・隠しテキスト・読み上げで共通)。それ以外は null */
 function problemLabel(state: SaveState): string | null {
   switch (state.status) {
     case "offline":
@@ -67,8 +59,7 @@ const STATUS_LABEL: Record<"saved" | "dirty" | "saving", string> = {
   saving: "保存中…",
 };
 
-// 状態ごとに分けず、押せない状態 (Status) と押せる状態 (RetryStatus) の 2 つで描き分ける:
-// 状態ごとに作り直すと、保存のたびにツールチップの対象が作り直され、マウスを載せて出ていたツールチップが消える
+// 状態ごとに描き分けないのは、保存のたびにツールチップの対象が作り直され、マウスを載せて出ていたツールチップが消えるため
 function Inner(props: { state: SaveState }) {
   return (
     <Switch>
@@ -117,7 +108,6 @@ function StatusIcon(props: { status: SaveStatus }) {
   );
 }
 
-// クリックできない状態 (saved / dirty / saving)
 function Status(props: { label: string; color: "gray" | "primary"; children: JSX.Element }) {
   return (
     <>
@@ -133,7 +123,6 @@ function Status(props: { label: string; color: "gray" | "primary"; children: JSX
   );
 }
 
-// クリックで再試行する状態 (offline / error)。ボタンの役割はそのまま (role を上書きしない)
 function RetryStatus(props: {
   label: string;
   color: "orange" | "red";

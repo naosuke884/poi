@@ -3,7 +3,6 @@
   align-items: center;
 }
 
-/* クリックできない状態のアイコン。再試行のボタン (IconButton size="sm") と同じ 22px 四方に置く */
 .icon {
   display: inline-flex;
   flex: none;
@@ -17,7 +16,6 @@
   user-select: none;
 }
 
-/* 保存済み / 未保存はアイコンの灰色 */
 .gray {
   color: var(--poi-color-icon);
 }

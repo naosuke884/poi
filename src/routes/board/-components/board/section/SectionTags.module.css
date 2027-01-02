@@ -1,10 +1,6 @@
-/* タグを選ぶ欄。最前面 (top layer) に出す (useTopLayerPanel。置く位置の CSS 変数もそこで入れる)。
-   popover の既定 (画面の中央・枠線・余白・Canvas の色) は消す。見た目は中の .panel が持つ。
-   マウスで操作する端末では、上の行の右端 (タグの札のある側) の下に浮かせるポップオーバー。
-   幅は上の行の幅まで。下に場所が無ければ上に開く (data-placement)。それでも入力欄と数行は見せる */
 .popover {
   position: fixed;
-  /* top layer の無いブラウザ (と、重なりを z-index で判断する axe) 向けに、右下の追加ボタン (Affix, 200) より上にする */
+  /* top layer に任せきらないのは、top layer の無いブラウザと、重なりを z-index で判断する axe のため */
   z-index: 250;
   inset: var(--panel-top, auto) var(--panel-right, 0px) auto auto;
   display: flex;
@@ -24,7 +20,6 @@
   bottom: var(--panel-bottom, auto);
 }
 
-/* 本文の上に重ねるので、面と影で浮いて見せる */
 .panel {
   display: flex;
   flex-direction: column;
@@ -36,19 +31,16 @@
   box-shadow: var(--poi-shadow-lg);
 }
 
-/* 指で操作する端末では、画面の下から出すシート。上の行に添えないのは、ソフトキーボードが出ると
-   上の行ごと持ち上げてもキーボードとヘッダーの間に入りきらないため。
-   .popover は見えている範囲を覆って後ろを暗くし (押すと閉じる)、シート (.panel) をその下端に置く。
-   下端はキーボードの上端 (--keyboard-inset。dvh はキーボードでは縮まない) に合わせ、上は見えている範囲に収める。
-   キーボードが閉じているときだけ、下の安全領域 (ホームバー) のぶん内側を空ける。
-   暗くする色は ::backdrop にそろえて変数にしない */
+/* 指で操作する端末で上の行に添えないのは、ソフトキーボードが出ると、上の行ごと持ち上げてもキーボードと
+   ヘッダーの間に入りきらないため。
+   下端を dvh で決めないのは、dvh はキーボードでは縮まないため。
+   暗くする色を変数にしないのは、::backdrop にそろえるため */
 @media (pointer: coarse) {
   .popover,
   .popover[data-placement="top"] {
     inset: 0 0 var(--keyboard-inset, 0px) 0;
     justify-content: flex-end;
     width: auto;
-    /* popover の既定の高さ (中身に合わせる) をやめ、上下の端まで伸ばす */
     height: auto;
     max-height: none;
     background: rgb(0 0 0 / 0.4);
@@ -61,7 +53,6 @@
   }
 }
 
-/* 付いているタグと入力欄の枠。入力欄は残りの幅を使い、入りきらなければタグの下へ折り返す */
 .field {
   display: flex;
   flex: none;
@@ -73,8 +64,7 @@
   background: var(--poi-color-surface-hover);
 }
 
-/* 探す / 作る入力欄。枠は .field が持つので、入力欄そのものは素の文字だけにする。
-   文字は 16px にする (それより小さいと iOS がフォーカス時に画面を拡大する) */
+/* 文字を 16px より小さくしないのは、iOS がフォーカス時に画面を拡大するため */
 .search {
   flex: 1 1 8em;
   min-width: 0;
@@ -87,7 +77,6 @@
   font: inherit;
   font-size: 1rem;
 }
-/* 入力欄の枠を描かない代わりに、フォーカスは .field の枠で見せる */
 .field:focus-within {
   box-shadow: inset 0 0 0 2px var(--poi-color-primary);
 }
@@ -95,7 +84,6 @@
   color: var(--poi-color-placeholder);
 }
 
-/* 一覧。タグが多ければこの中だけをスクロールする */
 .list {
   flex: 1;
   margin: 0;
@@ -105,13 +93,11 @@
   list-style: none;
 }
 
-/* 一覧の 1 行: 選ぶボタン (行の幅いっぱい) と、右端の「…」 */
 .row {
   display: flex;
   align-items: center;
   border-radius: var(--poi-radius-sm);
 }
-/* 入力欄の Enter で実行する行。マウスのホバーと同じ面で見せる */
 .row[data-active] {
   background: var(--poi-color-surface-hover);
 }
@@ -121,7 +107,6 @@
   }
 }
 
-/* 選ぶボタン。押しやすい高さ (36px) を取る */
 .option {
   display: flex;
   flex: 1;
@@ -142,32 +127,27 @@
 .option:disabled {
   cursor: default;
 }
-/* シート (指で操作する端末) では、行を指で押しやすい高さ (44px) にする */
 @media (pointer: coarse) {
   .option {
     min-height: 44px;
   }
 }
-/* 付いているタグの行の印 (チェック)。行の右に寄せる */
 .option > svg:last-child {
   flex: none;
   margin-inline-start: auto;
   color: var(--poi-color-primary-strong);
-  /* 細い線だと目に入らないので太くする */
+  /* 細い線にしないのは、目に入らないため */
   stroke-width: 3;
 }
-/* 付いているタグは、札をその文字の色で縁取って太字にし、チェックを添える */
 .option[aria-pressed="true"] .pill {
   box-shadow: 0 0 0 2px var(--poi-tag-text);
   font-weight: 700;
 }
-/* 新しく作る行の + */
 .option > svg:first-child {
   flex: none;
   color: var(--poi-color-text-muted);
 }
 
-/* タグの札 (Notion のセレクトの札の形)。どのタグも同じ灰色で、名前の前にそのタグのアイコン */
 .pill {
   composes: sm from "../../../../../components/typography.module.css";
   display: inline-flex;
@@ -181,7 +161,6 @@
   color: var(--poi-tag-text);
   overflow-wrap: anywhere;
 }
-/* 上の欄の札は、外す × のぶん右の余白を詰める */
 .pill > svg {
   flex: none;
 }
@@ -189,7 +168,6 @@
   padding-inline-end: 0;
 }
 
-/* 付いているタグを外す × (上の欄の札の中) */
 .pillRemove {
   display: inline-flex;
   flex: none;
@@ -205,7 +183,6 @@
   cursor: pointer;
 }
 
-/* 行の右端の「…」(名前の変更と削除)。ホバーのある端末では、その行にポインタがあるときだけ見せる (Notion と同じ) */
 .more {
   display: inline-flex;
   flex: none;
@@ -230,7 +207,6 @@
   }
 }
 
-/* 「…」で開いた行: 名前の入力欄と、削除 (や削除の確認) */
 .editRow {
   flex-wrap: wrap;
   gap: 6px;

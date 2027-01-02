@@ -1,4 +1,3 @@
-/* 編集に切り替えられる表示: キーボードでフォーカスしたときだけ枠を出す (クリックでは出さない) */
 .editable {
   border-radius: var(--poi-radius-sm);
   cursor: text;
@@ -11,12 +10,7 @@
   outline-offset: 4px;
 }
 
-/* 要素ごとの見た目は共通の .prose (利用規約などの本文と同じ) を土台に、以下でメモ向けに詰める。
-   composes にするのは、.prose の規則をこのファイルの規則より必ず前に置くため (どちらも詳細度が同じ規則が多く、
-   class を並べるだけだと読み込み順で勝ち負けが変わる)。
-   ユーザーが書いた内容なので、長い URL や区切りの無い文字列でも板の幅で折り返す。
-   flow-root: 先頭の要素の上の余白 (先頭の空行。下の data-blank-lines) を外へ相殺させず、この中に収める。
-   行間は日本語向けに広め。エディタ (SectionEditor.module.css) と同じ値にする (違うと切り替えで高さが変わる) */
+/* .prose の class を並べるだけにしないのは、どちらも詳細度が同じ規則が多く、読み込み順で勝ち負けが変わるため */
 .root {
   composes: prose from "../../../../../components/prose.module.css";
   overflow-wrap: anywhere;
@@ -25,9 +19,7 @@
   line-height: 1.7;
 }
 
-/* 入れ子の中の先頭 / 末尾 (箇条書きの中の段落など) の余白を消す。.prose にも同じ規則があるが、ここにも書く:
-   以下の規則 (空行の margin-top など) はこれと同じ詳細度で、後に書いて勝たせている。.prose の規則だけだと、
-   CSS の読み込み順によっては以下の規則より後になり、そちらが勝ってしまう */
+/* .prose の同じ規則に任せないのは、CSS の読み込み順によっては以下の規則より後になり、そちらが勝つため */
 .root :first-child {
   margin-top: 0;
 }
@@ -35,16 +27,12 @@
   margin-bottom: 0;
 }
 
-/* Markdown 表示の最後の要素の下マージンを消し、エディタに切り替わったときの高さの差を小さくする */
 .root > :last-child {
   margin-bottom: 0;
 }
 
-/* 見出しの上の余白: prose は h1 で 48px (1.5 * xl) など文書向けに大きいので、メモ向けに詰める
-   (エディタの見出し行の padding-top と同じ)。セクション先頭の見出しはカードの上の行の直後なので余白なし。
-   行の高さと下の余白はエディタに合わせる: prose は見出しごとの line-height (h1 1.3 〜 h6 1.5) と
-   下マージン (xs) を付けるが、エディタの見出し行は本文の 1.7 を継承して下の余白も無い
-   (違うと表示と編集を切り替えるたびに見出しより下の行が上下に動く。issue #117) */
+/* prose の見出しごとの line-height と下マージンにしないのは、エディタの見出し行は本文の 1.7 を継承して
+   下の余白も無く、表示と編集を切り替えるたびに見出しより下の行が上下に動くため (issue #117) */
 .root :where(h1, h2, h3, h4, h5, h6) {
   margin-top: var(--poi-space-md);
   margin-bottom: 0;
@@ -54,16 +42,9 @@
   margin-top: 0;
 }
 
-/* 見出しの 1 行目の折り返し幅をエディタに合わせる: エディタの見出し行は記号 (`## `) が隠れずに幅を取るので、
-   1 行目に入る文字が記号の幅だけ少ない (2 行目からは行頭から全幅)。そのままだと狭い画面では長い見出しが
-   表示より 1 行多く折り返し、切り替えるたびに下の行が上下に動く。
-   addHeadingMarks が付けた記号の文字列を、見えない float として 1 行目の右端に置く。
-   見出しと同じフォント・大きさの同じ文字なので幅はエディタの記号とぴったり同じで、float の高さも見出しの 1 行ぶん
-   (2 行目以降は全幅のまま)。見出しの文字の位置 (左端) も見た目も変わらない。
-   記号を左の余白へはみ出させてエディタ側を合わせる手もあるが、h2 以下の記号 (33 〜 64px) はスマホの
-   左の余白 (32px) に収まらない。
-   flow-root: 本文が空の見出し (`## `) でも float を中に収め、エディタと同じく 1 行ぶんの高さにする
-   (収めないと高さ 0 の見出しから float がはみ出し、次の行を狭める) */
+/* 記号を左の余白へはみ出させてエディタ側を合わせないのは、h2 以下の記号 (33 〜 64px) はスマホの
+   左の余白 (32px) に収まらないため。
+   float を外へはみ出させないのは、本文が空の見出し (`## `) では高さ 0 の見出しから float がはみ出し、次の行を狭めるため */
 .root :where(h1, h2, h3, h4, h5, h6)[data-heading-mark] {
   display: flow-root;
 }
@@ -74,10 +55,6 @@
   white-space: pre;
 }
 
-/* 段落・箇条書きの上下の余白 (prose は p の下に lg と ul / ol の下に md、ブラウザは ul / ol の上に 1em) も消す。
-   ブロックの間の余白はエディタと同じく、元テキストにある空行のぶんだけ空ける (下の data-blank-lines)。
-   段落の直後の見出しも、見出しの上の余白だけになる。
-   ul / ol は prose のセレクタ (:where(ul, ol):not([data-type="taskList"])) と同じ強さにして後から上書きする */
 .root :where(p) {
   margin-top: 0;
   margin-bottom: 0;
@@ -91,7 +68,7 @@
   margin-bottom: 0;
 }
 
-/* 引用: prose の引用 (利用規約などの本文向け) は大きな字の囲みなので、メモでは本文と同じ字にして左の線で示す */
+/* prose の引用にしないのは、利用規約などの本文向けの大きな字の囲みなため */
 .root :where(blockquote) {
   padding: 0 0 0 var(--poi-space-sm);
   border-left: 3px solid var(--poi-color-border);
@@ -102,9 +79,7 @@
   line-height: inherit;
 }
 
-/* 表: 板の幅を超えるときは表の中で横にスクロールする。
-   板の幅に押し込むと、日本語はどこでも折り返せるので列が 1〜3 文字ずつの縦長に潰れて読めない
-   (.root の overflow-wrap: anywhere も効く)。セルの中は空白の位置でだけ折り返す (keep-all) */
+/* 板の幅に押し込まないのは、日本語はどこでも折り返せるので、列が 1〜3 文字ずつの縦長に潰れて読めないため */
 .root :where(table) {
   display: block;
   width: max-content;
@@ -121,13 +96,9 @@
   background-color: var(--poi-color-pre-bg);
 }
 
-/* チェックボックスの項目は記号の代わりにチェックボックスを見せる */
 .root :where(li:global(.task-list-item)) {
   list-style: none;
 }
-/* 空行で区切った項目では、チェックボックスは段落 (p) の中に入る。
-   チェックボックス (1em) と右の余白に後ろの空白 1 文字を足した幅を、左へはみ出す分 (1.4em) とほぼ同じにして、
-   1 行目の文字を、折り返した 2 行目と同じ位置から始める */
 .root
   :where(li:global(.task-list-item) > input, li:global(.task-list-item) > p:first-child > input) {
   margin: 0 0.15em 0 -1.4em;
@@ -148,9 +119,9 @@
   border: 1.5px solid var(--poi-color-text-muted);
   border-radius: var(--poi-radius-sm);
   background: var(--poi-color-surface) center / 100% no-repeat;
-  /* 背景を省いて印刷すると (ブラウザの既定)、済みの印が消える */
+  /* 印刷で背景を省かせないのは、済みの印が消えるため */
   print-color-adjust: exact;
-  /* middle は欧文の x の高さの中央に揃うので、日本語の文字の中央に見えるよう少し上げる */
+  /* middle のままにしないのは、欧文の x の高さの中央に揃い、日本語の文字の中央からずれて見えるため */
   translate: 0 -0.05em;
 }
 /* 枠を塗りと同じ --poi-color-primary にしないのは、ダークの藍がカードの地に沈む (1.8) ため */
@@ -177,23 +148,17 @@
     background-color: var(--poi-color-primary-hover);
   }
 }
-/* 強制カラーでは塗りが地の色に置き換わり、白い印が見えなくなるので既定の部品に戻す */
+/* 強制カラーで自前の描き方にしないのは、塗りが地の色に置き換わり、白い印が見えなくなるため */
 @media (forced-colors: active) {
   .root :where(input[type="checkbox"]) {
     appearance: auto;
   }
 }
 
-/* 前に空行がある要素 (addBlankLines が data-blank-lines と --blank-lines を付ける) は、空行の数だけ
-   本文の行の高さを上に空ける (エディタは空行を 1 行ずつそのまま見せる)。
-   見出しは見出しの上の余白に足す (エディタでは空行の次の見出し行に padding-top が付くため)。
-   本文の行の高さは lh と同じ 1.7 (見出しの中では 1lh が見出しの大きさになるので lh 単位は使わない)。
-   上の :first-child の margin-top: 0 やセクション先頭の 0 より後に書いて勝たせる (先頭の空行もエディタでは 1 行) */
+/* lh 単位を使わないのは、見出しの中では 1lh が見出しの大きさになるため */
 .root [data-blank-lines] {
   margin-top: calc(var(--blank-lines, 1) * 1.7 * var(--poi-font-size-md));
 }
-/* 末尾の空行 (addBlankLines が最後に足す空の要素) は、その数の行の高さを空ける。
-   その前の要素は、最後の要素と同じく下マージンを消す (最後の要素でなくなっても) */
 .root [data-trailing-blank-lines] {
   height: calc(var(--blank-lines, 1) * 1.7 * var(--poi-font-size-md));
 }
@@ -204,9 +169,7 @@
   margin-top: calc(var(--poi-space-md) + var(--blank-lines, 1) * 1.7 * var(--poi-font-size-md));
 }
 
-/* 見出しの大きさ: 既定 (h1 34px / h2 26px / h3 22px / h4 18px) は文書向けに大きいので、本文 16px に対して控えめにする
-   (h1 28px / h2 22px / h3 18px。レベル差がわかる程度には開ける)。
-   h4 以下は h3 と並ばないよう本文と同じ大きさ (太字だけで区別する) */
+/* 既定の大きさ (h1 34px / h2 26px / h3 22px / h4 18px) にしないのは、文書向けに大きいため */
 .root :where(h1) {
   font-size: 1.75rem;
 }
@@ -220,10 +183,8 @@
   font-size: 1rem;
 }
 
-/* 見出しレベルの印: 左の縦棒 (h1 太く primary / h2 細く灰色、h3 以下はなし)。
-   縦棒 + 余白 (12px) は本文の左の余白へはみ出させ、見出しの文字を本文と同じ位置から始める
-   (エディタには縦棒が無いので、はみ出させないと編集に切り替えるたびに見出しが横に動く。issue #100)。
-   はみ出す分はページの余白 (AppShell の padding) に収まる */
+/* 縦棒を本文の左の余白へはみ出させずに置かないのは、エディタには縦棒が無く、編集に切り替えるたびに
+   見出しが横に動くため (issue #100) */
 .root :where(h1, h2) {
   margin-left: -12px;
   border-left-style: solid;
@@ -239,17 +200,14 @@
   border-left-color: var(--poi-color-border);
 }
 
-/* 本文中のリンクは常に下線を出す (prose はホバー時だけ)。
-   ダークではリンクの色と本文の色の差が小さく (1.9)、色だけではリンクと分からないため (WCAG 1.4.1) */
+/* prose のようにホバー時だけにしないのは、ダークではリンクの色と本文の色の差が小さく (1.9)、
+   色だけではリンクと分からないため (WCAG 1.4.1) */
 .root :where(a) {
   text-decoration: underline;
 }
 
-/* 縮めた URL のリンク (shortenLinkLabels) は必ず 1 行に収める: 行の残りに入らなければ次の行へ送り、
-   それでも幅を超える分はパスの側から … で切る (ドメインは最後まで残す。どこへのリンクかが一番の手がかりなので)。
-   ドメインは縮めず (幅を超えるほど長いときだけ max-width で切る)、残りの幅をパスに回す。
-   ドメインにも小さな flex-shrink を残すと、端数の 0.0x px だけ縮んで「example.c…」と途中で切れる。
-   高さは本文の 1 行と同じなので、上端で揃えれば行の位置もずれない */
+/* ドメインの側から切らないのは、どこへのリンクかが一番の手がかりなため。
+   ドメインにも小さな flex-shrink を残さないのは、端数の 0.0x px だけ縮んで「example.c…」と途中で切れるため */
 .root [data-link-label] {
   display: inline-flex;
   max-width: 100%;

@@ -17,17 +17,9 @@ const BULLET_LIST = toggleList("bullet");
 const ORDERED_LIST = toggleList("ordered");
 
 /**
- * 編集中のセクションの下に出す、書式のツールバー。見出し・箇条書き・チェックボックス・インデントと、元に戻す / やり直す。
- * キーボードなら記号 (# や -) や Tab で書けるが、スマホでは打ちにくいので、押すだけで付け替えられるようにする。
- * どのボタンも mousedown を止めて、エディタからフォーカスを外さない (外れると編集が終わり、キーボードも閉じる)。
- * 編集を終えるボタンは置かない (他の場所を押すか Esc で終わる)
+ * 編集を終えるボタンを置かないのは、他の場所を押すか Esc で終わるため
  */
-export function SectionToolbar(props: {
-  /** 読み上げ用の対象の名前 (「セクション 3」) */
-  subject: string;
-  /** エディタにコマンドを実行させる */
-  run: (command: Command) => void;
-}) {
+export function SectionToolbar(props: { subject: string; run: (command: Command) => void }) {
   const tool = (label: string, command: Command, icon: JSX.Element) => (
     <Tooltip label={label} withArrow>
       {(trigger) => (
@@ -46,9 +38,8 @@ export function SectionToolbar(props: {
   );
   return (
     <div role="toolbar" aria-label={`${props.subject} の書式`} class={classes.root}>
-      {/* 入りきらなければ、横にスクロールする */}
       <div class={classes.tools}>
-        {/* H1 / H2 は見えている文字を名前の頭に置く (音声入力でその文字を言えば押せるように。WCAG 2.5.3) */}
+        {/* 「見出し 1」のような名前にしないのは、見えている文字を音声入力で言っても押せないため (WCAG 2.5.3) */}
         {tool("H1 見出し", HEADING_1, <span class={classes.text}>H1</span>)}
         {tool("H2 見出し", HEADING_2, <span class={classes.text}>H2</span>)}
         <span aria-hidden="true" class={classes.separator} />

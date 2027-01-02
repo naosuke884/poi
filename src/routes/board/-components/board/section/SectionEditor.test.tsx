@@ -5,13 +5,9 @@ import { act, mount } from "@/lib/render-test";
 
 import { SectionEditor, type SectionEditorHandle } from "./SectionEditor";
 
-// visual viewport の resize でカーソルへスクロールし直す処理 (#45) が、指でスクロールしている間は
-// 動かないこと (#137)。ソフトキーボードは visual viewport の高さを変えて真似る
-
 class FakeVisualViewport extends EventTarget {
   height = window.innerHeight;
   offsetTop = 0;
-  /** 画面下端から hidden px が隠れた状態にして resize を飛ばす */
   hideBottom(hidden: number) {
     this.height = window.innerHeight - hidden;
     this.dispatchEvent(new Event("resize"));
@@ -24,7 +20,6 @@ let unmount: () => void;
 let scrolls: number;
 
 beforeAll(() => {
-  // jsdom に無い API の最小限のスタブ (Board.test.tsx と同じ)
   window.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -57,7 +52,6 @@ beforeEach(async () => {
     />
   )));
   await act();
-  // カーソルへのスクロールを頼んだ dispatch を数える
   const view = editor();
   const dispatch = view.dispatch.bind(view) as (...specs: unknown[]) => void;
   view.dispatch = ((...specs: unknown[]) => {
@@ -87,7 +81,7 @@ describe("SectionEditor: キーボードが開いたときのスクロール", (
 
   it("指でスクロールし始めた後は、画面が縮んでもカーソルへ引き戻さない (#137)", () => {
     window.dispatchEvent(new Event("touchmove"));
-    vv.hideBottom(56); // スクロール中のアドレスバーの伸縮など
+    vv.hideBottom(56);
     vv.hideBottom(300);
     expect(scrolls).toBe(0);
   });

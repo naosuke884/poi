@@ -1,5 +1,3 @@
-/* 留めているピン (SectionActions.module.css) と同じ色: 今日の棚はリンクの色、明日の棚は控えめな文字の色。
-   メモの数もタイマーと同じ色にする */
 .head {
   display: inline-flex;
   align-items: center;

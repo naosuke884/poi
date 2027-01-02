@@ -6,7 +6,6 @@ import { act, mount } from "@/lib/render-test";
 import { setTaskChecked } from "../../../-lib/markdown/markdown-task-toggle";
 import { MarkdownView } from "./MarkdownView";
 
-// 表示の内容。テストから書き換えて、板がセクションの内容を変えたときを真似る
 const [content, setContent] = createSignal("");
 
 let unmount: (() => void) | undefined;
@@ -18,7 +17,6 @@ afterEach(() => {
   Reflect.deleteProperty(window, "matchMedia");
 });
 
-/** タッチ操作の端末 (スマホ・タブレット) かどうかのメディアクエリが touch のときの matchMedia */
 function stubTouchDevice(touch: boolean) {
   window.matchMedia = ((query: string) => ({
     matches: touch && query === "(hover: none) and (pointer: coarse)",
@@ -37,7 +35,6 @@ function render(source: string, handlers: Omit<ComponentProps<typeof MarkdownVie
   return mounted.container;
 }
 
-/** 表示の中の、文字列が text のテキストノード */
 function textNode(root: Element, text: string): Text {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
@@ -55,7 +52,7 @@ describe("MarkdownView", () => {
     const source = "# 見出し\n\n- 項目 **太字**";
     const edits: number[] = [];
     const root = render(source, { onEdit: (pos) => edits.push(pos) });
-    // jsdom には座標から文字を引く API が無いので、押した先の文字を決めて返す
+    // 本物の位置を引かないのは、jsdom には座標から文字を引く API が無いため
     let caret = { offsetNode: textNode(root, "見出し") as Node, offset: 1 };
     Object.assign(document, { caretPositionFromPoint: () => caret });
 
@@ -99,7 +96,6 @@ describe("MarkdownView", () => {
       [source.indexOf("- [x]"), false],
     ]);
     expect(edits).toEqual([]);
-    // 元テキストを書き換えるまで (書き換えられなかったときも) 見た目は元テキストのまま
     expect([milk!.checked, bread!.checked]).toEqual([false, true]);
   });
 

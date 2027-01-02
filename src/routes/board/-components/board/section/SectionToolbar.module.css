@@ -1,12 +1,10 @@
-/* 書式のツールバー。編集中のカードの本文の下に、細い線で区切って置く */
 .root {
   margin-top: var(--poi-space-xs);
   padding-top: 6px;
   border-top: 1px solid var(--poi-color-divider);
 }
 
-/* 書式のボタンの並び。狭い画面で入りきらなければ、折り返さずに横にスクロールする
-   (折り返すと行が増えて本文が押し下がる) */
+/* 折り返さないのは、行が増えて本文が押し下がるため */
 .tools {
   display: flex;
   flex: 1;
@@ -17,7 +15,6 @@
   scrollbar-width: none;
 }
 
-/* ボタン 1 つ。指で押しやすい大きさ (36px) にして、見た目は控えめな色のアイコンだけにする */
 .tool {
   display: inline-flex;
   flex: none;
@@ -47,13 +44,12 @@
   }
 }
 
-/* H1 / H2 の文字 (アイコンの代わり) */
 .text {
   font-size: 0.8125rem;
   font-weight: 700;
 }
 
-/* ボタンのまとまりの区切り。線は枠で引く (面で塗ると、強制カラー (Windows のハイコントラスト) で消える) */
+/* 面で塗らないのは、強制カラー (Windows のハイコントラスト) で消えるため */
 .separator {
   flex: none;
   width: 0;

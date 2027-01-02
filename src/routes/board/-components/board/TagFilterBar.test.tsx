@@ -12,7 +12,6 @@ const A = tag("a", "家");
 const B = tag("b", "仕事");
 const C = tag("c", "買い物");
 
-// 描いたままのバーに渡す並びと絞り込み (書き換えると、同じバーが描き直される)
 const [tags, setTags] = createSignal<Tag[]>([]);
 const [filter, setFilter] = createSignal<TagFilter>({ kind: "all" });
 let container: HTMLElement;

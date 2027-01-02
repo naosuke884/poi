@@ -6,7 +6,6 @@ import { act, actSync, mount } from "@/lib/render-test";
 import type { SaveState, SaveStatus } from "../../../-lib/sections/save-status";
 import { SaveStatusIcon } from "./SaveStatusIcon";
 
-// 描いたままの SaveStatusIcon に渡す state (書き換えると、同じ部品が新しい state で描き直される)
 const [state, setState] = createSignal<SaveState | null>(null);
 let container: HTMLElement;
 let unmount: (() => void) | null;
@@ -24,7 +23,6 @@ const show = (status: SaveStatus | null, errorMessage: string | null = null) => 
   const next: SaveState | null = status && { status, errorMessage, retry: () => {} };
   return act(() => {
     setState(next);
-    // 初めの 1 回だけ描く (2 回目からは同じ部品に新しい state を渡す)
     if (!unmount) ({ container, unmount } = mount(() => <SaveStatusIcon state={state()} />));
   });
 };
@@ -38,13 +36,11 @@ describe("SaveStatusIcon", () => {
     const status = region("status");
     for (const s of ["dirty", "saving", "saved"] as const) {
       await show(s);
-      // リージョンは同じ要素のまま空
       expect(region("alert")).toBe(alert);
       expect(region("status")).toBe(status);
       expect(alert?.textContent).toBe("");
       expect(status?.textContent).toBe("");
     }
-    // 今の状態は隠しテキストとして読める
     expect(container.textContent).toContain("保存済み");
   });
 

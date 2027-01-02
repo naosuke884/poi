@@ -1,44 +1,30 @@
-/* 板を開いているときだけ、ページの地 (body・ヘッダー・絞り込みの行) を一段暗い机の色にして、白いカードを浮かせる。
-   影は付けない (静かな見た目を保つ)。:root で変えるのは、ヘッダーや body が板の外の要素だから。
-   カードは --poi-color-bg を明示して塗るので、机の色を受け継がない (SectionRow.module.css) */
+/* .board で変えないのは、ヘッダーや body が板の外の要素のため */
 :global(:root):has(.board) {
   --poi-color-page: var(--poi-color-desk);
-  /* 本文の左右にページの余白を足さず、本文の列の左右 16px だけにする。カード (と絞り込みの帯) の端が
-     ヘッダーの中身 (ロゴ・メニュー) の端とどの幅でも揃う (足すと、スマホや 60rem 前後の幅でカードだけ 10〜16px 内側に寄る)。
-     下部固定のボタンや通知 (affixInset) も列の端 16px に置くので、それとも揃う */
+  /* 本文の左右にページの余白を足さないのは、スマホや 60rem 前後の幅で、カードの端がヘッダーの中身の端より
+     10〜16px 内側に寄るため */
   --poi-page-padding-inline: 0px;
 }
 
-/* 並びの間隔 (gap) は付けない: 絞り込みの行とカードの間は、行の下の余白 (TagFilterBar.module.css) だけで取る
-   (gap を足すと、行の上 (ヘッダーとの間) より下が広くなって揃わない) */
+/* gap を付けないのは、絞り込みの行の上 (ヘッダーとの間) より下が広くなって揃わないため */
 .board {
   display: flex;
   flex: 1;
   flex-direction: column;
 }
-/* 絞り込みの行 (TagFilterBar) がヘッダーの下に貼り付いているぶん。セクションへスクロールするときの
-   上の余白 (ヘッダー + ページの余白) に足す (SectionRow.module.css)。
-   行は本文の上の余白を打ち消して (margin-top) 上下にページの余白を持つので、足す量は帯 38px + ページの余白。
-   これで、スクロールして見せたセクションも先頭と同じく帯の下にページの余白を空けて止まる。
-   帯の高さや行の余白 (TagFilterBar.module.css) を変えるなら揃えて変える */
 .board[data-filter-bar] {
   --board-bar-height: calc(38px + var(--poi-page-padding));
 }
 
-/* タイムライン (セクションの並び)。最後のセクションより下の空きもクリックで書ける場所に見せる */
 .timeline {
   flex: 1;
   display: flex;
   flex-direction: column;
-  /* カードの間隔。カードの中の上下の余白 (12px) より広くして、どこまでが 1 枚かを見分けやすくする */
   --board-gap: var(--poi-space-lg);
   gap: var(--board-gap);
 }
 
-/* 板の先頭の棚 (今日の棚と、そのすぐ下の明日の棚)。留めているカードの外側 (data-section) を 1 枚ずつ同じ面で塗り、
-   間の隙間 (gap) を負の margin で詰めて 1 枚の面に見せる (棚を 1 つの要素で囲まない理由は SectionRow)。
-   頭 (タイマー) は棚の先頭のカードの外側の中に描く。面はカードより左右に 8px 広げ、中のカードの端は他のカードと揃える。
-   今日の棚と明日の棚の間は、カードどうしと同じ間隔を空ける */
+/* 棚を 1 つの要素で囲まない理由は SectionRow.tsx */
 .timeline > [data-shelf] {
   margin-inline: -8px;
   padding: 0 8px 8px;
@@ -62,9 +48,7 @@
   cursor: text;
 }
 
-/* 絞り込みに当てはまるセクションが無いときの一言。控えめな色で、カードがあればその中の文字が来る位置に出す
-   (カードの内側の余白 + 枠 1px。SectionRow.module.css の .card)。カードの外側の端に揃えると、
-   上の帯のボタンや他の絞り込みで見えるカードの文字から左にずれて見えた */
+/* カードの外側の端に揃えないのは、上の帯のボタンや他の絞り込みで見えるカードの文字から左にずれて見えたため */
 .empty {
   composes: md muted from "../../../../components/typography.module.css";
   margin: 0;
@@ -76,9 +60,7 @@
   flex: none;
 }
 
-/* 狭い画面 (スマホ) では、ヘッダーと本文の間・カードの間を詰めて、本文に高さを回す (左右は上でヘッダーの端に揃えてある)。
-   ページの余白 (--poi-page-padding) はヘッダーや絞り込みの行も使うので、板を開いているときだけ :root で変える
-   (説明ページなど文章の多いページは、今までの余白のまま) */
+/* ページの余白を .board で変えないのは、ヘッダーや絞り込みの行も使うため */
 @media (max-width: 47.99em) {
   :global(:root):has(.board) {
     --poi-page-padding: var(--poi-space-xs);
@@ -86,15 +68,11 @@
   .timeline {
     --board-gap: var(--poi-space-sm);
   }
-  /* 右下固定の追加ボタン (.fab) が画面の下端から占める高さ (下の余白 16px + ボタン 2.75rem + 端末の下の安全域。
-     Board.tsx の Affix の bottom と IconButton の xl に合わせる)。セクションをスクロールして見せるとき、
-     この上に収める (SectionRow.module.css の scroll-margin-bottom)。キーボードのぶんは JS 側で足す */
   .board {
     --board-fab-clearance: calc(16px + 2.75rem + env(safe-area-inset-bottom));
   }
 }
 
-/* 右下固定の追加ボタンは狭い画面だけ (sm = 48em 以上ではヘッダーの AddSectionButton) */
 @media (min-width: 48em) {
   .fab {
     display: none;

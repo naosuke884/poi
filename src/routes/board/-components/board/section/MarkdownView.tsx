@@ -26,16 +26,11 @@ import classes from "./MarkdownView.module.css";
 type ToggleTask = (itemStart: number, checked: boolean) => void;
 
 /**
- * チェックボックスを押したときの行き先 (MarkdownView の onToggleTask)。null なら押せない。
  * 部品の props で渡さないのは、表示を作り直すのを content が変わったときだけにするため。
  * 値ではなく読み出す関数を渡すのは、文脈の値が最初に一度しか読まれないため (後から押せる・押せないが変わっても追う)
  */
 const ToggleTaskContext = createContext<Accessor<ToggleTask | null>>(() => null);
 
-/**
- * GFM のチェックボックス (- [ ] / - [x])。input は HTML が無効なのでこれにしか出てこない。
- * 名前が無いと読み上げで何のチェックか分からないので「完了」と名付け、チェックの有無で済んだかどうかを伝える
- */
 function TaskCheckbox(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
   const onToggle = useContext(ToggleTaskContext);
   return (
@@ -47,8 +42,7 @@ function TaskCheckbox(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
         const toggle = onToggle();
         if (!toggle) return;
         const checked = e.currentTarget.checked;
-        // 押した後の見た目は元テキストから決める (書き換えられなかったら戻す)。書き換えられたときは
-        // 表示ごと作り直されるので、この要素はすぐ消える
+        // 押した見た目のままにしないのは、書き換えられなかったときに元テキストと食い違うため
         e.currentTarget.checked = props.checked === true;
         const start = taskItemStart(e.currentTarget);
         if (start !== null) toggle(start, checked);
@@ -58,10 +52,8 @@ function TaskCheckbox(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
 }
 
 /**
- * 本文のリンク。別タブで開く (tel: の電話番号は、開くページが無いのでそのまま)。
- * URL だけのリンク (shortenLinkLabels が data-link-label を付けたもの) は、
- * 行き先のページの題名が取れたら、縮めた URL の代わりに題名を見せる (取れるまでと取れなかったときは縮めた URL)。
- * カードにして本文の下に並べないのは、どのリンクの題名かが離れて分かりにくく、リンクの多いメモでは本文より長くなるため
+ * 同じタブで開かないのは、編集中の板から離れてしまうため。tel: を別タブで開かないのは、開くページが無いため。
+ * 題名をカードにして本文の下に並べないのは、どのリンクの題名かが離れて分かりにくく、リンクの多いメモでは本文より長くなるため
  */
 function BoardLink(props: JSX.AnchorHTMLAttributes<HTMLAnchorElement>) {
   let anchor: HTMLAnchorElement | undefined;
@@ -88,7 +80,6 @@ function BoardLink(props: JSX.AnchorHTMLAttributes<HTMLAnchorElement>) {
   );
 }
 
-/** 表示の要素の木を Solid の要素にする。リンクとチェックボックスは板の部品にする */
 function renderNode(node: MdNode): JSX.Element {
   if (node.type === "text") return node.value;
   const children = node.children.map(renderNode);
@@ -102,15 +93,12 @@ function renderNode(node: MdNode): JSX.Element {
 }
 
 /**
- * Markdown の解析と描画 (pipeline.ts の boardMarkdownTree を Solid の要素にする)。content が変わったときだけ解析し直す
- * (issue #114): 板は 1 文字の入力ごとに sections を書き換えるので、そのたびに編集していないセクションまで
- * 全部解析し直すと、セクションが多いときに入力が重くなる。
- * 解析し直すと中の要素はすべて作り直す (リンクの題名の取得はそれを前提に、作ったときの URL だけを見る)
+ * sections を書き換えるたびに解析し直さないのは、板は 1 文字の入力ごとに sections を書き換えるので、
+ * セクションが多いときに入力が重くなるため (issue #114)
  */
 function MarkdownBody(props: { content: string }) {
   let root: HTMLDivElement | undefined;
-  // props.content を直に読むと、文字列ではなくセクションのオブジェクトの入れ替わりを追ってしまう (保存のたびに
-  // 全セクションが新しいオブジェクトになる)。文字列の memo を挟み、同じ文字列なら下の解析まで届かせない
+  // props.content を直に読まないのは、保存のたびに全セクションが新しいオブジェクトになり、その入れ替わりを追ってしまうため
   const content = createMemo(() => props.content);
   // 画面の幅で分けないのは、幅の広いタブレットでも電話をかけられ、幅の狭い PC の窓ではかけられないため
   // memo で包むのは、useMediaQuery が同じ値でも知らせる (描いた直後にも一度知らせる) ので、そのたびに解析し直さないため
@@ -121,9 +109,6 @@ function MarkdownBody(props: { content: string }) {
       touch() ? TOUCH_BOARD_MARKDOWN_PASSES : BOARD_MARKDOWN_PASSES,
     ).children.map(renderNode),
   );
-  // 作り直すと、そこにあったフォーカスが body に落ちる (キーボードでチェックボックスを押すと、押した後に
-  // 続けて操作できなくなる)。作り直す前 (画面を書き換える前) に何番目のチェックボックスにあったかを読んでおき、
-  // 作り直した同じ位置のものへ戻す。項目の数と順番は押しても変わらない
   createEffect(
     () => {
       view();
@@ -144,7 +129,6 @@ function MarkdownBody(props: { content: string }) {
   );
 }
 
-/** 空でない選択範囲が el に掛かっているか */
 function selectionIntersects(el: Element): boolean {
   const sel = window.getSelection();
   if (!sel || sel.isCollapsed) return false;
@@ -155,47 +139,21 @@ function selectionIntersects(el: Element): boolean {
 }
 
 /**
- * セクションの Markdown レンダリング表示 (編集していないセクション用)。
- * - GFM (表・コード・裸の URL の自動リンクなど) 対応。markdown-parser.ts で外した記法は無効 (文字のまま表示)。
- *   改行 1 つはそのまま改行として扱う (メモなので。markdown-tree.ts)
- * - HTML は構文ごと無効 (文字のまま表示) なので sanitize は不要
- * - ブロックの間の余白はエディタと同じく元テキストの空行のぶんだけ (addBlankLines。切り替えで高さが変わらないように)
- * - 見出しの 1 行目は、エディタで見える記号 (`## `) の幅だけ右を空けて折り返す (addHeadingMarks。
- *   狭い画面で長い見出しの行の数が表示と編集で変わらないように)
- * - リンクは別タブで開く (同じタブで開くと編集中の板から離れてしまうため)
- * - タッチ操作の端末では、電話番号を tel: のリンクにする (linkPhoneNumbers)
- * - URL のリンクはドメインと縮めたパスで見せ、必ず 1 行に収める (shortenLinkLabels。長い URL が何行にも折り返して
- *   メモが読みにくくなるため)。エディタではソースのまま折り返すので、長い URL があると表示と編集で高さが変わる。
- *   行き先のページの題名が取れたら、題名に置き換える (BoardLink)
- * - onToggleTask があればチェックボックスを押せる (編集には切り替えない)。押した項目の位置と押した後の状態を渡す
- * - onEdit があれば編集に切り替えられる: クリック、または Tab でフォーカスして Enter。
- *   クリックしたときはその場所に対応する元テキストの位置を渡す (src/routes/board/-lib/markdown/markdown-source-offset.ts。
- *   対応が取れなければ末尾)。Enter のときは末尾。
- *   role は button ではなく group: button の中身は読み上げで 1 つのボタン名にまとめられ、中のリンクが
- *   スクリーンリーダーから見えなくなる (操作できる要素の入れ子。axe の nested-interactive)
- *   ドラッグで文字を選択しただけのときは切り替えない (このセクションに掛かる選択が残っている click は無視。
- *   編集中のエディタの選択は mousedown を止めるので残るが、それは別のセクションなので切り替える)
- * - onNavigate があれば、フォーカス中の ↑↓ で隣のセクションへ移れる (Esc で編集をやめた後のキーボード操作)。
- *   移れたとき (true) だけ既定の動き (ページのスクロール) を止める
- * - 他のセクションのエディタ (CodeMirror) が編集中のときは mousedown でそれを blur させない (blur で先に
- *   レイアウトが変わるとクリック位置がずれるため。フォーカスの移動は onEdit 側が行う)。
- *   編集中のものが無ければ止めない (文字の選択ができるように)
- * - ref は外側の要素
+ * sanitize しないのは、HTML は構文ごと無効 (文字のまま表示) なため。
+ * role を button にしないのは、button の中身は読み上げで 1 つのボタン名にまとめられ、中のリンクが
+ * スクリーンリーダーから見えなくなるため (操作できる要素の入れ子。axe の nested-interactive)
  */
 export function MarkdownView(props: {
   content: string;
-  /** 編集に切り替える。pos はカーソルを置く元テキストの位置 */
   onEdit?: (pos: number) => void;
-  /** チェックボックスを押した。itemStart はその項目の元テキストの位置、checked は押した後の状態 */
   onToggleTask?: (itemStart: number, checked: boolean) => void;
-  /** ↑ (-1) / ↓ (1) で隣のセクションへフォーカスを移す。移れたら true */
   onNavigate?: (dir: -1 | 1) => boolean;
   "aria-label"?: string;
   ref?: (el: HTMLDivElement) => void;
 }) {
   const editable = () => props.onEdit !== undefined;
   const onToggleTask = () => props.onToggleTask ?? null;
-  // ハンドラは常に付けておき、編集できないときは中で何もしない (付け外しは描いた後に追わないため)
+  // 編集できるときだけハンドラを付けないのは、付け外しは描いた後に追わないため
   return (
     // ハンドラが働くのは編集できるとき (role="group") だけだが、条件付きの role は規則からは見えない
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
@@ -212,7 +170,6 @@ export function MarkdownView(props: {
       onClick={(e) => {
         const onEdit = props.onEdit;
         if (!onEdit) return;
-        // リンクとチェックボックスのクリックはそれぞれに任せる。文字を選択しただけなら編集に切り替えない
         if ((e.target as HTMLElement).closest("a, input")) return;
         if (selectionIntersects(e.currentTarget)) return;
         onEdit(
@@ -223,9 +180,7 @@ export function MarkdownView(props: {
       onKeyDown={(e) => {
         const onEdit = props.onEdit;
         if (!onEdit) return;
-        // 中のリンクにフォーカスがあるときは何もしない (リンクの操作に任せる)。
-        // チェックボックスは ↑↓ を使わないので、そこからも隣のセクションへ移れるようにする
-        // (止めると、チェックボックスのあるセクションでキーボードの移動が引っかかる)
+        // チェックボックスからの ↑↓ を止めないのは、チェックボックスのあるセクションでキーボードの移動が引っかかるため
         const self = e.target === e.currentTarget;
         const fromCheckbox = (e.target as HTMLElement).matches('input[type="checkbox"]');
         const onNavigate = props.onNavigate;
@@ -242,6 +197,8 @@ export function MarkdownView(props: {
       }}
       onMouseDown={(e) => {
         if (!editable()) return;
+        // 編集中のエディタが無いときまで止めないのは、文字を選択できなくなるため。あるときに blur させないのは、
+        // 先にレイアウトが変わるとクリックの位置がずれるため
         if (document.activeElement?.closest(".cm-content")) e.preventDefault();
       }}
     >

@@ -8,9 +8,6 @@ import type { BoardData } from "../-lib/data/board-loader";
 
 import visuallyHidden from "@/components/VisuallyHidden.module.css";
 
-// API の向こうのサーバー (プロセスの外にあるので、ここだけ偽物にする)。板と版を持つ。
-// 板 (Board) は本物なので、フォーカスなどで取り直しが走っても実際の通信には出ていかない。
-// 保存 ($put) は置かない: このファイルのテストは板を編集しない
 const server = vi.hoisted(() => ({
   revision: "r0" as string | null,
   sections: [] as BoardSection[],
@@ -40,7 +37,6 @@ let container: HTMLDivElement | undefined;
 let unmount = () => {};
 
 beforeAll(() => {
-  // jsdom に無い API の最小限のスタブ (本物の Board と CodeMirror が使う)
   window.matchMedia ??= ((query: string) => ({
     matches: false,
     media: query,
@@ -84,10 +80,8 @@ afterEach(() => {
 
 const { WithRouter } = createTestRouter("/board");
 
-/** 描いている板データ。2 回目からは取り直したときと同じく、描いたままの BoardView に新しいデータを渡す */
 const [data, setData] = createSignal<BoardData>();
 
-/** 板のページが読む形の板データで描く (offline ならキャッシュから読んだときの形。userId は板の持ち主) */
 const render = (offline: boolean, userId = "u1") => {
   const next: BoardData = {
     sections: server.sections.map((s) => ({ ...s, userId })),
@@ -100,7 +94,6 @@ const render = (offline: boolean, userId = "u1") => {
   return act(() => {
     setData(next);
     if (container) return;
-    // 描く前に反映しておく (書いた値は反映されるまで読めない)
     flush();
     ({ container, unmount } = mount(() => (
       <WithRouter>
@@ -113,24 +106,20 @@ const render = (offline: boolean, userId = "u1") => {
   });
 };
 
-/** ヘッダーに「セクションを追加」ボタンが出ているか (板が編集できる状態か) */
 const canAddSection = () =>
   [...container!.querySelectorAll("[data-header-slot] button")].some(
     (b) => b.textContent === "セクションを追加",
   );
 
-/** 画面に出ている板の文字 (セクションの残り日数なども含む) */
 const boardText = () =>
   [...container!.querySelectorAll("[data-section]")].map((s) => s.textContent).join("\n");
 
-/** 取り直しで server の板の中身を text だけにする */
 const replaceOnServer = (text: string) => {
   server.sections = [{ ...server.sections[0]!, content: text }];
   server.revision = "r1";
 };
 
-// 本物の板も保存状態やセクション操作の読み上げに role="status" を持つので、[role="status"] の最初の一つでは
-// 取れない。見出し (h1) のすぐ後に置いた注意書きの入れ物を取る
+// [role="status"] の最初の一つを取らないのは、本物の板も保存状態などの読み上げに role="status" を持つため
 const noticeRegion = () => container!.querySelector('h1 + [role="status"]');
 
 describe("BoardView", () => {
@@ -141,7 +130,6 @@ describe("BoardView", () => {
     expect(region?.querySelector('[role="alert"]')).toBeNull();
     expect(canAddSection()).toBe(false);
 
-    // オンラインで取り直すと注意書きは消えるが、入れ物は残る (板は編集できるものに作り直される)
     await render(false);
     expect(noticeRegion()).toBe(region);
     expect(region?.textContent).toBe("");
@@ -153,7 +141,7 @@ describe("BoardView", () => {
     const headings = container!.querySelectorAll("h1");
     expect(headings).toHaveLength(1);
     expect(headings[0]?.textContent).toBe("板");
-    // jsdom はスタイルを計算しないので、画面から隠す VisuallyHidden で描いていることを見る
+    // 見た目で隠れているかを見ないのは、jsdom はスタイルを計算しないため
     expect(headings[0]?.classList).toContain(visuallyHidden.hidden);
   });
 
@@ -163,7 +151,6 @@ describe("BoardView", () => {
     try {
       await render(false);
       expect(scrolls).toEqual([{ top: 0 }]);
-      // 同じ板の取り直し (板のデータが変わっても BoardView はそのまま)
       server.revision = "r1";
       await render(false);
       expect(scrolls).toEqual([{ top: 0 }]);

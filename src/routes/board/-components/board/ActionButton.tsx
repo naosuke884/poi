@@ -10,26 +10,15 @@ import { keepEditorFocus } from "../../-lib/keep-editor-focus";
 
 import classes from "./ActionButton.module.css";
 
-// 結果の表示 (チェック / ×) を出しておく時間
 const FEEDBACK_MS = 1500;
 
 type Feedback = { ok: boolean; message: string };
 
-/**
- * 押すと処理を 1 つ走らせる小さなアイコンのボタン (セクションのコピー、絞り込みのバーのまとめてコピー)。
- * 押した結果は Tooltip とアイコン (チェック / ×) で短く知らせる (通知ライブラリは使わない)。
- * 読み上げ用には同じ文言を隠しテキストのライブリージョンに出す。
- * mousedown を止めて、編集中のエディタを blur させない
- */
 export function ActionButton(props: {
-  /** ホバーで出す短い名前 */
   tooltip: string;
-  /** 読み上げ用 (何が対象かを含む) */
   label: string;
-  /** 実行して結果メッセージを返す。throw したら「失敗しました」を出す */
   run: () => Promise<string>;
   size?: IconButtonSize;
-  /** 置き場所ごとの追加のクラス (カードの上の行のタッチ用の当たり判定など) */
   class?: string;
   disabled?: boolean;
   children: JSX.Element;
@@ -37,8 +26,8 @@ export function ActionButton(props: {
   const [busy, setBusy] = createSignal(false);
   const [feedback, setFeedback] = createSignal<Feedback | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // 走っている間の二度押しは busy() では止めない: 書いた値は反映 (flush) されるまで読めないので、
-  // 続けて届いたクリックが走り出す前の値を読むことがある
+  // 二度押しを busy() で止めないのは、書いた値は反映 (flush) されるまで読めず、続けて届いたクリックが
+  // 走り出す前の値を読むことがあるため
   let running = false;
   onSettled(() => () => clearTimeout(timer));
 
@@ -58,7 +47,7 @@ export function ActionButton(props: {
     try {
       show({ ok: true, message: await props.run() });
     } catch {
-      // ブラウザのエラー文言 (英語) はそのまま出さない
+      // ブラウザのエラー文言を出さないのは、英語のため
       show({ ok: false, message: "失敗しました" });
     } finally {
       running = false;
@@ -79,9 +68,7 @@ export function ActionButton(props: {
             variant="subtle"
             color="gray"
             size={props.size ?? "xs"}
-            // 普段はカードの上の行のラベル (dimmed) と同じ色に揃える。
-            // 結果表示中はチェック / × を teal / red で見せる。
-            // color は gray のまま、アイコンの色だけ変える (色付きにするとクリック直後のホバー背景が緑/赤に光る)
+            // color を色付きにしないのは、クリック直後のホバー背景が緑 / 赤に光るため
             class={[
               feedback() ? (feedback()?.ok ? classes.succeeded : classes.failed) : classes.muted,
               props.class,
@@ -102,7 +89,7 @@ export function ActionButton(props: {
           </IconButton>
         )}
       </Tooltip>
-      {/* Tooltip (role="tooltip") は読み上げられないので、結果はここで通知する */}
+      {/* 結果を Tooltip だけで知らせないのは、role="tooltip" は読み上げられないため */}
       <VisuallyHidden role="status" aria-live="polite">
         {feedback()?.message}
       </VisuallyHidden>

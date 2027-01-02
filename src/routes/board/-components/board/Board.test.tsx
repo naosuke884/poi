@@ -8,27 +8,16 @@ import { act, createTestRouter, mount as mountUi } from "@/lib/render-test";
 
 import type { BoardSection } from "../../-lib/data/board";
 
-// Board をまるごと jsdom にマウントし、エディタ (CodeMirror) の操作 → 画面のセクション → 自動保存の
-// PUT までを通しで確かめる。レイアウトが無いので、スクロールや表示上の行の判定は対象外
-
-// 自動保存の PUT / 取り直しの GET を横取りする (保存できた sections の id と内容を記録し、id を振って返す)。
-// 送った userId がセッションのユーザー (sessionUserId) と違えば、送った版がサーバの版 (server.revision) と
-// 違えば、サーバと同じく 409 を返す。別の端末での保存は server を書き換えて表す。
-// expiredOnServer の id は、サーバで期限切れとして作らなかった (null を返す) ことにする。
-// 登録 (registered) に無いタグの id は、サーバと同じく外して保存する。
-// putReply を変えると、通信できなかった (offline) / サーバが断った (500 / 429) 場合を作れる
 type ServerSection = {
   id: string;
   content: string;
-  // 付けない行はタグなし (タグを使わないテストでは書かなくてよい)
   tagId?: string | null;
-  // 付けない行はピンなし
   pinnedUntil?: string | null;
   position: number;
   createdAt: string;
   expiresAt: string;
 };
-// 行の作成日時は今にする (オフライン用キャッシュは、作成から 30 日を過ぎた行を期限より前でも消すため)
+// 決まった古い日時にしないのは、オフライン用キャッシュは作成から 30 日を過ぎた行を期限より前でも消すため
 const CREATED = new Date().toISOString();
 const puts: { id: string | null; content: string }[][] = [];
 let sessionUserId = "u";
@@ -37,16 +26,12 @@ let server: { revision: string | null; sections: ServerSection[] } = {
   sections: [],
 };
 const expiredOnServer = new Set<string>();
-// 受け付けた PUT ごとの、各セクションに付けて送ったタグの名前 (puts と同じ並び。登録に無い id は "(登録に無い)")
 const tagPuts: (string | null)[][] = [];
-// 受け付けた PUT ごとの、各セクションのピンが外れる時刻 (puts と同じ並び)
 const pinPuts: (string | null)[][] = [];
-// サーバにある登録済みのタグ (登録した順)。id は通し番号で振る (名前から作ると、消して同じ名前で作り直したタグと
-// 区別できない)。アイコンはどれも買い物 (アイコンの選び方はサーバのテストで確かめる)
+// id を名前から作らないのは、消して同じ名前で作り直したタグと区別できないため
 type FakeTag = { id: string; name: string; icon: "shopping" };
 let registered: FakeTag[] = [];
 let tagSeq = 0;
-/** names のタグを (まだ無ければ) 登録の末尾に足す (テストの準備や、別の端末での登録) */
 function register(...names: string[]) {
   for (const name of names) {
     if (!registered.some((t) => t.name === name)) {
@@ -55,7 +40,6 @@ function register(...names: string[]) {
   }
 }
 const registeredNames = () => registered.map((t) => t.name);
-/** 登録済みのタグ name の id */
 function idOf(name: string): string {
   const tag = registered.find((t) => t.name === name);
   if (!tag) throw new Error(`「${name}」は登録されていません`);
@@ -63,27 +47,17 @@ function idOf(name: string): string {
 }
 const nameOf = (tagId: string | null | undefined) =>
   tagId == null ? null : (registered.find((t) => t.id === tagId)?.name ?? "(登録に無い)");
-/** サーバに保存されている各セクションのタグの名前 */
 const serverTags = () => server.sections.map((s) => nameOf(s.tagId));
-// リンクのプレビューの題名 (URL → プレビュー) と、届いた問い合わせ
 let previews: Record<string, { title: string; siteName: string | null }> = {};
 const previewRequests: string[] = [];
-// リンクのプレビューの問い合わせを断る (レート制限の 429)
 let previewRefused = false;
-/** タグの一覧の返事 */
 const tagListBody = () => ({ tags: registered });
-// タグの登録 / 名前の変更 / 削除の返し方 ("offline" はサーバに届かない)
 let tagReply: "ok" | "offline" = "ok";
-// タグの登録の返事を遅らせる (登録は済ませ、これが解決するまで返事をしない)
 let tagGate: Promise<void> = Promise.resolve();
-// タグの一覧の取得 (GET /api/tags) の返事を遅らせる (返事は問い合わせた時点の一覧)
 let tagListGate: Promise<void> = Promise.resolve();
-// タグの登録を、tagGate を待ってから書く (アイコンを選ぶ間、書くのを待つ本物と同じ)
 let tagCommitsLate = false;
-// 板の取得 (GET /api/board) の返事を遅らせる
 let boardGetGate: Promise<void> = Promise.resolve();
 let putReply: "ok" | "offline" | 500 | 429 = "ok";
-// navigator.onLine (false なら端末がオフラインだと分かっている)
 let onLine = true;
 vi.mock("@/lib/api", () => ({
   api: {
@@ -125,7 +99,6 @@ vi.mock("@/lib/api", () => ({
             : {
                 id: s.id ?? `new-${puts.length}-${n++}`,
                 content: s.content,
-                // 本物と同じく、登録に無いタグは外して保存する
                 tagId: registered.some((t) => t.id === s.tagId) ? s.tagId : null,
                 pinnedUntil: s.pinnedUntil,
                 position: 0,
@@ -144,13 +117,11 @@ vi.mock("@/lib/api", () => ({
         };
       },
       $get: async () => {
-        // 本物と同じく、登録済みのタグも一緒に返す。返事は問い合わせた時点の内容 (boardGetGate の間に変わっても)
         const body = { userId: sessionUserId, ...server, ...tagListBody() };
         await boardGetGate;
         return { ok: true, status: 200, json: async () => body };
       },
     },
-    // リンクのプレビュー。previews にある URL だけ題名を返す
     "link-preview": {
       $post: async ({ json }: { json: { url: string } }) => {
         previewRequests.push(json.url);
@@ -164,8 +135,6 @@ vi.mock("@/lib/api", () => ({
         };
       },
     },
-    // 登録済みのタグ。本物と同じく、名前の変更はタグの行だけを変え (セクションは id で指す)、削除はそのタグを
-    // 付けていたセクションからも外す。どちらも板の版は進めない
     tags: {
       $get: async () => {
         const body = tagListBody();
@@ -174,8 +143,6 @@ vi.mock("@/lib/api", () => ({
       },
       $post: async ({ json }: { json: { name: string } }) => {
         if (tagReply === "offline") throw new TypeError("Failed to fetch");
-        // 返事 (その時点の一覧) を tagGate の間遅らせる。登録はその前に済ませる (返事だけが遅い) か、
-        // tagCommitsLate なら待った後に済ませる (本物はアイコンを選び終えてから書く)
         if (tagCommitsLate) await tagGate;
         register(json.name);
         const body = tagListBody();
@@ -201,11 +168,9 @@ vi.mock("@/lib/api", () => ({
     },
   },
 }));
-/** サーバでタグの名前を変える (この画面の操作か、別の端末の操作) */
 function renameOnServer(id: string, name: string) {
   registered = registered.map((t) => (t.id === id ? { ...t, name } : t));
 }
-/** サーバでタグの登録を消し、付けていたセクションからも外す (この画面の操作か、別の端末の操作) */
 function unregisterOnServer(id: string) {
   registered = registered.filter((t) => t.id !== id);
   server = {
@@ -221,7 +186,6 @@ const { writeCachedUser, clearCachedUser } = await import("@/lib/session-cache")
 const { HeaderSlotProvider, HeaderSlotTarget } = await import("@/components/HeaderSlot");
 
 beforeAll(() => {
-  // jsdom に無い API の最小限のスタブ
   window.matchMedia ??= ((query: string) => ({
     matches: false,
     media: query,
@@ -233,7 +197,6 @@ beforeAll(() => {
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
   Element.prototype.scrollIntoView ??= () => {};
-  // CodeMirror の計測 (coordsAtPos) が使う。レイアウトが無いので空の矩形を返す
   Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
   Range.prototype.getBoundingClientRect ??= () => new DOMRect();
   window.scrollBy = () => {};
@@ -242,9 +205,7 @@ beforeAll(() => {
 });
 
 let container: HTMLElement;
-/** 描いた板を外す (外した後や、まだ描いていないときは何もしない) */
 let unmount = () => {};
-/** ヘッダー (HeaderSlot) に出た「セクションを追加」ボタンを押す */
 async function addSection() {
   const button = [...container.querySelectorAll("[data-header-slot] button")].find(
     (b) => b.textContent === "セクションを追加",
@@ -255,7 +216,6 @@ async function addSection() {
 
 let initialSections: BoardSection[] = [];
 let router: ReturnType<typeof createTestRouter>;
-/** ページを移る (板を描いたルーターの中で取った navigate) */
 let navigate: (to: string) => Promise<void>;
 function NavigateProbe() {
   const go = useNavigate();
@@ -263,7 +223,6 @@ function NavigateProbe() {
   return null;
 }
 
-/** sections の板を userId (既定はログイン中のユーザー u) の板として、path (既定は /) で開く */
 async function mount(sections: Partial<BoardSection>[], userId = "u", path = "/") {
   const initial = sections.map((s, position) => ({
     id: `id-${position}`,
@@ -283,7 +242,6 @@ async function mount(sections: Partial<BoardSection>[], userId = "u", path = "/"
   await render(userId);
 }
 
-/** 板を描き直す (前の板は外す)。Board は props を最初に一度だけ読むので、閲覧だけに変えるときも描き直す */
 async function render(userId = "u", readOnly = false) {
   const tags = registered;
   await act(async () => {
@@ -332,28 +290,23 @@ beforeEach(() => {
   putReply = "ok";
   onLine = true;
   localStorage.clear();
-  // ログイン中のユーザー (保存時にオフライン用キャッシュを書くのはこのユーザーのときだけ)
   writeCachedUser({ id: "u", name: "U" });
 });
 afterEach(async () => {
   await act(async () => unmount());
 });
 
-/** 「元に戻す」のボタン (通知は body へのポータルに出る)。出ていなければ undefined */
 const undoButton = () =>
   [...document.querySelectorAll("button")].find((b) => b.textContent === "元に戻す");
 
-/** 絞り込みのバーのボタンの文字 (並び順) */
 const filterLabels = () =>
   [...container.querySelectorAll<HTMLButtonElement>('[aria-label="タグで絞り込む"] button')].map(
     (b) => b.textContent,
   );
-/** セクション n (画面に出ている中での番号) のタグを name に付け替える */
 async function retag(n: number, name: string) {
   await tagUi.open(n);
   await act(async () => tagUi.buttonText(name).click());
 }
-/** 絞り込みの、文字が text のボタン */
 const filterButton = (text: string) => {
   const el = [
     ...container.querySelectorAll<HTMLButtonElement>('[aria-label="タグで絞り込む"] button'),
@@ -361,10 +314,8 @@ const filterButton = (text: string) => {
   if (!el) throw new Error(`絞り込みに「${text}」がありません`);
   return el;
 };
-/** 絞り込みのボタンを押す (出すタブとその並びも、そのときに決め直す) */
 const filterBy = (text: string) => act(async () => filterButton(text).click());
 
-/** 画面上の各セクションの内容 (編集中はエディタの doc、それ以外は Markdown 表示の元テキスト) */
 function sectionTexts(): string[] {
   return [...container.querySelectorAll<HTMLElement>("[data-section]")].map((box, i) => {
     const editor = box.querySelector<HTMLElement>(".cm-editor");
@@ -383,7 +334,6 @@ function editor(): EditorView {
   return EditorView.findFromDOM(el)!;
 }
 
-/** エディタへの入力 (カーソル位置に挿入) */
 async function type(text: string) {
   await act(async () => {
     const view = editor();
@@ -404,7 +354,6 @@ async function key(k: string) {
   });
 }
 
-/** 自動保存 (入力停止から 1 秒) を待つ */
 async function waitForSave() {
   await act(async () => {
     await new Promise((r) => setTimeout(r, 1100));
@@ -466,7 +415,6 @@ describe("Board", () => {
     await type("b");
     await act(async () => editor().dispatch({ selection: EditorSelection.cursor(0) }));
     await key("Backspace");
-    // ↑ で前のセクションの末尾へ移って Delete
     await key("ArrowUp");
     expect(editor().state.selection.main.head).toBe(1);
     await key("Delete");
@@ -488,9 +436,6 @@ describe("Board", () => {
   });
 
   describe("作ったセクションを画面に収める", () => {
-    // jsdom にはレイアウトが無いので、縦に並ぶカード (高さ 150px、間 20px) とページのスクロール位置を
-    // 最小限だけ真似る。window.scrollBy / scrollTo で動き (smooth も行き先へすぐ着く)、
-    // カードの位置 (getBoundingClientRect) と window.scrollY に反映される。scrollTo の動かし方は控えておく
     let scrollY = 0;
     let behaviors: (ScrollBehavior | undefined)[] = [];
     let reduceMotion = false;
@@ -512,7 +457,7 @@ describe("Board", () => {
       window.matchMedia = ((query: string) => {
         const list = originalMatchMedia(query);
         if (query !== "(prefers-reduced-motion: reduce)") return list;
-        // jsdom 31.2 からの matches は getter だけなので、Object.assign では上書きできない
+        // Object.assign で上書きしないのは、jsdom 31.2 からの matches は getter だけなため
         return Object.create(list, { matches: { value: reduceMotion } }) as MediaQueryList;
       }) as typeof window.matchMedia;
       HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
@@ -553,7 +498,6 @@ describe("Board", () => {
 
     it("追加したセクションが既に画面に収まっていれば、スクロールしない", async () => {
       await mount([{ content: "- a" }]);
-      // 2 つ目のカード (600 + 170 〜 +150) が画面 (jsdom の高さ 768px) に収まるところまで先に下げておく
       scrollY = 200;
       await addSection();
       expect(scrollY).toBe(200);
@@ -570,7 +514,6 @@ describe("Board", () => {
     await act(async () => undoButton()!.click());
     expect(container.querySelectorAll("[data-section]")).toHaveLength(3);
     await waitForSave();
-    // 戻した結果が保存済みと同じなら送らない
     expect(puts).toEqual([]);
   });
 
@@ -599,7 +542,6 @@ describe("Board", () => {
     await type("- b");
     await waitForSave();
     expect(puts).toHaveLength(1);
-    // 作り直すと、そこにある選択やリンクへのフォーカスが保存のたびに消える
     expect(container.querySelector("[data-section] a")).toBe(link);
     expect(link!.isConnected).toBe(true);
   });
@@ -610,7 +552,6 @@ describe("Board", () => {
       container.querySelector<HTMLElement>(`[aria-label^="セクション ${i} ("]`)!;
     await act(async () => view(1).click());
     expect(editor().state.doc.toString()).toBe("- a");
-    // 編集中のエディタの中に選択を残したまま、セクション 2 の表示をクリックする
     const range = document.createRange();
     range.selectNodeContents(editor().contentDOM);
     window.getSelection()!.removeAllRanges();
@@ -644,12 +585,10 @@ describe("Board", () => {
   });
 
   it("板全体の文字数上限を超える入力は弾く (Enter で続ける記号も含めて)", async () => {
-    // 他のセクションと区切り (3 文字) で、残りは 7 文字
     await mount([{ content: "x".repeat(BOARD_MAX_LENGTH - 3 - 7) }]);
     await addSection();
     await type("- abc");
     expect(editor().state.doc.toString()).toBe("- abc");
-    // 改行 1 文字なら 7 文字に収まるが、Enter は次の項目の記号 `- ` も足して 8 文字になるので弾く
     await key("Enter");
     expect(editor().state.doc.toString()).toBe("- abc");
     await type("de");
@@ -662,7 +601,6 @@ describe("Board", () => {
     await mount([{ content: "- a" }]);
     await addSection();
     await type("- b");
-    // ログアウト (clearOfflineCaches) でキャッシュ済みユーザーが消えた後に保存が完了する
     clearCachedUser();
     await waitForSave();
     expect(puts).toHaveLength(1);
@@ -680,7 +618,6 @@ describe("Board", () => {
     expect(readCachedBoard("u")).toBeNull();
   });
 
-  // 別の端末 / タブで保存された板 (issue #72)
   const remote = (id: string, content: string, position: number): ServerSection => ({
     id,
     content,
@@ -694,11 +631,9 @@ describe("Board", () => {
     server = { revision: "elsewhere", sections: [remote("id-0", "- a", 0), remote("x", "- x", 1)] };
     await addSection();
     await type("- b");
-    // 1 回目の保存は断られ、取り直した板に手元の変更を重ねる
     await waitForSave();
     expect(puts).toEqual([]);
     expect(sectionTexts()).toEqual(["a", "x", "- b"]);
-    // 続けて、取り直した版で保存し直す
     await waitForSave();
     expect(puts).toEqual([
       [
@@ -782,15 +717,12 @@ describe("Board", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(sectionTexts()).toEqual(["a2", "c"]);
-    // 手元の変更は無いので保存しない
     await waitForSave();
     expect(puts).toEqual([]);
   });
 });
 
-/** タグを選ぶポップオーバーの操作 (Board: タグ / タグでの絞り込みで使う) */
 const tagUi = {
-  /** セクション n のタグのボタン (タグが付いていれば、その名前の札) */
   button(n: number) {
     const el = container.querySelector<HTMLButtonElement>(
       `button[aria-label*="セクション ${n} のタグを選ぶ"]`,
@@ -804,19 +736,16 @@ const tagUi = {
     tagUi
       .popover()!
       .querySelector<HTMLInputElement>('input[aria-label="タグを探すか、新しく作る"]')!,
-  /** 入力欄 (el。省略時は探す / 作る入力欄) に打つ */
   async type(text: string, el: HTMLInputElement = tagUi.input()) {
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, text);
       el.dispatchEvent(new Event("input", { bubbles: true }));
     });
   },
-  /** el でキーを押す (省略時は探す / 作る入力欄) */
   press: (key: string, el: Element = tagUi.input()) =>
     act(async () => {
       el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     }),
-  /** ポップオーバーの中の、文字が text のボタン */
   buttonText(text: string) {
     const el = [...(tagUi.popover()?.querySelectorAll("button") ?? [])].find(
       (b) => b.textContent === text,
@@ -824,13 +753,11 @@ const tagUi = {
     if (!el) throw new Error(`ポップオーバーに「${text}」がありません`);
     return el;
   },
-  /** 一覧の行: [タグの名前, 付いているか] */
   rows: () =>
     [...(tagUi.popover()?.querySelectorAll("li button[aria-pressed]") ?? [])].map((b) => [
       b.textContent,
       b.getAttribute("aria-pressed") === "true",
     ]),
-  /** 「…」を押して、その行で名前の変更と削除をできるようにする */
   edit: (name: string) =>
     act(async () =>
       container
@@ -843,7 +770,6 @@ const tagUi = {
     tagUi
       .popover()!
       .querySelector<HTMLInputElement>(`input[aria-label="タグ「${name}」の新しい名前"]`)!,
-  /** セクション n に付いているタグ (付いていなければ null)。タグのボタンの名前の頭に出る (見た目はアイコンだけ) */
   of: (n: number) =>
     / \(セクション \d+ のタグを選ぶ\)$/.test(tagUi.button(n).getAttribute("aria-label") ?? "")
       ? tagUi
@@ -855,7 +781,6 @@ const tagUi = {
 
 describe("Board: タグ", () => {
   const click = (el: HTMLElement) => act(async () => el.click());
-  /** el を押して離す (mousedown から click まで) */
   const press = (el: HTMLElement) =>
     act(async () => {
       el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
@@ -910,7 +835,6 @@ describe("Board: タグ", () => {
     expect(registeredNames()).toEqual(["買い物", "家"]);
     expect(tagUi.of(1)).toBe("家");
     expect(document.activeElement).toBe(tagUi.button(1));
-    // 登録したタグは、他のセクションでも選べる
     await tagUi.open(2);
     expect(tagUi.rows()).toEqual([
       ["買い物", false],
@@ -958,7 +882,6 @@ describe("Board: タグ", () => {
     await mount([{ content: "- a" }]);
     await tagUi.open(1);
     await press(tagUi.popover()!.querySelector("ul")!);
-    // シートの中の余白を押しても閉じない
     expect(tagUi.popover()).not.toBeNull();
     await press(tagUi.popover()!);
     expect(tagUi.popover()).toBeNull();
@@ -970,7 +893,6 @@ describe("Board: タグ", () => {
     await tagUi.open(1);
     await act(async () => {
       tagUi.input().dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-      // 中から外へ引きずって離した click は、押した所と離した所の共通の祖先 (覆っている要素) に来る
       tagUi.popover()!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     expect(tagUi.popover()).not.toBeNull();
@@ -990,7 +912,6 @@ describe("Board: タグ", () => {
       reply();
       await new Promise((r) => setTimeout(r, 0));
     });
-    // タグが付いてボタンが札に変わっても、同じボタンにフォーカスがある
     expect(tagUi.of(1)).toBe("買い物");
     expect(document.activeElement).toBe(tagUi.button(1));
   });
@@ -1037,7 +958,6 @@ describe("Board: タグ", () => {
     expect(document.activeElement).toBe(tagUi.input());
     await tagUi.press("Escape");
     expect([tagUi.of(1), tagUi.of(2)]).toEqual(["買う物", "家"]);
-    // セクションは同じタグ (id) を指したままなので、保存し直すものは無い
     await waitForSave();
     expect(puts).toEqual([]);
     expect(serverTags()).toEqual(["買う物", "家"]);
@@ -1083,7 +1003,6 @@ describe("Board: タグ", () => {
     await tagUi.press("Escape");
     expect(sectionTexts()).toEqual(["a"]);
     await act(async () => undoButton()!.click());
-    // 戻したセクションは編集中 (エディタ) で戻る
     expect(sectionTexts()).toEqual(["a", "- b"]);
     expect([tagUi.of(1), tagUi.of(2)]).toEqual(["買うもの", "買うもの"]);
     await waitForSave();
@@ -1119,7 +1038,6 @@ describe("Board: タグ", () => {
     await mount([{ content: "- a", tagId: idOf("仕事") }]);
     let reply!: () => void;
     boardGetGate = new Promise<void>((resolve) => (reply = resolve));
-    // タブに戻って取り直し始める (返事はまだ)
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
     });
@@ -1185,7 +1103,6 @@ describe("Board: タグ", () => {
   });
 
   it("登録に無いタグ (別の場所で登録を消された) の付いたセクションはタグなしとして見せ、保存したらサーバが外したとおり画面からも外し、保存を繰り返さない", async () => {
-    // 別の場所で登録を消されたタグの id が、この画面のセクションに残っている
     await mount([{ content: "- a", tagId: "tag-gone" }]);
     expect(tagUi.of(1)).toBeNull();
     await act(async () => {
@@ -1228,7 +1145,6 @@ describe("Board: タグ", () => {
     await tagUi.open(2);
     await tagUi.edit("買い物");
     await click(tagUi.buttonText("削除"));
-    // 確かめている間は、まだ消えていない
     expect(registeredNames()).toEqual(["買い物", "家"]);
     await click(tagUi.buttonText("キャンセル"));
     await click(tagUi.buttonText("削除"));
@@ -1237,7 +1153,6 @@ describe("Board: タグ", () => {
     expect(tagUi.rows()).toEqual([["家", true]]);
     await tagUi.press("Escape");
     expect([tagUi.of(1), tagUi.of(2), tagUi.of(3)]).toEqual([null, "家", null]);
-    // サーバは付けていたセクションから外している。その後に保存しても、消したタグは付け直さない
     expect(serverTags()).toEqual([null, "家", null]);
     await act(async () => {
       container.querySelector<HTMLElement>('div[aria-label^="セクション 1"]')!.click();
@@ -1259,9 +1174,7 @@ describe("Board: タグ", () => {
     };
     expect(press(tagUi.buttonText("買い物"))).toBe(true);
     expect(press(tagUi.popover()!)).toBe(true);
-    // 一覧の余白も (スクロールバーをつかむときだけ押したとおりにする。jsdom には大きさが無いので、ここは余白の扱い)
     expect(press(tagUi.popover()!.querySelector("ul")!)).toBe(true);
-    // 入力欄は押したとおり (カーソルを置く)
     expect(press(tagUi.input())).toBe(false);
   });
 
@@ -1269,7 +1182,7 @@ describe("Board: タグ", () => {
     register("買い物");
     await mount([{ content: "- a" }]);
     await tagUi.open(1);
-    // ブラウザと同じく、ウィンドウにフォーカスがある (jsdom はフォーカスを移している途中の blur で false を返す)
+    // jsdom の hasFocus のままにしないのは、フォーカスを移している途中の blur で false を返すため
     const hasFocus = document.hasFocus;
     document.hasFocus = () => true;
     try {
@@ -1334,7 +1247,6 @@ describe("Board: タグ", () => {
 });
 
 describe("Board: 別の端末でのタグの変更", () => {
-  /** n 番目のセクションの編集に入り、末尾に text を書き足す */
   async function append(n: number, text: string) {
     await act(async () => {
       container.querySelector<HTMLElement>(`div[aria-label^="セクション ${n}"]`)!.click();
@@ -1348,7 +1260,6 @@ describe("Board: 別の端末でのタグの変更", () => {
     act(async () => {
       container.querySelector<HTMLElement>(`[aria-label='セクション ${n} を削除']`)!.click();
     });
-  /** 別の端末が板を保存した (板の版が進む。並びと内容は今のサーバのまま、最初のセクションだけ書き換える) */
   function savedElsewhere() {
     server = {
       revision: `${server.revision}-elsewhere`,
@@ -1357,7 +1268,6 @@ describe("Board: 別の端末でのタグの変更", () => {
       ),
     };
   }
-  /** タブに戻ってきた (板を取り直す) */
   const refocus = () =>
     act(async () => {
       window.dispatchEvent(new Event("focus"));
@@ -1386,7 +1296,6 @@ describe("Board: 別の端末でのタグの変更", () => {
     await remove(2);
     renameOnServer(idOf("買い物"), "買うもの");
     savedElsewhere();
-    // 1 回目は版の違いで断られ、取り直して重ねてから保存し直す
     await waitForSave();
     await waitForSave();
     expect(sectionTexts()).toEqual(["a (別の端末)"]);
@@ -1438,7 +1347,6 @@ describe("Board: 別の端末でのタグの変更", () => {
     savedElsewhere();
     let reply!: () => void;
     boardGetGate = new Promise<void>((resolve) => (reply = resolve));
-    // タブに戻って取り直し始める (返事は「旅行」を作る前の板)
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
     });
@@ -1469,7 +1377,6 @@ describe("Board: 別の端末でのタグの変更", () => {
 });
 
 describe("Board: タグでの絞り込み", () => {
-  /** 画面に出ているセクションの文字 (編集中ならエディタの内容) */
   const shown = () =>
     [...container.querySelectorAll<HTMLElement>("[data-section]")].map((box) => {
       const editing = box.querySelector<HTMLElement>(".cm-editor");
@@ -1501,7 +1408,6 @@ describe("Board: タグでの絞り込み", () => {
     await tagUi.open(4);
     await act(async () => tagUi.buttonText("家").click());
     expect(filterLabels()).toEqual(["すべて", "タグなし", "仕事", "家"]);
-    // 「家」も 2 つになり、同じ数なので登録した順 (「家」が先) に並ぶ
     await filterBy("タグなし");
     expect(filterLabels()).toEqual(["すべて", "タグなし", "家", "仕事"]);
   });
@@ -1539,7 +1445,6 @@ describe("Board: タグでの絞り込み", () => {
     expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物"]);
     await tagUi.open(3);
     await act(async () => tagUi.buttonText("家").click());
-    // 「タグなし」のメモは無くなったが、タブを押すまで出したまま
     expect(filterLabels()).toEqual(["すべて", "タグなし", "買い物", "家"]);
     await filterBy("家");
     expect(shown()).toEqual(["掃除"]);
@@ -1630,7 +1535,6 @@ describe("Board: タグでの絞り込み", () => {
     expect(shown()).toEqual(["メモ"]);
     await filterBy("すべて");
     expect(shown()).toEqual(["牛乳", "メモ", "掃除", "卵"]);
-    // 絞り込んでも板の内容は変えていないので、保存はしない
     await waitForSave();
     expect(puts).toEqual([]);
   });
@@ -1672,7 +1576,6 @@ describe("Board: タグでの絞り込み", () => {
     await tagUi.press("Enter", input);
     expect(filterButton("買う物").getAttribute("aria-pressed")).toBe("true");
     expect(shown()).toEqual(["牛乳"]);
-    // 名前を変えている間もセクションは隠れないので、開いていたポップオーバーもそのまま
     expect(document.activeElement).toBe(tagUi.input());
   });
 
@@ -1683,7 +1586,6 @@ describe("Board: タグでの絞り込み", () => {
     await tagUi.open(1);
     await act(async () => tagUi.buttonText("家").click());
     expect(shown()).toEqual(["掃除"]);
-    // 読み上げの番号は、画面に出ている中での順番
     expect(document.activeElement?.getAttribute("aria-label")).toMatch(/^セクション 1 /);
     expect(document.activeElement?.textContent).toContain("掃除");
   });
@@ -1715,7 +1617,6 @@ describe("Board: タグでの絞り込み", () => {
     await filterBy("買い物");
     const button = container.querySelector<HTMLElement>("[aria-label='セクション 1 を削除']")!;
     button.focus();
-    // マウスで押した (detail が 1。0 はキーボードで押したことになり、「元に戻す」へ移る)
     await act(async () =>
       button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })),
     );
@@ -1822,7 +1723,6 @@ describe("Board: タグでの絞り込み", () => {
     await act(async () => {
       container.querySelector<HTMLElement>('div[aria-label^="セクション 2"]')!.click();
     });
-    // 行の途中 (「- 」の後ろ) に書き足している
     await act(async () => editor().dispatch({ selection: EditorSelection.cursor(2) }));
     await type("床の");
     await act(async () => {
@@ -1848,7 +1748,6 @@ describe("Board: タグでの絞り込み", () => {
     register("仕事");
     await mount([{ content: "- a" }, { content: "- z", tagId: idOf("仕事") }]);
     await filterBy("仕事");
-    // 登録はすぐに書かれるが、返事 (書いた時点の一覧) は名前の変更の返事より後に届く
     let reply!: () => void;
     tagGate = new Promise<void>((resolve) => (reply = resolve));
     await filterBy("すべて");
@@ -1864,9 +1763,7 @@ describe("Board: タグでの絞り込み", () => {
     const input = tagUi.renameInput("仕事");
     await tagUi.type("作業", input);
     await tagUi.press("Enter", input);
-    // 足したセクションからタグを外す
     await tagUi.press("Backspace");
-    // 登録の返事 (名前を変える前の一覧) が届き、一覧を取り直している間
     let listed!: () => void;
     tagListGate = new Promise<void>((resolve) => (listed = resolve));
     await act(async () => {
@@ -1900,7 +1797,6 @@ describe("Board: タグでの絞り込み", () => {
 });
 
 describe("Board: 絞り込んだセクションのまとめてコピー", () => {
-  // クリップボード (jsdom に無い)。最後に書き込まれたテキストを持つ
   let copied: string | null;
   beforeEach(() => {
     copied = null;
@@ -2082,7 +1978,6 @@ describe("Board: リンクの題名", () => {
 });
 
 describe("Board: 今日やるメモのピン (HAY-286)", () => {
-  // 次の 0 時 (ピンを押した端末で外れる時刻) と、もう過ぎた時刻
   const tonight = () => {
     const d = new Date();
     d.setHours(24, 0, 0, 0);
@@ -2181,7 +2076,6 @@ describe("Board: 今日やるメモのピン (HAY-286)", () => {
 
   it("↑↓ での移動は、棚を含む見た目の順に従う", async () => {
     await mount([{ content: "a" }, { content: "b", pinnedUntil: tonight() }]);
-    // 先頭 (棚の b) を編集し、↓ で板の a へ
     await act(async () => {
       container
         .querySelector<HTMLElement>('[aria-label^="セクション 1 ("]')!
@@ -2248,7 +2142,6 @@ describe("Board: 今日やるメモを明日の棚に送る (HAY-302)", () => {
     });
     expect(sectionTexts()).toEqual(["c", "b", "a"]);
     expect(shelfDays()).toEqual(["today", "tomorrow", null]);
-    // 今日の棚と明日の棚のそれぞれの頭に、タイマー (明日の棚は円 2 つ) を出す
     expect(timers()).toEqual([1, 2]);
     expect(sendLabels()).toEqual(["明日に送る (セクション 1)"]);
     expect(document.activeElement).toBe(button("ピンを外す", 2));
@@ -2327,7 +2220,7 @@ describe("Board: 今日やるメモを明日の棚に送る (HAY-302)", () => {
   });
 
   it("0 時の直後に今日やるにしたメモは、分ごとの時刻がまだ前の日でも今日の棚に出す", async () => {
-    // Date だけを偽にする (タイマーは本物のまま: 分ごとの時刻は 0 時を過ぎても、次の分まで進まない)
+    // タイマーまで偽にしないのは、分ごとの時刻を 0 時を過ぎても次の分まで進めないため
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 50));
@@ -2410,7 +2303,6 @@ describe("Board: 明日の棚のメモを今日の棚に戻す (HAY-303)", () =>
       back.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
     });
     expect(shelfDays()).toEqual(["today", null]);
-    // カードは動かず、同じボタンが「明日に送る」に変わる。ダブルクリックの 2 回目はそこに届く
     expect(button("明日に送る", 1)).toBe(back);
     await act(async () => {
       back.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 2 }));
@@ -2471,7 +2363,6 @@ describe("Board: 棚のメモの数 (HAY-305)", () => {
   const tomorrowNight = () => midnight(2);
   const button = (label: string, n: number) =>
     container.querySelector<HTMLButtonElement>(`button[aria-label="${label} (セクション ${n})"]`)!;
-  /** 棚の頭ごとに、画面に出す数字と読み上げる文 */
   const counts = () =>
     [...container.querySelectorAll<HTMLElement>("[data-shelf-head]")].map((head) => {
       const spoken = [...head.querySelectorAll("span")]
@@ -2550,7 +2441,6 @@ describe("Board: 期限切れのセクション (issue #74)", () => {
 describe("Board: 画面の知らないうちにサーバで期限を過ぎたセクションの保存 (issue #94)", () => {
   it("サーバが期限切れとして作らなかったセクションは画面から外し、書き換えていたものは新しいセクションとして残す", async () => {
     await mount([{ content: "- a" }, { content: "- b" }, { content: "- c" }]);
-    // 画面上の期限はまだ先だが、サーバでは a と b がもう期限切れ
     expiredOnServer.add("id-0");
     expiredOnServer.add("id-1");
     await addSection();
@@ -2563,18 +2453,15 @@ describe("Board: 画面の知らないうちにサーバで期限を過ぎたセ
       { id: null, content: "- d" },
     ]);
     expect(sectionTexts()).toEqual(["c", "- d"]);
-    // 外したものは保存済みの控えからも消えているので、続けて保存はしない
     await waitForSave();
     expect(puts).toHaveLength(1);
   });
 });
 
 describe("Board: 削除した後のフォーカス (issue #112)", () => {
-  /** 削除ボタンを押す。detail 0 はキーボード (や支援技術) での click、1 はマウス / タップ */
   async function clickDelete(n: number, detail: 0 | 1) {
     const button = container.querySelector<HTMLElement>(`[aria-label='セクション ${n} を削除']`)!;
     await act(async () => {
-      // キーボードで押すときは、先にボタンへフォーカスが来ている
       if (detail === 0) button.focus();
       button.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail }));
     });
@@ -2624,7 +2511,6 @@ describe("Board: 削除した後のフォーカス (issue #112)", () => {
     await clickDelete(2, 1);
     expect(sectionTexts()).toEqual(["a", "c"]);
     expect(focusedLabel()).toBe("セクション 2 (Enter で編集)");
-    // マウスで押したときは「元に戻す」へは移さない
     expect(document.activeElement).not.toBe(undoButton());
   });
 
@@ -2641,9 +2527,7 @@ describe("Board: 削除した後のフォーカス (issue #112)", () => {
 
 describe("Board: 保存できないとき (HAY-54)", () => {
   const OFFLINE_MESSAGE = "オフラインです。オンライン復帰後に再保存してください";
-  /** ヘッダーの保存状態のうち、割り込んで読み上げる文言 (オフライン / 失敗のときだけ入る) */
   const saveAlert = () => container.querySelector('[role="alert"]')?.textContent;
-  // 移動の前に出た確認の文言と、それへの答え
   const confirmations: string[] = [];
   let confirmAnswer = false;
   beforeEach(() => {
@@ -2655,7 +2539,6 @@ describe("Board: 保存できないとき (HAY-54)", () => {
     };
   });
 
-  /** 保存が済むまで待つ (偽のサーバはすぐ答えるので、少し待てば足りる) */
   const settle = () => act(async () => await new Promise((r) => setTimeout(r, 20)));
   async function goOnline() {
     onLine = true;
@@ -2668,7 +2551,6 @@ describe("Board: 保存できないとき (HAY-54)", () => {
     await act(() => navigate("/docs/guide"));
     await settle();
   }
-  // 今いる場所 (URL)
   const currentPath = () => router.path();
   const savedContents = () => server.sections.map((s) => s.content);
 
@@ -2716,7 +2598,6 @@ describe("Board: 保存できないとき (HAY-54)", () => {
       expect(puts).toEqual([]);
       expect(saveAlert()).toBe(`保存に失敗: 保存に失敗しました (${status})`);
       expect(sectionTexts()).toEqual(["a", "- b"]);
-      // 失敗のまま放っておいても、勝手に送り直しはしない
       await waitForSave();
       expect(puts).toEqual([]);
 
@@ -2744,7 +2625,6 @@ describe("Board: 保存できないとき (HAY-54)", () => {
   });
 
   it("別の場所で足された分と合わせると文字数の上限を超えるなら送らず、上限を超えたと出す", async () => {
-    // 手元の a に新しいセクションを足しても上限に収まるが、別の場所で足された x (100 文字) と合わせると超える
     const a = "x".repeat(BOARD_MAX_LENGTH - 3 - 3 - 100 - 10);
     await mount([{ content: a }]);
     server = {
@@ -2768,7 +2648,6 @@ describe("Board: 保存できないとき (HAY-54)", () => {
     };
     await addSection();
     await type("- 123456789");
-    // 1 回目は断られて取り直し、合わせた板で保存し直そうとする
     await waitForSave();
     await waitForSave();
     expect(puts).toEqual([]);
@@ -2836,7 +2715,6 @@ describe("Board: 保存できないとき (HAY-54)", () => {
     await type("- b");
     await waitForSave();
     expect(saveAlert()).toBe(OFFLINE_MESSAGE);
-    // 自動保存を待たずに移ろうとする (離れるときの保存も届かない)
     await type("c");
     await navigateAway();
     expect(confirmations).toHaveLength(1);

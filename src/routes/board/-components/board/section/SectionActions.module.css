@@ -1,14 +1,6 @@
-/* カードの上の行のボタン (タグ / コピー / 削除。18px 四方) は、指で押す端末では小さすぎて
-   削除を押し間違えやすい。見た目はそのままで、当たり判定だけを透明な疑似要素で広げる (#128)。
-   広げる幅は上の行の並び (gap 16px) とカードの余白 (SectionRow.module.css) に合わせて、隣のボタンや本文と
-   重ならない範囲にとどめる:
-   - 左右 8px ずつ (34px): 隣のボタンとの間 16px をちょうど半分ずつ分ける
-   - 上 16px: カードの上の余白 (12px) とカードの間 (20px / スマホでは 12px) の途中まで。前のカードには掛からない
-   - 下 10px: 上の行と本文の間 (16px) の途中まで。本文の上端のタップは奪わない
-   で約 34 x 44px (IconButton は枠線 1px の内側から測るので 32 x 42px)。マウントでは広げない (隣の本文を選択しようとしたときに邪魔になるので) */
+/* マウスでは当たり判定を広げないのは、隣の本文を選択しようとしたときに邪魔になるため (#128) */
 @media (pointer: coarse) {
-  /* IconButton は overflow: hidden で、はみ出した疑似要素にはタップが当たらないので外す
-     (中身は隠れていた読み込み中のアイコンだけで、それも opacity: 0 なので見た目は変わらない)。
+  /* IconButton の overflow: hidden のままにしないのは、はみ出した疑似要素にはタップが当たらないため。
      要素名を付けて詳細度を上げるのは、IconButton の CSS との読み込み順に左右されないため */
   button.touchTarget {
     overflow: visible;
@@ -21,8 +13,7 @@
   }
 }
 
-/* 削除の × も、コピー (ActionButton.module.css) と同じ控えめな灰色にそろえる (赤だと線の上で目立ちすぎる)。
-   ポインタを乗せたときだけ赤にして、消すボタンだと分かるようにする */
+/* 普段から赤にしないのは、線の上で目立ちすぎるため */
 .delete {
   --close-button-color: var(--poi-color-text-muted);
 }
@@ -32,8 +23,7 @@
   }
 }
 
-/* タグのボタン (アイコンだけ)。上の行の他のボタン (IconButton の xs / subtle / 控えめな色) と同じ見た目にする。
-   タグの有無で中のアイコンを描き変える <button> なので、IconButton は使わない (SectionTagButton) */
+/* IconButton を使わないのは、タグの有無で中のアイコンを描き変える <button> のため (SectionTagButton) */
 .tagIconButton {
   position: relative;
   display: inline-flex;
@@ -52,13 +42,10 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* タグが付いているときのボタン: そのタグのアイコンを、他のボタン (控えめな灰色) より濃い文字の色で出す
-   (付いていないときの控えめなタグのアイコンと見分ける) */
 .tagIconButton[data-tagged] {
   color: var(--poi-color-text);
 }
 
-/* 付いているタグの、押せない版 (閲覧のみ)。アイコンと名前を控えめな色で並べる */
 .tagLabel {
   composes: xs muted from "../../../../../components/typography.module.css";
   display: inline-flex;
@@ -72,7 +59,6 @@
 .tagLabel > svg {
   flex: none;
 }
-/* タグの名前は 1 行に収め、入りきらなければ末尾を省略する (全体はツールチップで見られる) */
 .tagName {
   min-width: 0;
   overflow: hidden;
@@ -86,9 +72,6 @@
   }
 }
 
-/* ピンのボタン。形はタグのボタンと同じで、留めていないときは線だけの控えめな色 (他のボタンと同じ)、
-   留めているときは塗りにして、棚 (DayTimer.module.css) のタイマーと色を揃える: 今日の棚はリンクの色、
-   明日の棚は控えめな色のまま (明日の棚は今日の棚より印象を薄くする) */
 .pinButton[data-pinned="today"] {
   color: var(--poi-color-link);
 }

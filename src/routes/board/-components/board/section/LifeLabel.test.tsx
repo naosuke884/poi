@@ -18,7 +18,6 @@ afterEach(() => {
   container = undefined;
 });
 
-/** props で描く。2 回目からは描いたままの LifeLabel に新しい props を渡す (セクションの行と同じく) */
 const render = (next: Props) => {
   setProps(next);
   flush();

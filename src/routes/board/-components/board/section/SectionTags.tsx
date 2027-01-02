@@ -28,62 +28,36 @@ type TagHandlers = Pick<
   "reloadTags" | "registerTag" | "renameTag" | "unregisterTag"
 >;
 
-/** 一覧の 1 行: 登録済みのタグか、打った名前で新しく作る行 */
 type Item = { kind: "tag"; tag: Tag } | { kind: "create"; name: string };
 
 /**
- * タグを選ぶ欄 (Notion のデータベースの「セレクト」プロパティと同じ形)。最前面に出し、マウスで操作する端末では
- * カードの上の行のタグのボタンの下に浮かせ、指で操作する端末では画面の下から出す (シート。外を押すと閉じる)。
- * 開いているかは SectionRow が持ち、開いている間だけ描く (開くたびに作り直すので、入力や選んだ行は残らない)。
- * - 上の欄: 付いているタグ (× で外す) と、タグを探す / 新しく作る入力欄
- * - 下の一覧: 登録済みのタグ (打った文字で絞り込む)。押すとそのタグを付けて閉じる。
- *   打った名前のタグが無ければ、最後に + の行が出る (押すと登録して付ける)
- * - 説明の文は画面に出さない (札・+・チェック・「…」で伝える。文が多いとうるさい)。使い方は読み上げの説明にだけ置く
- * - 入力欄で ↑↓ は一覧の中の行を選び、Enter でその行を実行する (何も打っていなければ何もしない)。
- *   最初の行が選ばれた状態で始まる (打って Enter で、いちばん近いタグか、作成)
- * - 各行の「…」で、その行の中で名前を変えたり (Enter で保存、Esc でやめる)、登録を消したりできる。
- *   名前を変えると付けていたセクションのタグも変わり、登録を消すと付けていたセクションからも外れる (元に戻せないので確かめる)
- * - Esc で閉じる (名前を変えている途中などなら、それをやめる)。外へフォーカスが移っても閉じる
- * - 登録・名前の変更・削除はサーバへ送るので、オフラインではできない (選ぶだけならできる)
- * - 一覧は板の持つもの (BoardTagsContext) をそのまま出す (開いている間に別の操作や取り直しで変わっても、すぐ反映する)
+ * 説明の文を画面に出さないのは、文が多いとうるさいため
  */
 export function SectionTags(props: {
-  /** 読み上げ用の対象の名前 (「セクション 3」) */
   subject: string;
-  /** 付いているタグの id (無ければ null) */
   tagId: string | null;
   handlers: TagHandlers;
-  /** タグ (の id) を付ける (null は外す) */
   onSelect: (tagId: string | null) => void;
-  /** 閉じる。refocus は、フォーカスをタグのボタンへ戻すか (中の操作で閉じたとき) */
   onClose: (refocus: boolean) => void;
 }) {
   const tags = useContext(BoardTagsContext);
   const current = () => tags().find((t) => t.id === props.tagId);
   const [query, setQuery] = createSignal("");
-  // 入力欄の Enter で実行する行 (一覧の何番目か)
   const [active, setActive] = createSignal(0);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
-  // 「…」で開いている行 (名前の変更と削除) と、そこで打っている名前
   const [editing, setEditing] = createSignal<string | null>(null);
   const [draft, setDraft] = createSignal("");
-  // 登録を消してよいか確かめている
   const [confirming, setConfirming] = createSignal(false);
   let input: HTMLInputElement | undefined;
-  // 「…」で開いた行の、名前の入力欄
   let renameInput: HTMLInputElement | undefined;
   const listId = createUniqueId();
   let popover: HTMLDivElement | undefined;
-  // シートの外 (暗くした所) で押し始めたか
   let pressedOutside = false;
   useTopLayerPanel(() => popover);
 
-  // 閉じたか (登録の返事を待つ間に、外を押して閉じられることがある。タグを付けた拍子にこのセクションが
-  // 絞り込みから外れ、その反映で閉じられることもある)
   let closed = false;
-  // 開いたらすぐ打てるように入力欄へ (autofocus は描いた後に差し込んだ要素では効かない)。
-  // あわせて一覧を取り直す (別の端末で登録・削除されたタグを反映する。取れなければ手元の一覧のまま)
+  // autofocus にしないのは、描いた後に差し込んだ要素では効かないため
   onSettled(() => {
     input?.focus();
     props.handlers.reloadTags().catch(() => {});
@@ -92,12 +66,9 @@ export function SectionTags(props: {
     };
   });
 
-  // 探すのも登録する形 (先頭の # や余分な空白を落とした形) で。入力欄は TAG_MAX_LENGTH 文字までなので、
-  // null になるのは空のときだけ (すべてを出す)
   const newName = createMemo(() => normalizeTag(query()));
   const items = createMemo((): Item[] => {
     const needle = newName() ?? "";
-    // 打った名前と同じもの、打った名前で始まるもの、含むものの順 (Enter で付く最初の行を、いちばん近いタグにする)
     const closeness = (name: string) => (name === needle ? 0 : name.startsWith(needle) ? 1 : 2);
     const matches = tags()
       .filter((t) => t.name.includes(needle))
@@ -105,16 +76,13 @@ export function SectionTags(props: {
     const name = newName();
     return [
       ...matches.map((tag): Item => ({ kind: "tag", tag })),
-      // 同じ名前のタグがあれば先頭に並んでいる (closeness)
       ...(name !== null && matches[0]?.name !== name ? [{ kind: "create" as const, name }] : []),
     ];
   });
   const activeIndex = () => Math.min(active(), items().length - 1);
-  // ↑↓ で選び直した Enter の行き先 (読み上げ用。選んでいる行は見た目だけで示すので)。打つたびには伝えない
-  // (1 文字ごとや変換の途中にも読まれてうるさい。打った直後はいちばん近い行で、それは案内の文で伝えている)
+  // 打つたびに伝えないのは、1 文字ごとや変換の途中にも読まれてうるさいため
   const [announced, setAnnounced] = createSignal("");
 
-  /** サーバへの操作を 1 つ実行する。失敗したら文言を出す。成功したら変えた後の一覧を、失敗したら null を返す */
   const run = async (action: () => Promise<Tag[]>): Promise<Tag[] | null> => {
     setBusy(true);
     setError(null);
@@ -130,8 +98,7 @@ export function SectionTags(props: {
 
   const select = (id: string | null) => {
     props.onSelect(id);
-    // 登録の返事を待つ間に閉じられていたら、タグは付けるがフォーカスは動かさない
-    // (利用者はもう別の場所を操作しているので、そこからフォーカスを奪わない)
+    // 登録の返事を待つ間に閉じられていたらフォーカスを動かさないのは、利用者はもう別の場所を操作しているため
     if (!closed) props.onClose(true);
   };
 
@@ -141,17 +108,15 @@ export function SectionTags(props: {
       select(item.tag.id);
       return;
     }
-    // 押した「作成」は処理中に押せなくなるので、先にフォーカスを入力欄へ移しておく
-    // (フォーカスのあるボタンが押せなくなると、外へ出たものとして閉じてしまう)
+    // 押した「作成」にフォーカスを残さないのは、処理中に押せなくなり、外へ出たものとして閉じるため
     input?.focus();
     const { registerTag } = props.handlers;
     const list = await run(() => registerTag(item.name));
-    // 作ったタグ (や、同じ名前で別の場所が先に作っていたタグ) の id は、返ってきた一覧から名前で探す
     const created = list?.find((t) => t.name === item.name);
     if (created) select(created.id);
   };
 
-  /** 「…」で開いた行を閉じる。消える入力欄やボタンにフォーカスを残さないよう、先に入力欄へ移す */
+  // 入力欄へ移さずに閉じないのは、消える入力欄やボタンにフォーカスが残るため
   const leaveEdit = () => {
     input?.focus();
     setEditing(null);
@@ -177,24 +142,24 @@ export function SectionTags(props: {
   };
 
   const unregister = async (id: string) => {
-    // 「削除する」は処理中に押せなくなるので、先にフォーカスを入力欄へ移しておく (leaveEdit と同じ理由)
+    // 「削除する」にフォーカスを残さないのは、処理中に押せなくなり、外へ出たものとして閉じるため
     input?.focus();
     const { unregisterTag } = props.handlers;
     if (await run(() => unregisterTag(id))) leaveEdit();
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    // 日本語入力の変換中の Esc は、変換の取り消しだけにする (閉じたり、名前の変更をやめたりしない)
+    // 変換中の Esc で閉じたり名前の変更をやめたりしないのは、変換を取り消したいだけのため
     if (e.key !== "Escape" || e.isComposing || e.keyCode === 229) return;
     e.preventDefault();
-    // 板の Esc (編集をやめる) などに伝えない
+    // 板に伝えないのは、板の Esc が編集をやめるため
     e.stopPropagation();
     if (editing() !== null) leaveEdit();
     else props.onClose(true);
   };
 
   const onInputKeyDown = (e: KeyboardEvent) => {
-    // 日本語入力の確定の Enter や変換中の ↑↓ は、入力欄に任せる (Safari は確定の後に keyCode 229 の keydown を送る)
+    // isComposing だけで見ないのは、Safari は確定の後に keyCode 229 の keydown を送るため
     if (e.isComposing || e.keyCode === 229) return;
     const list = items();
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -211,22 +176,19 @@ export function SectionTags(props: {
       }
     } else if (e.key === "Enter") {
       e.preventDefault();
-      // 何も打っていないときは、選ぶつもりが分からないので何もしない (一覧から押してもらう)
+      // 何も打っていないときに最初の行を付けないのは、選ぶつもりが分からないため
       const item = list[activeIndex()];
       if (newName() !== null && item) void runItem(item);
     } else if (e.key === "Backspace" && query() === "" && current()) {
-      // 空の入力欄で Backspace は、付いているタグを外す (Notion と同じ)
       props.onSelect(null);
     }
   };
 
   const onFocusOut = (e: FocusEvent & { currentTarget: HTMLDivElement }) => {
-    // 中での移動と、ウィンドウごとフォーカスを失ったとき (別のタブへ) は閉じない
     if (e.currentTarget.contains(e.relatedTarget as Node | null) || !document.hasFocus()) return;
     props.onClose(false);
   };
 
-  /** 打った名前で新しく作る行 */
   const CreateRow = (row: { name: string; highlighted: boolean }) => (
     <li class={classes.row} data-active={row.highlighted ? "" : undefined}>
       <button
@@ -235,7 +197,6 @@ export function SectionTags(props: {
         disabled={busy()}
         onClick={() => void runItem({ kind: "create", name: row.name })}
       >
-        {/* 「作成」の文字は出さず、+ と札で見せる (読み上げには名前で伝える) */}
         <PlusIcon size={14} />
         <span class={classes.pill}>{row.name}</span>
         <VisuallyHidden>を作る</VisuallyHidden>
@@ -243,7 +204,6 @@ export function SectionTags(props: {
     </li>
   );
 
-  /** 登録済みのタグの行。押すとそのタグを付けて閉じる。「…」で名前の変更と削除の行 (EditRow) にする */
   const TagRow = (row: { tag: Tag; highlighted: boolean }) => {
     const selected = () => row.tag.id === current()?.id;
     return (
@@ -275,10 +235,8 @@ export function SectionTags(props: {
     );
   };
 
-  /** 「…」で開いた行: 名前の変更 (Enter で保存、Esc でやめる) と登録の削除 */
   const EditRow = (row: { tag: Tag }) => {
     let field: HTMLInputElement | undefined;
-    // 「…」を押したら、そのまま打てるように
     onSettled(() => {
       field?.focus();
     });
@@ -329,10 +287,8 @@ export function SectionTags(props: {
     );
   };
 
-  /** 登録を消してよいかの確かめ */
   const ConfirmDelete = (row: { tag: Tag }) => {
     let cancel: HTMLButtonElement | undefined;
-    // 確かめる行が出たら、押し間違えても消えない方へフォーカスを移す
     onSettled(() => {
       cancel?.focus();
     });
@@ -353,7 +309,7 @@ export function SectionTags(props: {
           size="xs"
           variant="default"
           onClick={() => {
-            // 押したボタンは消えるので、先にフォーカスを名前の入力欄へ移す (leaveEdit と同じ理由)
+            // 押したボタンにフォーカスを残さないのは、ボタンが消えるため
             renameInput?.focus();
             setConfirming(false);
           }}
@@ -365,7 +321,7 @@ export function SectionTags(props: {
   };
 
   return (
-    // キーボード操作は中のボタンと入力欄が受ける。ここは Esc と、外へ出たことを拾うだけ
+    // 操作できる role にしないのは、キーボード操作は中のボタンと入力欄が受け、ここは Esc と外へ出たことを拾うだけのため
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       ref={(el) => {
@@ -374,18 +330,16 @@ export function SectionTags(props: {
       role="group"
       aria-label={`${props.subject} のタグを選ぶ`}
       class={classes.popover}
-      // Popover API の無い環境では付けない (付けても最前面には出せず、jsdom はこの属性だけで隠れた要素として扱う)
+      // Popover API の無い環境で付けないのは、最前面には出せず、jsdom はこの属性だけで隠れた要素として扱うため
       popover={supportsPopover() ? "manual" : undefined}
       onKeyDown={onKeyDown}
       onFocusOut={onFocusOut}
-      // 中を押してもフォーカスを入力欄から動かさない (入力欄を押したときは除く)。Safari などはボタンを押しても
-      // フォーカスを移さず、入力欄からフォーカスが外れたこと (外へ出た扱い) で、押す前にポップオーバーが閉じてしまう
-      // 入力欄 (カーソルを置く) と、一覧のスクロールバー (内側の大きさの外を押した) は除く
+      // 中を押したときにフォーカスを動かさせないのは、Safari などはボタンを押してもフォーカスを移さず、
+      // 入力欄からフォーカスが外れたこと (外へ出た扱い) で、押す前にポップオーバーが閉じるため
       onMouseDown={(e) => {
         const target = e.target as HTMLElement;
         pressedOutside = target === e.currentTarget;
         if (target instanceof HTMLInputElement) return;
-        // スクロールバーは、一覧があふれているときに、内側 (clientWidth / clientHeight) の外にある
         const scrollable =
           target.id === listId &&
           (target.scrollHeight > target.clientHeight || target.scrollWidth > target.clientWidth);
@@ -393,16 +347,14 @@ export function SectionTags(props: {
           return;
         e.preventDefault();
       }}
-      // シートの外 (この要素が画面を覆って暗くしている所) を押したら閉じる (押してもフォーカスは動かないので、
-      // 外へフォーカスが移ったら閉じる仕組みでは閉じない)。
-      // 暗くするのを popover の ::backdrop にしないのは、それが押した操作を後ろのページへ通してしまうため
-      // 押したのも離したのも外のときだけ (中から外へ引きずって離すと、click はこの要素に来る)
+      // 外へフォーカスが移ったら閉じる仕組みに任せないのは、シートの外を押してもフォーカスは動かないため。
+      // 暗くするのを popover の ::backdrop にしないのは、それが押した操作を後ろのページへ通してしまうため。
+      // click だけで決めないのは、中から外へ引きずって離しても click はこの要素に来るため
       onClick={(e) => {
         if (pressedOutside && e.target === e.currentTarget) props.onClose(true);
       }}
     >
       <div class={classes.panel}>
-        {/* 付いているタグと、探す / 作る入力欄 (Notion と同じく、同じ枠の中に並べる) */}
         <div class={classes.field}>
           <Show when={current()}>
             {(tag) => (
@@ -453,8 +405,8 @@ export function SectionTags(props: {
         <VisuallyHidden role="status">{announced()}</VisuallyHidden>
 
         <ul id={listId} class={classes.list}>
-          {/* タグの id (作る行は "create") で対応させる: 取り直した一覧や名前の変更でも行を作り直さない
-            (作り直すと、行の中にあったフォーカスが body に落ち、外へ出たものとして閉じてしまう) */}
+          {/* 参照で対応させないのは、取り直した一覧や名前の変更で行が作り直され、行の中にあったフォーカスが
+            body に落ちて、外へ出たものとして閉じるため */}
           <For each={items()} keyed={(item) => (item.kind === "tag" ? item.tag.id : "create")}>
             {(item, index) => {
               const highlighted = () => newName() !== null && index() === activeIndex();
