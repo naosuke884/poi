@@ -1,6 +1,5 @@
 import { type Accessor, createSignal } from "solid-js";
 
-/** 図 1 つの番。mayPlay() が true の間だけ動かし、見え方と動き終わったことを知らせてもらう */
 export type FigureTurn = {
   mayPlay: Accessor<boolean>;
   onInViewChange: (inView: boolean) => void;
@@ -9,11 +8,7 @@ export type FigureTurn = {
 
 type FigureState = { inView: boolean; done: boolean };
 
-/**
- * 図を上から順に動かす。見えている図でも、それより上に見えていてまだ動き終わっていない図があれば待つ
- * (大きい画面では 2 つの図が同時に見え、同時に動くと上の図を見ている間に下の図が終わってしまう)。
- * 上の図が見えていない (読み飛ばした・画面の外へ出した) ときは待たない
- */
+// 見えている図を同時に動かさないのは、大きい画面では 2 つの図が同時に見え、上の図を見ている間に下の図が終わってしまうため
 export function useFigureSequence(count: number): FigureTurn[] {
   const [states, setStates] = createSignal<FigureState[]>(
     Array.from({ length: count }, () => ({ inView: false, done: false })),

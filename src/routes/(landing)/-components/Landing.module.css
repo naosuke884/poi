@@ -1,11 +1,5 @@
-/* ランディング専用の見た目 (色は tokens.css の変数だけを使い、ダーク配色に追従させる) */
-
-/* ---- 並び ---- */
-
-/* ページ全体の縦の並び。節ごとに一つのことを見せるだけの間は空けつつ、
-   節ごとに台で囲んで区切りは台が見せるので、間は詰める (5.5rem、3.5rem でも空きすぎた)。
-   タップの青い光は、押す図 (FigureFrame) だけでなく節を押しても出るので、図ではなくページ全体で消す
-   (継承するので子が全部受け継ぐ)。押せることは図の cursor とフォーカスの表示が伝える */
+/* 間を 5.5rem や 3.5rem にしないのは、区切りは節を囲む台が見せるので、空きすぎたため。
+   タップの光を図ではなくページ全体で消すのは、押す図 (FigureFrame) だけでなく節を押しても出るため */
 .page {
   -webkit-tap-highlight-color: transparent;
   display: flex;
@@ -15,26 +9,20 @@
   padding-block: var(--poi-space-xl);
 }
 
-/* 本文の列。規約などのページの本文 (720px) に揃える */
 .column {
   width: 100%;
   max-width: 45rem;
 }
 
-/* 文の段落。ブラウザ既定の上下の余白を消し、間隔は並べる側 (gap) で決める */
 .text {
   margin: 0;
 }
 
-/* 節の見出し。ヒーローの見出しと同じく文節の切れ目で折り返す */
 .sectionTitle {
   composes: h3 from "../../../components/typography.module.css";
   word-break: auto-phrase;
 }
 
-/* ---- ヒーロー ---- */
-
-/* 本文の列に左寄せで積む */
 .hero {
   composes: column;
   display: flex;
@@ -43,8 +31,7 @@
   gap: var(--poi-space-lg);
 }
 
-/* 画面幅に応じて伸びる見出し (Title の固定サイズより狭い画面で収まり、広い画面で映える)。
-   折り返すときは語の途中で切らず文節の切れ目で (auto-phrase。特徴の見出しと同じ。未対応のブラウザは通常の折り返し) */
+/* title の固定の大きさにしないのは、狭い画面で収まらず、広い画面で映えないため */
 .heroTitle {
   composes: title from "../../../components/typography.module.css";
   font-size: clamp(2.1rem, 5vw + 0.6rem, 3.75rem);
@@ -53,19 +40,16 @@
   word-break: auto-phrase;
 }
 
-/* 見出しの下の、何のためのアプリかを言う一文。見出しより一段控えて muted で */
 .lead {
   composes: text;
   composes: lg muted from "../../../components/typography.module.css";
   word-break: auto-phrase;
 }
 
-/* ページを移ったときにフォーカスを受けるだけの見出し (#121)。操作できる物ではないので枠を出さない */
+/* 枠を出さないのは、ページを移ったときにフォーカスを受けるだけ (#121) で、操作できる物ではないため */
 .heroTitle:focus {
   outline: none;
 }
-
-/* ---- アプリ内ブラウザでの案内 (OpenInBrowserNotice) ---- */
 
 .notice {
   display: flex;
@@ -83,9 +67,7 @@
   margin-top: var(--poi-space-xs);
 }
 
-/* ---- 特徴 (FeatureSections) ---- */
-
-/* 特徴の節。板の地 (机) の色の台に、見出しと図をまとめて載せる (見出しが台の外にあると、図とのつながりが弱かった) */
+/* 見出しを台の外に置かないのは、図とのつながりが弱かったため */
 .feature {
   composes: column;
   display: flex;

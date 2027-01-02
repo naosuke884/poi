@@ -10,17 +10,10 @@ import { useInView } from "../-lib/use-in-view";
 
 import classes from "./FeatureFigures.module.css";
 
-// 特徴ごとの図。板の見た目 (机の上の白いカード、上の行の「あと N 日」、タグの札) を縮めて描き、
-// 文字は線に置き換えて (何が書いてあるかではなく、何が起きるかだけを見せる)、
-// 何が起きるかを短いアニメーションで見せる。本物の部品 (SectionRow 等) を使わないのは、
-// 板の状態 (保存・編集・タグの一覧の文脈) が無いと描けず、ランディングに板の処理を持ち込むことになるため。
-// 図は飾りで、言いたいことは各節の見出しが言うので、読み上げからは隠す (aria-hidden)
+// 本物の部品 (SectionRow 等) を使わないのは、板の状態 (保存・編集・タグの一覧の文脈) が無いと描けず、
+// ランディングに板の処理を持ち込むことになるため。
+// 図を読み上げさせないのは、図は飾りで、言いたいことは各節の見出しが言うため
 
-/**
- * 図の入れ物 (机の色の台は節が敷く)。順番が来て見えている間だけアニメーションを進め (data-playing。
- * それまでは最初の絵で止めておく)、見え方と動き終わったことを順番の係 (useFigureSequence) に知らせる。
- * 動かしている間は、押すと最初から動き直す
- */
 function FigureFrame(props: { turn: FigureTurn; class: JSX.ClassValue; children: JSX.Element }) {
   let element!: HTMLDivElement;
   const view = useInView();
@@ -34,15 +27,13 @@ function FigureFrame(props: { turn: FigureTurn; class: JSX.ClassValue; children:
       if (element.getAnimations({ subtree: true }).every((a) => a.playState === "finished"))
         props.turn.onDone();
     };
-    // 動きを減らす設定ではアニメーションが無いので、最初から動き終わっている
     finishIfAllDone();
     element.addEventListener("animationend", finishIfAllDone);
     return () => element.removeEventListener("animationend", finishIfAllDone);
   });
-  // 巻き戻しは currentTime で行う。Animation.play() は animation-play-state を上書きし、
-  // 画面の外へ出たときに data-playing で止められなくなるため使わない。
-  // 動き終わった扱い (onDone) はそのまま残し、下の図の順番を待たせ直さない。
-  // 動かしてよくない間 (見えかけ・上の図を待っている) に巻き戻すと、最初の絵で止まってしまうので押せなくする
+  // Animation.play() で巻き戻さないのは、animation-play-state を上書きし、画面の外へ出たときに data-playing で
+  // 止められなくなるため。巻き戻しても onDone を取り消さないのは、下の図の順番を待たせ直さないため。
+  // 動かしてよくない間 (見えかけ・上の図を待っている) に押せなくするのは、巻き戻すと最初の絵で止まってしまうため
   const replay = () => {
     if (!props.turn.mayPlay() || typeof element.getAnimations !== "function") return;
     for (const animation of element.getAnimations({ subtree: true })) animation.currentTime = 0;
@@ -64,16 +55,13 @@ function FigureFrame(props: { turn: FigureTurn; class: JSX.ClassValue; children:
 }
 
 type MiniCardProps = {
-  /** 残り 1 日 (日数の線を橙にする) */
   soon?: boolean;
   tag?: TagIcon;
   actions?: JSX.Element;
   class?: string;
-  /** 本文 (Line などの線) */
   children: JSX.Element;
 };
 
-/** 板のセクションのカードを縮めたもの。上の行に残り日数とタグ / 操作、下に本文 (どれも線で描く) */
 function MiniCard(props: MiniCardProps) {
   return (
     <div class={[classes.card, props.class]}>
@@ -96,12 +84,10 @@ function MiniCard(props: MiniCardProps) {
 
 type Width = "w70" | "w55" | "w40";
 
-/** 本文の 1 行の線 */
 function Line(props: { width: Width }) {
   return <span class={[classes.line, classes[props.width]]} />;
 }
 
-/** 板のカードの右上の × (削除ボタン)。押されるのは pressed のときだけ */
 function DeleteMark(props: { pressed?: boolean }) {
   return (
     <span class={[classes.deleteButton, { [classes.pressed]: props.pressed }]}>
@@ -113,7 +99,6 @@ function DeleteMark(props: { pressed?: boolean }) {
   );
 }
 
-/** 削除: 上のセクションの × を押すと、そのセクションがすぐ消えて、下のセクションが詰まる */
 export function DeleteFigure(props: { turn: FigureTurn }) {
   return (
     <FigureFrame turn={props.turn} class={[classes.stack, classes.deleteScene]}>
@@ -130,7 +115,6 @@ export function DeleteFigure(props: { turn: FigureTurn }) {
   );
 }
 
-/** 消える: いちばん古いセクションだけが溶けるように消える */
 export function ExpiryFigure(props: { turn: FigureTurn }) {
   return (
     <FigureFrame turn={props.turn} class={[classes.stack, classes.expiryScene]}>
@@ -147,7 +131,6 @@ export function ExpiryFigure(props: { turn: FigureTurn }) {
   );
 }
 
-/** 絞り込み: 仕事のタグの札を選ぶと、仕事のタグのセクションだけが残って詰まる */
 export function TagFilterFigure(props: { turn: FigureTurn }) {
   return (
     <FigureFrame turn={props.turn} class={[classes.stack, classes.tagsScene]}>
@@ -177,11 +160,8 @@ export function TagFilterFigure(props: { turn: FigureTurn }) {
   );
 }
 
-// パソコンで打ってスマホに届く文の語の数。語を一つずつ出す遅れと語ごとの幅は CSS の nth-child で付けているので、
-// 増やすなら CSS も足す
 const WORDS = 4;
 
-/** 文を語ごとの線で描く */
 function Words(props: { class: string }) {
   return (
     <span class={props.class}>
@@ -190,7 +170,6 @@ function Words(props: { class: string }) {
   );
 }
 
-/** 端末の画面の中の板: ヘッダーと、机に並んだカード。1 枚目に children (打つ / 届く文) */
 function MiniApp(props: { cardClass: string; children: JSX.Element }) {
   return (
     <div class={classes.app}>
@@ -212,7 +191,6 @@ function MiniApp(props: { cardClass: string; children: JSX.Element }) {
   );
 }
 
-/** パソコンからスマホへの矢印。灰色の点線で描き、その上に同期するときだけ藍の線を引く */
 function SyncArrow() {
   const route = "M4 18 C14 4 34 4 44 16";
   return (
@@ -233,7 +211,6 @@ function SyncArrow() {
   );
 }
 
-/** どこでも: パソコンで書いたメモが、スマホにも同じように出る */
 export function DevicesFigure(props: { turn: FigureTurn }) {
   return (
     <FigureFrame turn={props.turn} class={classes.devices}>

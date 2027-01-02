@@ -8,10 +8,6 @@ import type { ConsentRequest } from "../-lib/consent-request";
 
 import classes from "./ConsentPage.module.css";
 
-/**
- * 接続の中身 (どのアカウントの板に、何を許し、どこへ渡すか) と、許可する / しないのボタン。
- * 押すと Better Auth が返す URL (クライアントの戻り先) へ移る
- */
 export function ConsentForm(props: { request: ConsentRequest; account: string }) {
   const [busy, setBusy] = createSignal<"accept" | "deny" | null>(null);
   const [error, setError] = createSignal<string | null>(null);
@@ -20,7 +16,7 @@ export function ConsentForm(props: { request: ConsentRequest; account: string })
     setError(null);
     try {
       window.location.assign(await answerConsent(props.request, accept));
-      // クライアントへ移るので busy は戻さない
+      // busy を戻さないのは、クライアントへ移るため
     } catch {
       setError(
         "接続の手続きの期限が切れたか、通信できませんでした。アプリからもう一度接続してください",

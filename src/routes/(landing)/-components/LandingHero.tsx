@@ -7,12 +7,10 @@ import { OpenInBrowserNotice } from "./OpenInBrowserNotice";
 
 import classes from "./Landing.module.css";
 
-/** 見出し。ログインのボタンはヘッダーにある (アプリ内ブラウザでは、代わりに開き直す案内をここに出す) */
 export function LandingHero() {
   const inAppBrowser = useInAppBrowser();
   return (
     <div class={classes.hero}>
-      {/* ページを移ったときのフォーカス先 (#121。枠を出さないのは heroTitle で) */}
       <h1 class={classes.heroTitle} tabindex={-1}>
         溜まらないメモ帳
       </h1>

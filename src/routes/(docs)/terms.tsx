@@ -5,7 +5,6 @@ import { ContactLink } from "@/components/ContactLink";
 
 import { DocPage } from "./-components/DocPage";
 
-// 利用規約 (ログイン不要)
 export default function TermsPage() {
   return (
     <DocPage title={SUB_PAGES["/terms"].name} updatedAt="2026 年 11 月 22 日">

@@ -11,17 +11,12 @@ import { ConsentForm } from "./ConsentForm";
 
 import classes from "./ConsentPage.module.css";
 
-/**
- * MCP クライアント (AI エージェント) を板につなぐ画面。Better Auth の認可サーバーが、ログインが要るとき (loginPage) は
- * step="login" で、同意が要るとき (consentPage) は step="consent" で送る。
- * ログインの画面では、ログイン済みでもログインからやり直させる (クライアントが prompt=login などで求めたとき)。
- * 同じ画面で同意を出すと、同意のあとに Better Auth がまたログインの画面へ送り返し、先へ進めない
- */
+// ログインの画面 (step="login") で、ログイン済みでも同意を出さないのは、同意のあとに Better Auth がまたログインの画面へ
+// 送り返し、先へ進めないため
 export function ConsentPage(props: { step: "login" | "consent" }) {
   const location = useLocation();
   const session = useSessionState();
   const request = createMemo(() => readConsentRequest(location.search));
-  // undefined は読み込み中、null は手続きが無効 (期限切れ・署名が無い)
   const [clientName, setClientName] = createSignal<string | null | undefined>(undefined);
   createEffect(request, (current) => {
     setClientName(undefined);
@@ -42,7 +37,6 @@ export function ConsentPage(props: { step: "login" | "consent" }) {
 
   const [loginBusy, setLoginBusy] = createSignal(false);
   const [loginError, setLoginError] = createSignal<string | null>(null);
-  // Google の画面からブラウザバックで戻ると、bfcache が busy のまま復元するので戻す (LoginModal と同じ)
   onSettled(() => {
     const onPageShow = (e: PageTransitionEvent) => {
       if (e.persisted) setLoginBusy(false);

@@ -9,9 +9,7 @@ import { SUB_PAGES } from "@shared/site";
 
 import { DocPage } from "../-components/DocPage";
 
-// 使い方とよくある質問 (ログイン不要)。検索の入口にもなるよう、できることを画面の言葉で説明する (issue #152)。
-// よくある質問は、質問の形の検索や AI 検索の回答に引用されやすいよう、質問を見出しにして答えを本文に書く。
-// 答えは折りたたまない (読み込んだだけで本文が読めるように。issue #151)
+// 答えを折りたたまないのは、読み込んだだけで本文が読めるようにするため (issue #151)
 export default function GuidePage() {
   return (
     <DocPage title={SUB_PAGES["/docs/guide"].name}>
@@ -136,7 +134,6 @@ export default function GuidePage() {
         をご覧ください。
       </p>
 
-      {/* 旧 /faq から来た人やリンクが、質問の先頭へ飛べるように id を付ける */}
       <h2 id="faq">よくある質問</h2>
 
       <h3>消えたメモは元に戻せますか？</h3>

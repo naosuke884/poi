@@ -5,10 +5,7 @@ import { Button } from "@/components/Button";
 import classes from "./Landing.module.css";
 import typography from "@/components/typography.module.css";
 
-/**
- * アプリ内ブラウザでの案内。ログインボタン (ヘッダー) を出しても必ず失敗するので、普通のブラウザで開き直してもらう。
- * アプリ内ブラウザから Safari / Chrome を直接開く方法は OS やアプリごとに違って確実ではないので、URL のコピーにとどめる
- */
+// Safari / Chrome を直接開かず URL のコピーにとどめるのは、開く方法が OS やアプリごとに違って確実ではないため
 export function OpenInBrowserNotice() {
   const [copyResult, setCopyResult] = createSignal("");
   const copyUrl = async () => {
@@ -28,7 +25,7 @@ export function OpenInBrowserNotice() {
       <Button size="md" class={classes.copyButton} onClick={() => void copyUrl()}>
         URL をコピー
       </Button>
-      {/* 結果を読み上げるため、空のときも置いておく */}
+      {/* 空のときも消さないのは、消すと結果が読み上げられないため */}
       <p class={[typography.sm, classes.text]} role="status">
         {copyResult()}
       </p>

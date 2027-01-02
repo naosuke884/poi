@@ -5,13 +5,11 @@ import { ContactLink } from "@/components/ContactLink";
 
 import { DocPage } from "./-components/DocPage";
 
-// プライバシーポリシー (ログイン不要)。Google OAuth 同意画面に登録する URL でもある
 export default function PrivacyPage() {
   return (
     <DocPage
       title={SUB_PAGES["/privacy"].name}
       heading={
-        // スマホ幅で 1 行に収まらないとき「…ポリシ / ー」ではなく「プライバシー / ポリシー」で折り返す
         <>
           プライバシー
           <wbr />
