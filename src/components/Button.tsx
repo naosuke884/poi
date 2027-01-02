@@ -8,9 +8,7 @@ import classes from "./Button.module.css";
 
 export interface ButtonProps
   extends JSX.ButtonHTMLAttributes<HTMLButtonElement>, Omit<ButtonStyle, "className"> {
-  /** 処理中。押せなくなり、スピナーを出す (文字は幅を保つため薄く残す) */
   loading?: boolean;
-  /** 文字の前に置くアイコン */
   leftSection?: JSX.Element;
   ref?: Ref<HTMLButtonElement>;
 }

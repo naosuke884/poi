@@ -1,4 +1,4 @@
-/* 画面には出さず、読み上げには残す (display: none や hidden だと読み上げからも消える) */
+/* display: none や hidden にしないのは、読み上げからも消えるため */
 .hidden {
   position: absolute;
   width: 1px;

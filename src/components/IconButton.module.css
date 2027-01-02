@@ -1,4 +1,3 @@
-/* アイコンだけのボタン (IconButton) と × の閉じるボタン (CloseButton) */
 .root,
 .close {
   --icon-button-size: 1.75rem;
@@ -26,14 +25,13 @@
   --icon-button-hover: var(--poi-color-primary-hover);
   --icon-button-color: var(--poi-color-on-primary);
 
-  /* 読み込み中のスピナーを下から滑り込ませる分を隠す */
   overflow: hidden;
   border: 1px solid transparent;
   background: var(--icon-button-bg);
   color: var(--icon-button-icon-color, var(--icon-button-color));
 }
 
-/* ホバーはマウスのときだけ (タッチではタップ後も色が残る)。タッチでは押している間だけ色を変える */
+/* タッチでホバーの色を使わないのは、タップ後も色が残るため */
 @media (hover: hover) {
   .root:hover:not(:disabled) {
     background: var(--icon-button-hover);
@@ -51,7 +49,6 @@
   }
 }
 
-/* 押した感触 (1px 沈む) */
 .root:active:not(:disabled),
 .close:active:not(:disabled) {
   transform: translateY(1px);
@@ -98,7 +95,6 @@
   }
 }
 
-/* 大きさ */
 .xs {
   --icon-button-size: 1.125rem;
 }
@@ -116,7 +112,6 @@
   border-radius: 2rem;
 }
 
-/* 種類と色。subtle は面なしで、ホバーで薄い面を出す */
 .subtle {
   --icon-button-bg: transparent;
 }
@@ -133,8 +128,7 @@
   --icon-button-hover: var(--poi-color-danger-subtle-hover);
 }
 
-/* 閉じるボタン: 枠線なし、灰色の ×。色とホバーの面は使う側が --close-button-color / --close-button-hover で変える
-   (color を直接上書きさせないのは、CSS Modules の読み込み順でどちらが勝つかが変わるため) */
+/* 使う側に color を直接上書きさせないのは、CSS Modules の読み込み順でどちらが勝つかが変わるため */
 .close {
   --close-default: var(--poi-color-close);
   --close-hover-default: var(--poi-color-close-hover);

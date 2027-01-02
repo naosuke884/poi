@@ -1,10 +1,8 @@
-/* ツールチップ (Tooltip.tsx)。配色は本文と逆 (ライトでは濃い地に白、ダークでは明るい地に黒) */
 .tooltip {
   --tooltip-bg: var(--poi-color-tooltip-bg);
   --tooltip-color: var(--poi-color-tooltip-text);
 
   position: absolute;
-  /* 固定のヘッダー (100) や右下の固定要素 (200) より上 */
   z-index: 300;
   padding: calc(var(--poi-space-xs) / 2) var(--poi-space-xs);
   border-radius: var(--poi-radius-md);
@@ -28,7 +26,6 @@
   }
 }
 
-/* 対象を指す小さな三角。一辺 4px の正方形を 45 度回し、吹き出しの外に出る半分だけを見せる */
 .arrow {
   position: absolute;
   width: 4px;

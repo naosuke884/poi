@@ -1,14 +1,8 @@
-/*
- * 見出しと文字の大きさ、控えめな文字、リンクの共通クラス。部品の CSS Module から composes で使うか、
- * class に直接付ける
- */
-
-/* 見出し。margin を消すのは、間隔を並べる側 (gap) で決めるため */
+/* 見出しの既定の margin を残さないのは、間隔を並べる側 (gap) で決めるため */
 .title {
   margin: 0;
   font-family: var(--poi-font-family);
   font-weight: 700;
-  /* 折り返すとき各行の長さを揃える (最後の行が 1 文字だけになるのを防ぐ)。行数は変わらない */
   text-wrap: balance;
 }
 .h3 {
@@ -17,7 +11,6 @@
   line-height: 1.4;
 }
 
-/* 文字の大きさと、それに合う行の高さ */
 .xs {
   font-size: var(--poi-font-size-xs);
   line-height: 1.4;
@@ -35,12 +28,12 @@
   line-height: 1.6;
 }
 
-/* 控えめな文字。ラベル・補足・フッター用で、読ませる本文には使わない (AA は満たすが弱い) */
+/* 読ませる本文に使わないのは、AA は満たすが弱いため */
 .muted {
   color: var(--poi-color-text-muted);
 }
 
-/* リンク。色だけでは見分けられない (ダークでは特に) ので、文中のリンクは .underline も付ける */
+/* 文中のリンクに .underline も付けるのは、色だけでは見分けられない (ダークでは特に) ため */
 .link {
   color: var(--poi-color-link);
   text-decoration: none;

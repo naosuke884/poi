@@ -11,7 +11,6 @@ afterEach(() => {
   unmount();
 });
 
-// Affix は body へのポータルに描かれる
 const render = async (ui: () => JSX.Element) => {
   ({ unmount } = mount(ui));
   await act();

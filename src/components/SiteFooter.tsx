@@ -3,12 +3,7 @@ import { ContactLink } from "./ContactLink";
 
 import classes from "./SiteFooter.module.css";
 
-/**
- * ページ下端のフッター。ランディングと文章のページで共通 (#139)。
- * リンクは「・」でつながず間隔で区切る: 「・」でつなぐと、狭い画面で「・」が行末に残って見た目が崩れていた (#140)。
- * 読む順 (ドキュメント → 規約類 → 問い合わせ → X) に 1 行で並べ、狭い画面では項目の単位で折り返す。
- * 運営者の名前は規約とプライバシーポリシーに書いてある (HAY-222)
- */
+// リンクを「・」でつながないのは、狭い画面で「・」が行末に残って見た目が崩れるため (#140)
 export function SiteFooter() {
   return (
     <footer class={classes.footer}>

@@ -1,9 +1,6 @@
 import type { JSX } from "@solidjs/web";
 
-/**
- * Tabler Icons (MIT) のアウトラインをそのまま使うための外枠 (依存を増やさないためインライン)。
- * 中身 (path) は使う側が置き、ここで viewBox と線のスタイルを揃える。size は表示サイズ (px)
- */
+// Tabler Icons (MIT) のアウトライン。パッケージを入れずインラインで置くのは、依存を増やさないため
 export function Svg(props: { size: number; children: JSX.Element }) {
   return (
     <svg
@@ -23,9 +20,6 @@ export function Svg(props: { size: number; children: JSX.Element }) {
   );
 }
 
-// 板のあちこちで使う形 (大きさだけ違う)。1 か所でしか使わない形は、使う側で Svg に path を置く
-
-/** + (セクションの追加・タグの作成) */
 export function PlusIcon(props: { size: number }) {
   return (
     <Svg size={props.size}>
@@ -35,7 +29,6 @@ export function PlusIcon(props: { size: number }) {
   );
 }
 
-/** ✓ (できた・選んでいる) */
 export function CheckIcon(props: { size: number }) {
   return (
     <Svg size={props.size}>
@@ -44,7 +37,6 @@ export function CheckIcon(props: { size: number }) {
   );
 }
 
-/** × (できなかった・外す) */
 export function XIcon(props: { size: number }) {
   return (
     <Svg size={props.size}>

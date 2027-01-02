@@ -1,4 +1,3 @@
-/* 左下の通知 (BottomLeftNotice)。枠線と影のある白い (ダークでは灰色の) 札で、左端に色の帯を置く */
 .notice {
   --notice-accent: var(--poi-color-primary);
   --notice-border: var(--poi-color-divider);

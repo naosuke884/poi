@@ -3,8 +3,7 @@ import { For, Show } from "solid-js";
 
 import { Svg } from "./TablerIcon";
 
-// タグのアイコンの形 (Tabler Icons のアウトライン。コメントは元のアイコンの名前)。
-// どのアイコンを付けるかはサーバが名前から選ぶ (shared/constants.ts の TAG_ICONS と TAG_BRAND_ICONS)
+// Tabler Icons のアウトライン。コメントは元のアイコンの名前
 const PATHS: Record<Exclude<TagIcon, keyof typeof FILLED_PATHS>, string[]> = {
   // home
   home: [
@@ -1496,14 +1495,13 @@ const PATHS: Record<Exclude<TagIcon, keyof typeof FILLED_PATHS>, string[]> = {
 
 // Tabler Icons に無いロゴ (Simple Icons (CC0-1.0) 16.40.0 の塗りの形)。
 // Tabler の線画に描き直さないのは、形を崩さずに線だけで描くのが難しいため。
-// そのまま置くと 24px いっぱいに広がってほかのロゴより大きく見えるので、線画と同じ 20px ほどに縮めて描く
+// そのままの大きさで置かないのは、24px いっぱいに広がってほかのロゴより大きく見えるため
 const FILLED_PATHS = {
   // linear
   "brand-linear":
     "M2.886 4.18A11.982 11.982 0 0 1 11.99 0C18.624 0 24 5.376 24 12.009c0 3.64-1.62 6.903-4.18 9.105L2.887 4.18ZM1.817 5.626l16.556 16.556c-.524.33-1.075.62-1.65.866L.951 7.277c.247-.575.537-1.126.866-1.65ZM.322 9.163l14.515 14.515c-.71.172-1.443.282-2.195.322L0 11.358a12 12 0 0 1 .322-2.195Zm-.17 4.862 9.823 9.824a12.02 12.02 0 0 1-9.824-9.824Z",
 } satisfies Partial<Record<TagIcon, string>>;
 
-/** タグのアイコン。知らない値 (古い画面に新しいアイコンが届いたときなど) は other の形にする */
 export function TagIconSvg(props: { icon: TagIcon | undefined; size: number }) {
   const filled = () =>
     props.icon && Object.hasOwn(FILLED_PATHS, props.icon)
