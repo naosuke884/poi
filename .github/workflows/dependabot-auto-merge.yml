@@ -1,5 +1,4 @@
-# Dependabot の minor / patch の更新 PR を、PR で走った CI が通ったらマージし、main で CI を起動する (通れば deploy.yml が本番に出す)。
-# major は破壊的変更を個別に確認するため対象外 (.github/dependabot.yml でも major は別の PR に分けている)。人がマージすれば push で CI が走る。
+# major は破壊的変更を個別に確認するため対象外。
 # マージ方法を rebase にするのは、Dependabot のコミット (件名・本文) をそのまま main に載せるため。squash だと本文が PR の説明に置き換わりうる。
 #
 # auto-merge (`gh pr merge --auto`) は使わない: main に必須のステータスチェックが無いので、付けた時点で CI を待たずにマージされてしまう。
@@ -20,7 +19,6 @@ permissions: {}
 jobs:
   merge:
     name: merge after CI and run CI on main
-    # 同じリポジトリの Dependabot のブランチの PR で、CI が通ったときだけ。
     # actor ではなくブランチ名で見るのは、Dependabot の PR に人がコミットを足すこともあり、そのときの actor は人になるため
     if: >-
       ${{ github.event.workflow_run.event == 'pull_request' &&

@@ -1,7 +1,5 @@
-# PR ごと / main への push ごとに lint と typecheck と単体テストと build を回し、壊れていないことを機械的に確認する。
-# e2e job では実際に描画したページを動かし、axe のアクセシビリティ検査と本番ビルド (vp preview) のテストも回す。
-# `npm run typecheck` は `cf workers types` を含むが、これは cloudflare.config.ts からローカルで型を生成するだけなので
-# Cloudflare の認証情報は不要 (secrets 無しで動く)。
+# Cloudflare の認証情報を渡さないのは、`npm run typecheck` の `cf workers types` が cloudflare.config.ts から
+# ローカルで型を生成するだけだから。
 name: CI
 
 on:
@@ -12,7 +10,6 @@ on:
   # dependabot-auto-merge.yml がマージ後に main で起動する (HAY-236)
   workflow_dispatch:
 
-# 同じ PR / ブランチで新しい push があったら、進行中の古い run はキャンセルする
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -58,8 +55,7 @@ jobs:
 
       - run: npm ci
 
-      # テストユーザーのセッションに署名する BETTER_AUTH_SECRET だけあればよい (Google OAuth は使わない)。
-      # CI の中だけで使う使い捨ての値なので、毎回ランダムに作る
+      # secret に登録せず毎回ランダムに作るのは、テストユーザーのセッションに署名するだけの、CI の中の使い捨ての値だから
       - name: Create .dev.vars
         run: |
           cp .dev.vars.example .dev.vars
@@ -68,13 +64,12 @@ jobs:
       - run: npx e2e-web install chromium --with-deps
 
       # AI のステップは手元の Claude Code のログインで動かす設定 (e2e.config.ts) で、CI にはログインが無いので、
-      # tag: agent のテストは外す。a11y のテスト (tests/a11y.e2e.ts) もここで動く。
-      # dev サーバーの起動とテストユーザーのログインは e2e.config.ts / tests/auth.setup.e2e.ts が行う
+      # tag: agent のテストは外す
       - run: npm run test:e2e -- --exclude-tag agent
         env:
           E2E_TELEMETRY_DISABLED: "1"
 
-      # 本番ビルドと vp preview の起動は e2e.production.config.ts が行う。上が落ちても、こちらの結果も見られるよう回す
+      # 上が落ちても、こちらの結果も見られるよう回す
       - if: ${{ !cancelled() }}
         run: npm run test:production
         env:
