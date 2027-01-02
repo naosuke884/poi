@@ -18,6 +18,13 @@ Production deploys and remote migrations belong to the Deploy workflow; don't ru
 - `data/` is a mount of `../data` (outside the repository), so on the host look there, not in `data/`.
 - Chromium lives in the `ms-playwright` volume and must match the Playwright version. Two versions live there: e2e's (`npx e2e-web install chromium`) and the project's `playwright-core` (`npx playwright-core install chromium`, for the `verifying-in-app` skill). On "Executable doesn't exist" after an upgrade, run the one for the tool that failed.
 
+## Git hooks
+
+`lefthook.yml` holds the git hooks. `pre-push` runs `scripts/review.sh`, which has an AI review the commits being pushed and stops the push on a bug or a violation of this file.
+
+- Install the hooks once per clone, on the host (where git runs): `node_modules/lefthook-<os>-<arch>/bin/lefthook install`. If `node_modules` was installed for another OS (the dev container's Linux on a macOS host), install lefthook on the host instead (e.g. `brew install lefthook`) and run `lefthook install`. Cloud sessions install them at start (`scripts/cloud-session-start.sh`).
+- Agents never skip the hooks: no `--no-verify`, no `LEFTHOOK=0`. If the review cannot run, stop and tell the user; only the user may skip it.
+
 ## Branches and merging
 
 main takes direct pushes; there are no pull requests (Dependabot's PRs are the exception and merge themselves after CI).
@@ -25,7 +32,7 @@ main takes direct pushes; there are no pull requests (Dependabot's PRs are the e
 1. Commit atomically on main, or on a short-lived local branch. One issue or one atomic change per commit.
 2. Run the checks.
 3. Review your own diff with the `code-review` skill and fix real findings. This replaces PR review, so don't skip it.
-4. `git fetch`, `git rebase origin/main`; if the rebase brought in changes, run the checks again. If it brought in changes to `drizzle/` or `package-lock.json`, also do step 5 of the `syncing-main` skill (`npm run db:migrate:local`, `npm install`), even when you work directly on main. Then `git push origin HEAD:main`. On a non-fast-forward rejection, rebase and retry.
+4. `git fetch`, `git rebase origin/main`; if the rebase brought in changes, run the checks again. If it brought in changes to `drizzle/` or `package-lock.json`, also do step 5 of the `syncing-main` skill (`npm run db:migrate:local`, `npm install`), even when you work directly on main. Then `git push origin HEAD:main`; the `pre-push` review runs here, so fix what it reports and push again. On a non-fast-forward rejection, rebase and retry.
 5. Confirm CI and Deploy ran and succeeded on main for your commit (`gh run list --branch main`); a run cancelled by a later push counts if the later run succeeded. If you broke main, fix forward right away.
 6. If you worked on a branch or a worktree, update the local main (the `syncing-main` skill).
 

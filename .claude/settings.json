@@ -2,6 +2,18 @@
   "permissions": {
     "allow": ["mcp__Linear"]
   },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/cloud-session-start.sh"
+          }
+        ]
+      }
+    ]
+  },
   "enabledPlugins": {
     "linear@naosuke884-plugins": true,
     "web-design-guidelines@naosuke884-plugins": true,
