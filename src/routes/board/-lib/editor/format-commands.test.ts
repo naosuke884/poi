@@ -4,9 +4,6 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { toggleHeading, toggleList, toggleTask } from "./format-commands";
 
-// 書式のツールバーのコマンドの結果をテキストで確かめる。doc の `|` がカーソル位置、`[` `]` が選択の範囲。
-// タスクの `[ ]` を書く doc では、選択の範囲を `{` `}` で書く (brackets)
-
 const views: EditorView[] = [];
 afterEach(() => {
   for (const v of views.splice(0)) v.destroy();

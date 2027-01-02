@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { minimalChange } from "./minimal-change";
 
-/** 置換を当てた結果 */
 const apply = (s: string, c: ReturnType<typeof minimalChange>) =>
   c ? s.slice(0, c.from) + c.insert + s.slice(c.to) : s;
 

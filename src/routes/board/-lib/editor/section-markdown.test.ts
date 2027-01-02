@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { MD_CLASS, sectionMarkdown, sectionMarkdownParser, urlHref } from "./section-markdown";
 
-/** source を編集中の parser で読んだときに出てくるノード名 */
 const nodeNames = (source: string) => {
   const names = new Set<string>();
   sectionMarkdownParser.parse(source).iterate({ enter: (node) => void names.add(node.name) });
@@ -31,7 +30,6 @@ describe("編集中の Markdown の解析は表示と同じ記法を読む", () 
   });
 });
 
-// 編集中の見た目と Ctrl+クリックを、実際の CodeMirror の装飾と mousedown で確かめる
 const views: EditorView[] = [];
 afterEach(() => {
   for (const view of views.splice(0)) view.destroy();
@@ -46,12 +44,10 @@ function editor(doc: string): EditorView {
   return view;
 }
 
-/** 装飾された URL の文字列 (文書の順) */
 function decoratedUrls(view: EditorView): string[] {
   return [...view.dom.querySelectorAll(`.${MD_CLASS.url}`)].map((el) => el.textContent ?? "");
 }
 
-/** text を含む位置を Ctrl+クリックして、開こうとした URL (開かなければ null) */
 function ctrlClick(view: EditorView, text: string): string | null {
   const walker = document.createTreeWalker(view.contentDOM, NodeFilter.SHOW_TEXT);
   let node: Node | null;

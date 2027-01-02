@@ -12,9 +12,6 @@ import {
 } from "./list-markers";
 import { sectionMarkdown } from "./section-markdown";
 
-// Enter / Tab / Backspace / 見出しの書き出しなど、エディタの編集コマンドの結果をテキストで確かめる。
-// doc の `|` がカーソル位置 (取り除いてから置く)
-
 const views: EditorView[] = [];
 afterEach(() => {
   for (const v of views.splice(0)) v.destroy();
@@ -34,7 +31,6 @@ function editor(doc: string, extensions: Extension = []): EditorView {
   return view;
 }
 
-/** doc と、カーソル位置に `|` を差し込んだ文字列 */
 function text(view: EditorView): string {
   const doc = view.state.doc.toString();
   const head = view.state.selection.main.head;
@@ -47,7 +43,6 @@ function run(command: Command, doc: string, extensions: Extension = []): string 
   return text(view);
 }
 
-/** 文字の入力 (inputHandler を通してから、通らなければ普通に挿入する) */
 function type(view: EditorView, input: string) {
   for (const ch of input) {
     const { from, to } = view.state.selection.main;
@@ -142,7 +137,6 @@ describe("Tab / Shift+Tab (list-indent)", () => {
 
   it("選択の終わりが行頭ちょうどなら、その行はインデントしない", () => {
     const view = editor("- a\n- b\n- c");
-    // 1〜2 行目を行単位で選択 (終わりは 3 行目の行頭)
     view.dispatch({ selection: EditorSelection.range(0, 8) });
     indentMoreOrInsertTab(view);
     expect(view.state.doc.toString()).toBe("\t- a\n\t- b\n- c");
