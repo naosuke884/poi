@@ -5,8 +5,7 @@ import { actSync, mount } from "@/lib/render-test";
 import type { EditableSection } from "../data/board";
 import { UNDO_DELETE_MS, useUndoableDelete } from "./use-undoable-delete";
 
-// 「元に戻す」の通知が消えるまでの時間を、ホバー / フォーカスで止められるか (#112)。
-// 8 秒を実時間で待たないよう、この file だけ setTimeout を偽の時計にする
+// setTimeout を実時間のままにしないのは、通知が消えるまでの 8 秒を毎回待つことになるため
 
 const sections: EditableSection[] = [
   {
@@ -71,7 +70,6 @@ describe("useUndoableDelete (issue #112)", () => {
     actSync(() => hook.holdUndo("focus", true));
     advance(UNDO_DELETE_MS * 3);
     expect(hook.deleted()).not.toBeNull();
-    // ホバーが外れても、フォーカスが残っていれば止めたまま
     actSync(() => hook.holdUndo("hover", false));
     advance(UNDO_DELETE_MS * 3);
     expect(hook.deleted()).not.toBeNull();

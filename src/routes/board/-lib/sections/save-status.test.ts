@@ -9,7 +9,6 @@ import {
 
 const OFFLINE = "オフラインです。オンライン復帰後に再保存してください";
 
-/** 状態の列を順に流し、各時点の読み上げ文言を返す */
 const run = (steps: [SaveStatus, string | null][]) => {
   let a: SaveAnnouncement = NO_SAVE_ANNOUNCEMENT;
   return steps.map(([status, problem]) => {

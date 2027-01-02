@@ -17,11 +17,9 @@ const local = (key: string, id: string | null, content: string): EditableSection
 });
 const remote = (id: string, content: string, expiresAt = EXPIRES, tagId: string | null = null) =>
   ({ id, content, tagId, pinnedUntil: null, createdAt: CREATED, expiresAt }) as BoardSection;
-/** remote の板 (セクション) と、登録済みとして扱うタグの id (既定は「買い物」「家」の 2 つ)。mergeBoard の後ろ 2 つの引数 */
 const board = (sections: BoardSection[], tagIds = ["shop", "home"]) =>
   [sections, new Set(tagIds)] as const;
 
-// 比べやすいよう、key は手元のもの (k*) だけ残し、remote から来たものは "new" にする
 const view = (sections: EditableSection[]) =>
   sections.map((s) => ({
     key: s.key.startsWith("k") ? s.key : "new",

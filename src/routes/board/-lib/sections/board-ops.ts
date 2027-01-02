@@ -2,25 +2,12 @@ import { BOARD_MAX_LENGTH, SECTION_SEPARATOR } from "@shared/constants";
 
 import { type EditableSection, newSection } from "../data/board";
 
-/**
- * 板のセクション配列の編集操作 (画面や DOM に触らない純粋関数)。
- * Board / useUndoableDelete はここで次の配列とカーソルの行き先を求め、フォーカスの移動と
- * update (状態の更新 + 自動保存の予約) だけを行う。
- */
-
-/** カーソルを置く先 (描画後に置く) */
 export type FocusTarget = { key: string; offset: number };
 
-/** 削除して「元に戻す」で差し戻すセクションと、その元の位置 */
 export type RemovedSection = { section: EditableSection; index: number };
 
-/** セクションが 1 つも無くならないようにする (板には常に書く場所を 1 つ残す) */
 const nonEmpty = (sections: EditableSection[]) => (sections.length > 0 ? sections : [newSection()]);
 
-/**
- * key のセクションに書ける文字数。板全体の上限 (保存するのは空でないセクションを区切りで連結したもの。boardLength) から、
- * 他の空でないセクションの文字数と、それらとの区切りのぶんを引く。key が無ければ他のすべてを数える
- */
 export function sectionMaxLength(sections: EditableSection[], key: string): number {
   let othersLength = 0;
   let others = 0;
@@ -32,10 +19,7 @@ export function sectionMaxLength(sections: EditableSection[], key: string): numb
   return BOARD_MAX_LENGTH - othersLength - others * SECTION_SEPARATOR.length;
 }
 
-/**
- * key のセクションの入力を反映する。空行をいくつ続けても分けない (セクションは追加ボタンで増やす)。
- * key が無ければ null
- */
+// 空行でセクションを分けないのは、セクションは追加ボタンで増やすため
 export function changeSection(
   cur: EditableSection[],
   key: string,
@@ -45,11 +29,7 @@ export function changeSection(
   return cur.map((s) => (s.key === key ? { ...s, content: value } : s));
 }
 
-/**
- * 末尾に空のセクションを足してカーソルを置く先を返す。
- * 末尾が既に空 (完全に空文字。空白だけのセクションは保存されて期限を持っているので使い回さない)
- * ならそれを使う (next は null: 配列は変わらない)
- */
+// 空白だけの末尾のセクションを使い回さないのは、保存されて期限を持っているため
 export function appendSection(cur: EditableSection[]): {
   next: EditableSection[] | null;
   focus: FocusTarget;
@@ -60,7 +40,6 @@ export function appendSection(cur: EditableSection[]): {
   return { next: [...cur, s], focus: { key: s.key, offset: 0 } };
 }
 
-/** key のセクションを取り除く。最後の 1 つなら空のセクションに置き換える。key が無ければ null */
 export function removeSection(
   cur: EditableSection[],
   key: string,
@@ -74,10 +53,6 @@ export function removeSection(
   };
 }
 
-/**
- * 削除したセクションを元の位置に差し込んで戻す (その後に板が縮んでいれば末尾に)。
- * 最後の 1 つを消して空のセクションだけになっていたら、それは置き換える (書き足していなければ)
- */
 export function restoreSection(
   cur: EditableSection[],
   { section, index }: RemovedSection,
