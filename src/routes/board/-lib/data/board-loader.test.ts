@@ -5,10 +5,6 @@ type Reply = "ok" | "error" | "offline";
 type User = { id: string; name: string; email: string; image: string | null };
 type Section = { id: string; content: string; expiresAt: string };
 
-// API と Better Auth の向こうのサーバー (プロセスの外にあるので、ここだけ偽物にする)。
-// ログイン中のセッションとその人の板を持ち、届いたリクエストを requests に記録する。
-// endpoint ごとの返し方 (reply) を変えると、サーバが断った・通信できなかった場合を作れる。
-// onBoardGet は板の GET が届いてから答えるまでの間に起きたこと (別の保存・セッション切れ) を表す
 const server = vi.hoisted(() => ({
   session: null as { user: User } | null,
   board: {
@@ -96,7 +92,6 @@ describe("loadBoard", () => {
   it("取得中に保存されたキャッシュは、取得した (保存前の) 内容で上書きしない", async () => {
     const saved = [{ ...sections[0]!, content: "- saved" }];
     vi.useFakeTimers({ toFake: ["Date"] });
-    // GET を送った後、時間が経ってから PUT が完了してキャッシュを書いた
     server.onBoardGet = () => {
       vi.setSystemTime(Date.now() + 1000);
       writeCachedBoard("me", { sections: saved });
@@ -144,13 +139,11 @@ describe("loadBoardPage: 未ログインなら null (ページがランディン
     writeCachedUser(session.user);
     server.session = null;
     expect(await loadBoardPage()).toBeNull();
-    // 残っているとランディングがまた板へ転送してしまう
     expect(readCachedUser()).toBeNull();
   });
 
   it("板の取得でセッション切れ (401) が分かったときも、ユーザー情報のキャッシュを消して null", async () => {
     writeCachedUser(session.user);
-    // ログイン状態を確かめた後、板の GET の間にセッションが切れた
     server.onBoardGet = () => {
       server.session = null;
     };

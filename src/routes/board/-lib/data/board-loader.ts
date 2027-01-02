@@ -7,39 +7,25 @@ import { readCachedBoard, writeCachedBoard } from "./board-cache";
 import { getLoginState, type LoginContext } from "./login-state";
 import type { Tag } from "./tags";
 
-/** 板 (/board) のページのデータ (boardQuery) */
 export type BoardData = {
   sections: BoardSection[];
-  /** sections の時点の板の版 (保存時に送る。一度も保存されていない / オフラインのキャッシュ表示では null) */
   revision: string | null;
-  /** 登録済みのタグ (登録した順)。オフラインのキャッシュ表示では、キャッシュしたときの一覧 */
   tags: Tag[];
-  /** キャッシュから表示している (オンラインで取得できなかった) */
   offline: boolean;
-  /** キャッシュの取得日時 (offline のときだけ) */
   cachedAt: number | null;
-  /** 板の持ち主。sections と同じスナップショットから取る (BoardView の key に使う。issue #52) */
+  // 持ち主を今のセッションから別に読まないのは、sections と同じスナップショットから取って BoardView の key にするため (issue #52)
   userId: string;
 };
 
-/**
- * 板 (/board) のページのデータ。ログイン状態を確かめて板を取る。
- * 未ログイン (セッション切れを含む) なら null。ページはランディング (/) へ転送する (issue #156)
- */
 export async function loadBoardPage(): Promise<BoardData | null> {
   const { session } = await getLoginState();
   return loadBoard(session);
 }
 
-/**
- * 板を取得し、取れたらオフライン閲覧用のキャッシュを最新にする。未ログインなら null。
- * - オフライン: 前回取得した内容があれば閲覧専用で返す (offline: true)。無ければ OfflineError
- * - 401 (ログイン状態を確かめた後にセッションが切れた): この端末に残るキャッシュを消して null
- */
 export async function loadBoard(session: LoginContext["session"]): Promise<BoardData | null> {
   if (session === null) return null;
   const userId = session.user.id;
-  // 取得した内容が最新だったと言える時刻 (キャッシュを古い内容で上書きしないため。writeCachedBoard)
+  // 返ってきた時刻にしないのは、サーバが読んだのは送った後のどこかで、その間に保存されたキャッシュを古い内容で上書きするため
   const requestedAt = Date.now();
   let res;
   try {
@@ -52,7 +38,6 @@ export async function loadBoard(session: LoginContext["session"]): Promise<Board
         "オフラインのため、板を取得できません (まだ一度も取得していないためキャッシュもありません)。",
       );
     }
-    // 版は持たない (キャッシュ表示は閲覧のみで保存しない)
     return {
       sections: cached.sections,
       revision: null,
@@ -68,8 +53,8 @@ export async function loadBoard(session: LoginContext["session"]): Promise<Board
   }
   if (!res.ok) throw new Error("板の取得に失敗しました");
   const { sections, revision, tags } = await res.json();
-  // 登録済みのタグはここでは書かない: 開いた板 (useBoardTags) が、開いたときと一覧を変えたときに書く。
-  // 板を開いたままデータを取り直したとき (revalidate。オンライン復帰など)、その一覧は板の持つ一覧より古いことがある
+  // 登録済みのタグをここでキャッシュに書かないのは、板を開いたままデータを取り直したとき (オンライン復帰など)、
+  // その一覧は開いた板 (useBoardTags) の持つ一覧より古いことがあるため
   writeCachedBoard(userId, { sections }, requestedAt);
   return { sections, revision, tags, offline: false, cachedAt: null, userId };
 }

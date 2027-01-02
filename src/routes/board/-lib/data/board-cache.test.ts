@@ -10,8 +10,6 @@ const board = (content: string) => ({
   sections: [{ id: "1", content, expiresAt: "2099-01-01T00:00:00.000Z" }] as Sections,
 });
 
-// キーの定義 (src/lib/offline-caches.ts) と読み書き (board-cache.ts) が分かれているので、
-// 書いたキャッシュが clearOfflineCaches で実際に消えることをここで確かめる
 describe("clearOfflineCaches で板のキャッシュを消す", () => {
   beforeEach(() => {
     localStorage.clear();
