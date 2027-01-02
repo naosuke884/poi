@@ -27,8 +27,6 @@ import { deleteMemo, readMemos } from "./memos";
 import { boardRoutes } from "./routes";
 import { sweepExpiredMemos } from "./sweep";
 
-// 同じ板を開いた複数のタブを、use-board-autosave.ts の save / pull と同じ関数 (pruneExpired, applySaved, mergeBoard …) で
-// 動かし、操作の列は fast-check で無作為に作る。
 // 試行ごとに D1 を立て直すと 1 回 0.3 秒かかるので、1 つの D1 の表を試行ごとに空にして使い回す
 
 const USER_ID = "u1";
@@ -36,29 +34,20 @@ const TAB_COUNT = 3;
 const TTL_MS = MEMO_TTL_DAYS * DAY_MS;
 const START = Date.UTC(2026, 11, 1);
 
-/** 開いている 1 つのタブ (use-board-autosave.ts が持つものと同じ) */
 type Tab = {
   sections: EditableSection[];
-  /** サーバに保存済みのもの (差分の判定と、取り直した板に手元の変更を重ねるときの基準) */
   saved: DraftSection[];
   revision: string | null;
-  /**
-   * このタブで消したセクションの id と、消したときの保存済みの内容。保存でこの id の行が消えてよいのは、
-   * サーバの内容がこのときのままのときだけ (別の場所で変えられていれば、取り直したときに戻すのが mergeBoard の約束)
-   */
   deleted: Map<string, string | undefined>;
-  /** 端末の時計の遅れ。遅れていると、期限を過ぎたセクションを画面から外さないまま送ってくる */
   lagMs: number;
 };
 
 type World = {
   db: D1Database;
   tabs: Tab[];
-  /** サーバから返ってきた行の作成日時と期限 (id ごと)。一度決まったら変わらない */
   lifetimes: Map<string, { createdAt: string; expiresAt: string }>;
-  /** 書き込む内容を重ならないようにする通し番号 (内容が偶然同じだと、マージが「変えていない」と見なすため) */
+  // 書く内容を使い回さないのは、偶然同じ内容だと、マージが「変えていない」と見なすため
   seq: number;
-  /** エージェント (MCP の delete_memo) が消したメモの本文 */
   agentDeleted: Set<string>;
 };
 
@@ -72,7 +61,6 @@ const app = new Hono<AppEnv>()
   })
   .route("/", boardRoutes);
 
-// 登録済みのタグは扱わない (タグはどのセクションにも付けない)
 const NO_TAGS: ReadonlySet<string> = new Set();
 
 function recordLifetimes(world: World, sections: BoardSection[]) {
@@ -111,7 +99,6 @@ async function visibleRows(world: World) {
   return results;
 }
 
-/** 板を取り直し、版が変わっていれば手元の変更を重ねる (use-board-autosave.ts の pull) */
 async function pull(world: World, tab: Tab) {
   const remote = await getBoard(world);
   if (remote.revision === tab.revision) return;
@@ -120,10 +107,6 @@ async function pull(world: World, tab: Tab) {
   tab.revision = remote.revision;
 }
 
-/**
- * 期限切れを外してから保存する (use-board-autosave.ts の save の 1 回分)。断られたら "stale"。
- * 保存できたら、その前後の行と返事から性質を確かめる
- */
 async function saveOnce(world: World, tab: Tab): Promise<"same" | "stale" | "ok"> {
   const pruned = pruneExpired(tab.sections, tab.saved, Date.now() - tab.lagMs);
   if (pruned) {
@@ -155,7 +138,6 @@ async function saveOnce(world: World, tab: Tab): Promise<"same" | "stale" | "ok"
   expect(res.status).toBe(200);
   const after = await visibleRows(world);
   const saved = body.sections.filter((s) => s !== null);
-  // エージェントが消したメモは、開いたままのタブの保存で戻らない (そのタブで書き換えたものは、別の本文で残る)
   for (const row of after) {
     expect(
       world.agentDeleted.has(row.content),
@@ -164,7 +146,6 @@ async function saveOnce(world: World, tab: Tab): Promise<"same" | "stale" | "ok"
   }
   recordLifetimes(world, saved);
 
-  // 保存で消えた行は、このタブで消したもので、別の場所で変えられていないものだけ
   const afterIds = new Set(after.map((row) => row.id));
   for (const row of before) {
     if (afterIds.has(row.id)) continue;
@@ -173,7 +154,6 @@ async function saveOnce(world: World, tab: Tab): Promise<"same" | "stale" | "ok"
       `このタブで消していないセクション「${row.content}」が保存で消えた`,
     ).toBe(true);
   }
-  // 保存で書き換わった内容は、このタブで書いたものだけ (別の場所での編集を古い内容に戻さない)
   const beforeContent = new Map(before.map((row) => [row.id, row.content]));
   const author = `tab${world.tabs.indexOf(tab)}-`;
   for (const row of after) {
@@ -184,7 +164,6 @@ async function saveOnce(world: World, tab: Tab): Promise<"same" | "stale" | "ok"
       `別の場所で書かれた「${previous}」が、このタブで書いていない「${row.content}」に戻った`,
     ).toBe(true);
   }
-  // 送った id は、同じ行に保存されるか、期限切れとして捨てられるかのどちらか
   draft.forEach((sent, i) => {
     if (sent.id === null) return;
     const result = body.sections[i];
@@ -202,7 +181,6 @@ async function saveOnce(world: World, tab: Tab): Promise<"same" | "stale" | "ok"
       ).toBe(sent.id);
     }
   });
-  // 保存後の板は、送って捨てられなかったセクションそのもの (順も)
   expect(after).toEqual(saved.map((s) => ({ id: s.id, content: s.content })));
   expect(saved.map((s) => s.content)).toEqual(
     draft.filter((_, i) => body.sections[i] !== null).map((s) => s.content),
@@ -216,7 +194,6 @@ async function saveOnce(world: World, tab: Tab): Promise<"same" | "stale" | "ok"
 
 const tabIndex = fc.nat({ max: TAB_COUNT - 1 });
 
-/** タブを開き直す (板を読み込み直し、画面を取得した板にする) */
 const reload = tabIndex.map((t): Command => ({
   check: () => true,
   run: async (_, world) => {
@@ -230,7 +207,6 @@ const reload = tabIndex.map((t): Command => ({
   toString: () => `reload(tab${t})`,
 }));
 
-/** タブに戻ってきて取り直す (use-board-autosave.ts の refresh) */
 const refresh = tabIndex.map((t): Command => ({
   check: () => true,
   run: async (_, world) => pull(world, world.tabs[t]!),
@@ -274,23 +250,17 @@ const remove = fc.tuple(tabIndex, fc.nat()).map(([t, index]): Command => ({
   toString: () => `delete(tab${t}, #${index})`,
 }));
 
-/** 自動保存。断られたら取り直して重ね、保存し直す (use-board-autosave.ts の save と、続けて予約される保存) */
 const save = tabIndex.map((t): Command => ({
   check: () => true,
   run: async (_, world) => {
     const tab = world.tabs[t]!;
     if ((await saveOnce(world, tab)) !== "stale") return;
     await pull(world, tab);
-    // ここまでの間に別のタブは動かないので、保存し直しは断られない
     expect(await saveOnce(world, tab)).not.toBe("stale");
   },
   toString: () => `save(tab${t})`,
 }));
 
-/**
- * 時計を進める。期限の境目 (作成から 30 日) の前後に当たるよう、30 日ちょうどとその前後も選ぶ。
- * Cron は毎時動くので、進めた後に後始末も動かす (cron)。動かないまま進むこともある (Cron の遅れや失敗)
- */
 const tick = fc
   .tuple(fc.constantFrom(1, DAY_MS, DAY_MS, DAY_MS, TTL_MS - 1, TTL_MS, TTL_MS + 1), fc.boolean())
   .map(([ms, cron]): Command => ({
@@ -303,7 +273,6 @@ const tick = fc
       `tick(${ms % DAY_MS === 0 ? `${ms / DAY_MS} 日` : `${ms} ms`}${cron ? " + sweep" : ""})`,
   }));
 
-/** エージェントが板を読み、メモを 1 つ消す (MCP の read_memos → delete_memo。HAY-309) */
 const agentDelete = fc.nat().map((index): Command => ({
   check: () => true,
   run: async (_, world) => {

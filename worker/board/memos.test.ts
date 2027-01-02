@@ -11,7 +11,6 @@ const USER_ID = "u1";
 const OTHER_USER_ID = "u2";
 const NOW = new Date(Date.UTC(2026, 11, 1, 12));
 
-/** 2 人の利用者を入れた D1 */
 const it = test.extend("usersDb", async ({ db }) => {
   for (const id of [USER_ID, OTHER_USER_ID]) {
     await db
@@ -24,7 +23,6 @@ const it = test.extend("usersDb", async ({ db }) => {
 
 type MemoRow = typeof memo.$inferInsert;
 
-/** メモの行を入れる。作成日は NOW、期限は NOW の 30 日後 (ほかは指定のもの) */
 async function insertMemo(db: D1Database, row: Partial<MemoRow> & { id: string }) {
   await createDb(db)
     .insert(memo)

@@ -12,10 +12,7 @@ type SentBody = {
   questions: { icon: { instructions: { tag: string }; criteria: Record<string, string> } };
 };
 
-/**
- * Jev の代わり (プロセスの外にあるので、ここだけ偽物にする)。送られた中身を控えて、タグの名前ごとに決めた返事
- * (無ければ other を確かに選んだ答え) を返す。返事は途中で変えられる (時間切れの後に答えが返るようになった、など)
- */
+// Jev だけを偽物にするのは、プロセスの外にあるため
 function fakeJev(replies: Record<string, Reply> = {}) {
   const sent: { auth: string | null; body: SentBody }[] = [];
   const fetcher = (async (_url: string, init: RequestInit) => {
@@ -28,7 +25,6 @@ function fakeJev(replies: Record<string, Reply> = {}) {
       status: reply.status ?? 200,
     });
   }) as unknown as typeof fetch;
-  /** 問い合わせたタグの名前 (問い合わせた順) */
   const asked = () => sent.map((s) => s.body.questions.icon.instructions.tag);
   return { fetcher, sent, asked, replies };
 }
@@ -37,7 +33,6 @@ function choice(icon: string, confidence = 0.98) {
   return { answer: { type: "choice", choice: icon, confidence } };
 }
 
-// キャッシュ (tag_icon) を読み書きするので、テストごとに空の D1 を使う
 const it = test.extend("choose", async ({ db }) => {
   const orm = createDb(db);
   return (name: string, jev: ReturnType<typeof fakeJev>, { noKey = false } = {}) =>
@@ -85,7 +80,6 @@ describe.concurrent("chooseTagIcon", () => {
   it("一度答えた名前は、問い合わせずに前の答えを使う", async ({ choose }) => {
     const jev = fakeJev({ 買い物: choice("shopping") });
     expect(await choose("買い物", jev)).toBe("shopping");
-    // 次に聞けば違う答えが返るとしても、前の答えのまま
     jev.replies["買い物"] = choice("food");
     expect(await choose("買い物", jev)).toBe("shopping");
     expect(jev.asked()).toEqual(["買い物"]);

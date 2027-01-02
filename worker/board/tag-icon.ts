@@ -4,8 +4,6 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db";
 import { tagIcon } from "./schema";
 
-// Jev (TypeSafe の分類モデル。https://typesafe.ai) に、タグの名前に合うアイコンを TAG_ICONS から 1 つ選ばせる。
-// 文章を書かせず、候補から選んだものと確からしさだけが返るので、速くて安い (1 回 4,000 トークンほど。0.5 秒ほどで返る)
 const JEV_URL = "https://api.typesafe.ai/v1/systemone";
 // 登録はこれを待ってから返すので、長くは待たない (間に合わなければ TAG_ICON_FALLBACK)
 const TIMEOUT_MS = 3_000;
@@ -16,12 +14,10 @@ const MIN_CONFIDENCE = 0.35;
 const TASK =
   "メモアプリのタグの名前から、そのタグに付けるアイコンとして最もふさわしいものを選ぶ。どれにも当てはまらなければ other";
 
-/** キャッシュ (tag_icon) のキー。大文字と小文字や前後の空白だけが違う名前には、同じアイコンを付ける */
 export function tagIconKey(name: string): string {
   return name.trim().toLowerCase();
 }
 
-/** 名前が TAG_BRAND_ICONS のキーと一致するタグのロゴ。一致しなければ undefined */
 export function brandIcon(name: string): TagIcon | undefined {
   const key = tagIconKey(name);
   return Object.hasOwn(TAG_BRAND_ICONS, key)
@@ -30,7 +26,6 @@ export function brandIcon(name: string): TagIcon | undefined {
 }
 
 /**
- * 登録済みのタグの一覧を返す前に、名前がブランドと一致するタグのアイコンをロゴにする。
  * DB の icon を書き換えないのは、対応表にブランドを足すたびに登録済みの行を直す migration が要るため。
  * 一覧を返す経路が 1 つでもこれを通らないと、その返事で画面のアイコンが元に戻る
  */
@@ -42,12 +37,9 @@ export function withBrandIcons<T extends { name: string; icon: TagIcon }>(tags: 
 }
 
 /**
- * タグの名前に合うアイコン。名前が TAG_BRAND_ICONS のキーと一致すればそのロゴ (Jev に問い合わせず、キャッシュもしない)。
- * 一度 Jev が答えた名前 (tagIconKey が同じもの) は、問い合わせずに前の答えを使う。
- * キーが無い・通信できない・答えが使えないときは TAG_ICON_FALLBACK (例外は投げない:
- * アイコンが選べなくても、タグの登録は失敗させない)。このときはキャッシュしない (一時的な失敗の other を
- * 残すと、その名前はずっと other のままになる)。
- * 送るのはタグの名前だけ。名前はメモの中身と同じく利用者のものなので、ログには出さない
+ * 例外を投げないのは、アイコンが選べなくてもタグの登録は失敗させないため。そのときの TAG_ICON_FALLBACK を
+ * キャッシュしないのは、一時的な失敗の other を残すと、その名前はずっと other のままになるため。
+ * 名前をログに出さないのは、メモの中身と同じく利用者のものだから
  */
 export async function chooseTagIcon(
   db: Db,
@@ -69,7 +61,7 @@ export async function chooseTagIcon(
   const icon = await askJev(key, apiKey, fetcher);
   if (icon === null) return TAG_ICON_FALLBACK;
   // 書き足すだけ (onConflictDoNothing) にしないのは、TAG_ICONS から外したアイコンが残っていて聞き直したとき、
-  // 新しい答えで置き換えるため。同じ名前の問い合わせが同時に来たときは後から書いた方が残る (どちらも Jev の答え)
+  // 新しい答えで置き換えるため
   await db
     .insert(tagIcon)
     .values({ name: key, icon })
@@ -77,7 +69,6 @@ export async function chooseTagIcon(
   return icon;
 }
 
-/** Jev の答え。答えが得られなかった (キーが無い・通信の失敗・時間切れ・使えない答え) ときは null */
 async function askJev(
   name: string,
   apiKey: string | undefined,

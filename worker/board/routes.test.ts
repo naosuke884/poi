@@ -13,9 +13,6 @@ import type { AppEnv } from "../types";
 import { boardRoutes, tagRoutes } from "./routes";
 import { sweepExpiredMemos } from "./sweep";
 
-// PUT /api/board をテストごとに立てる空のローカル D1 に対して実行する。
-// ログインはセッションを引かずに固定のユーザーを入れて済ませる
-
 type Section = {
   id: string;
   content: string;
@@ -26,14 +23,11 @@ type Section = {
   pinnedUntil: string | null;
 };
 
-/** 登録済みのタグ (/api/tags と GET の tags の 1 つ) */
 type Tag = { id: string; name: string; icon: string };
 
 const USER_ID = "u1";
-/** 他人の行に触れないことを確かめるための、もう 1 人のユーザー */
 const OTHER_USER_ID = "u2";
 
-/** userId でログインしている状態のアプリ */
 function appAs(userId: string) {
   return new Hono<AppEnv>()
     .use(async (c, next) => {
@@ -56,13 +50,10 @@ type DraftSection = {
 };
 type PutResponse = { sections: Section[]; revision: string; error?: string };
 
-/** userId の板を、userId でログインした状態で db に対して読み書きする */
 function boardClient(db: D1Database, userId: string) {
   const app = appAs(userId);
-  // 直前の保存で返ってきた版 (put はそれを付けて送り、成功すれば更新する。1 つの端末で保存し続けるのと同じ)
   let latestRevision: string | null = null;
 
-  /** 版を指定して保存する (別の端末からの保存など) */
   async function putAt(revision: string | null, sections: DraftSection[]) {
     const res = await app.request(
       "/",
@@ -100,10 +91,7 @@ function boardClient(db: D1Database, userId: string) {
     return results;
   }
 
-  // タグの操作に渡す Env。TYPESAFE_API_KEY を入れると、アイコンを Jev に問い合わせる (fetch を差し替えて使う)。
-  // JEV_MOCK (dev server でだけ付く) を入れると、Jev ではなく手元のモックが選ぶ
   const tagEnv: { DB: D1Database; TYPESAFE_API_KEY?: string; JEV_MOCK?: boolean } = { DB: db };
-  /** 登録済みのタグの操作 (/api/tags)。返事の本文は変えた後の一覧か、断った理由 */
   async function tagRequest(method: "GET" | "POST" | "DELETE" | "PATCH", body?: object) {
     const res = await app.request(
       "/tags",
@@ -119,9 +107,7 @@ function boardClient(db: D1Database, userId: string) {
     remove: (id: string) => tagRequest("DELETE", { id }),
     rename: (id: string, name: string) => tagRequest("PATCH", { id, name }),
     list: async () => (await tagRequest("GET")).body.tags!,
-    /** 登録済みのタグの名前 (登録した順) */
     names: async () => (await tags.list()).map((t) => t.name),
-    /** 名前 name のタグを登録して、その id を返す */
     addId: async (name: string) =>
       (await tags.add(name)).body.tags!.find((t) => t.name === name)!.id,
   };
@@ -136,10 +122,7 @@ async function insertUser(db: D1Database, userId: string) {
     .run();
 }
 
-/**
- * 上限までのタグを D1 に 1 回でまとめて入れる。1 つずつ POST すると上限の数だけ往復し、CI では既定の 5 秒に
- * 届きかけて時々落ちていた。名前は t0, t1, … で、この順に一覧に並ぶ
- */
+// 1 つずつ POST しないのは、上限の数だけ往復し、CI では既定の 5 秒に届きかけて時々落ちていたため
 async function seedTagsToLimit(db: D1Database) {
   await db.batch(
     Array.from({ length: TAG_MAX_REGISTERED }, (_, i) =>
@@ -172,7 +155,6 @@ describe.concurrent("PUT /api/board", () => {
       expect(created.status).toBe(200);
       expect(created.body.sections.map((s) => s.content)).toEqual(contents);
 
-      // 逆順にする (全行の position が変わる) + 一部の内容を変える
       const reversed = created.body.sections
         .toReversed()
         .map((s, i) => ({ id: s.id, content: i % 2 ? s.content : `${s.content}!` }));
@@ -214,7 +196,6 @@ describe.concurrent("PUT /api/board", () => {
   it("知らない id で、作成から保持日数を過ぎているものは作り直さない (issue #94)", async ({
     board,
   }) => {
-    // 31 日前に作ったセクションが期限を過ぎて消えた後に、それを知らないタブが保存する
     const now = Date.now();
     const first = await board.put([{ id: null, content: "kept" }]);
     const [kept] = first.body.sections;
@@ -260,7 +241,6 @@ describe.concurrent("PUT /api/board", () => {
   it("古い版をもとにした保存は断り、別の場所で保存した内容を残す (issue #72)", async ({
     board,
   }) => {
-    // 端末 1 と端末 2 が同じ板 (a) を開き、端末 1 がセクションを足して保存する
     const opened = await board.put([{ id: null, content: "a" }]);
     const [a] = opened.body.sections;
     const added = await board.put([
@@ -269,7 +249,6 @@ describe.concurrent("PUT /api/board", () => {
     ]);
     expect(added.status).toBe(200);
 
-    // 端末 2 は足されたセクションを知らないまま a を編集して保存しようとする
     const stale = await board.putAt(opened.body.revision, [
       { id: a.id, content: "a from device 2" },
     ]);
@@ -399,8 +378,7 @@ describe.concurrent("他のユーザーの板", () => {
     const mine = await board.put([{ id: null, content: "mine" }]);
     const theirs = await otherBoard.put([{ id: null, content: "theirs" }]);
 
-    // OTHER_USER_ID の板を開いたままのタブが、USER_ID に切り替わった後の cookie で自動保存する。
-    // 版は USER_ID の板の今の版にする。他人の版だと UserMismatch の確認が無くても Stale で断られ、板が変わらないので見分けられない
+    // 版を OTHER_USER_ID の板のものにしないのは、他人の版だと UserMismatch の確認が無くても Stale で断られ、板が変わらないので見分けられない
     const res = await app.request(
       "/",
       {
@@ -439,10 +417,7 @@ describe.concurrent("タグ", () => {
   // fetch を差し替える (vi.stubGlobal) テストどうしを並行に走らせると、先に終わった方が差し替えを戻し (unstubAllGlobals)、
   // もう一方が本物の API に問い合わせて落ちる。差し替えるテストはこの中で一つずつ走らせる
   describe("アイコンの問い合わせ", { concurrent: false }, () => {
-    /**
-     * Jev の代わり (プロセスの外にあるので、ここだけ偽物にする)。タグの名前ごとの答え (無ければ other) を返し、
-     * 問い合わせのあったタグの名前を控える。ほかの URL (ローカルの D1 とのやり取り) は本物の fetch に渡す
-     */
+    // Jev だけを偽物にするのは、プロセスの外にあるため
     function fakeJev(icons: Record<string, string> = {}) {
       const realFetch = globalThis.fetch;
       const asked: string[] = [];
@@ -720,7 +695,6 @@ describe.concurrent("タグ", () => {
     const [a] = first.body.sections;
     await board.tags.remove(shopping);
     expect((await board.get()).revision).toBe(first.body.revision);
-    // 別の画面: b を消し、a を書き換えた (消したタグを知らないまま)
     const saved = await board.put([
       { id: a!.id, content: "a2", createdAt: a!.createdAt, tagId: shopping },
     ]);
@@ -734,7 +708,6 @@ describe.concurrent("タグ", () => {
     board,
   }) => {
     const shopping = await board.tags.addId("買い物");
-    // 1 回目の batch (今の板と登録の読み込み) の後、書き込みの batch の前に、別の端末が登録を消す
     let reads = 0;
     const racing = new Proxy(db, {
       get(target, prop) {
@@ -848,7 +821,6 @@ describe.concurrent("タグ", () => {
 });
 
 describe.concurrent("保持日数 (30 日固定)", () => {
-  /** USER_ID の板に、createdAt に作り、expiresAt を期限とするセクションの行を入れる */
   async function insertSection(db: D1Database, id: string, createdAt: number, expiresAt: number) {
     await db
       .prepare(
@@ -874,7 +846,6 @@ describe.concurrent("保持日数 (30 日固定)", () => {
   }) => {
     const now = Date.now();
     const createdAt = now - 10 * DAY_MS;
-    // 14 日の設定で 10 日前に作った行 (期限は 4 日後)
     await insertSection(db, "old", createdAt, now + 4 * DAY_MS);
 
     const saved = await board.put([
@@ -891,7 +862,6 @@ describe.concurrent("保持日数 (30 日固定)", () => {
     board,
   }) => {
     const now = Date.now();
-    // 7 日の設定で 10 日前に作り、もう期限を過ぎた行。Cron が中身を消した後に、それを知らないタブが保存する
     await insertSection(db, "expired", now - 10 * DAY_MS, now - 3 * DAY_MS);
     await sweepExpiredMemos(createDb(db), new Date(now));
 

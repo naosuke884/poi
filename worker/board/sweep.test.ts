@@ -5,11 +5,7 @@ import { test } from "../d1-test";
 import { createDb } from "../db";
 import { sweepExpiredMemos } from "./sweep";
 
-// Cron の後始末をテストごとに立てる空のローカル D1 に対して実行する。
-// 期限 (expires_at) と作成日時は行ごとに直接入れ、境界を狙う
-
 const NOW = Date.UTC(2026, 9, 17, 0, 0, 0);
-/** 保持日数 */
 const TTL_MS = 30 * DAY_MS;
 
 const it = test.extend("memos", async ({ db }) => {
@@ -19,10 +15,6 @@ const it = test.extend("memos", async ({ db }) => {
       .bind(id, id, `${id}@example.com`)
       .run();
   }
-  /**
-   * expiresAt の行を、内容を id と同じにして入れる。
-   * createdAt の既定は期限の 7 日前 (保持日数を短く設定できた頃の行)。今の 30 日で作った行は、期限切れと同時に削除の対象になる
-   */
   async function insert(
     id: string,
     userId: string,
@@ -36,7 +28,6 @@ const it = test.extend("memos", async ({ db }) => {
       .bind(id, userId, id, createdAt, createdAt, expiresAt)
       .run();
   }
-  /** 残っている行の id と内容 */
   async function rows() {
     const { results } = await db
       .prepare("select id, content from memo order by id")

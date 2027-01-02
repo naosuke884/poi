@@ -29,12 +29,9 @@ const tagNameSchema = z
 
 const sectionSchema = z.object({
   id: z.string().min(1).nullable(),
-  // 付けていない (古いクライアント) ときは、知らない id を従来どおり新しいセクションとして作る
   createdAt: z.iso.datetime().optional(),
   content: z.string().refine((s) => !s.includes("\r"), "セクションに CR は含められません"),
-  // 項目ごと無い (タグの導入前から開いたままのページ) ときは、今のタグを変えない (board-sync.ts の IncomingSection)
   tagId: z.string().min(1).nullable().optional(),
-  // ピンが外れる時刻 (留めていなければ null)。項目ごと無いときの扱いは tagId と同じ
   pinnedUntil: z.iso.datetime().nullable().optional(),
 });
 
@@ -138,8 +135,6 @@ const registeredTagId = (userId: string) =>
 
 export const boardRoutes = new Hono<AppEnv>()
   .use(requireAuth)
-  // タグは板と一緒に返して、取得を 1 回で済ませる。
-  // userId は、開いたままのタブが取り直したときに、別タブでアカウントが切り替わっていないか確かめるために返す
   .get("/", async (c) => {
     const db = createDb(c.env.DB);
     const userId = c.get("user").id;
@@ -160,8 +155,7 @@ export const boardRoutes = new Hono<AppEnv>()
     const userId = c.get("user").id;
     const now = new Date();
     const { userId: expectedUserId, revision: baseRevision, sections } = c.req.valid("json");
-    // 切り替え前のアカウントの下書きが、切り替え後の cookie で送られてきた (別タブの自動保存など)。
-    // 保存すると切り替え先の板が丸ごと置き換わるので断る (クライアントは保存をやめて読み込み直す)
+    // 保存すると、切り替え前のアカウントの下書き (別タブの自動保存など) で切り替え先の板が丸ごと置き換わる
     if (expectedUserId !== userId) {
       return c.json({ error: "UserMismatch" }, 409);
     }
@@ -172,8 +166,7 @@ export const boardRoutes = new Hono<AppEnv>()
       selectExpiredIds(db, userId, now, sections),
       db.select({ id: tag.id }).from(tag).where(eq(tag.userId, userId)),
     ]);
-    // クライアントの知らない保存が間にあった。板を丸ごと置き換えるので、そのまま保存させると
-    // その内容を消したり戻したりする (issue #72)
+    // 板を丸ごと置き換えるので、そのまま保存させると、クライアントの知らない保存の内容を消したり戻したりする (issue #72)
     if ((current[0]?.revision ?? null) !== baseRevision) {
       return c.json({ error: "Stale" }, 409);
     }
@@ -185,8 +178,7 @@ export const boardRoutes = new Hono<AppEnv>()
       new Set(expired.map((row) => row.id)),
     );
 
-    // 上で版を確かめるだけでは、この batch までの間に割り込んだ別の保存を上書きしてしまう。
-    // 書き込みは「この保存が版を進めた」ときだけ行い、割り込まれていれば何も書かない
+    // 上で版を確かめるだけでは、この batch までの間に割り込んだ別の保存を上書きしてしまう
     const revision = crypto.randomUUID();
     const committed = sql`exists (select 1 from ${board} where ${board.userId} = ${userId} and ${board.revision} = ${revision})`;
 
@@ -261,8 +253,6 @@ export const boardRoutes = new Hono<AppEnv>()
     for (const id of plan.ids) {
       const row = id === null ? null : byId.get(id);
       if (row === undefined) {
-        // 突き合わせた既存の行が、読んでから書くまでの間に見えなくなった (期限切れ。別の保存なら
-        // 上の版の確認で断っている)。保存自体は済んで版も進んだので、取り直してもらう
         return c.json({ error: "Stale" }, 409);
       }
       saved.push(row);

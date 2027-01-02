@@ -24,7 +24,6 @@ describe("mockTagIcon", () => {
       expect(Object.keys(TAG_ICONS)).toContain(icon);
       expect(icon).not.toBe(TAG_ICON_FALLBACK);
     }
-    // 名前ごとに散る (全部が同じアイコンにならない)
     expect(new Set(icons).size).toBeGreaterThan(1);
   });
 });

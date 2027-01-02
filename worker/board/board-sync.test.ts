@@ -15,10 +15,8 @@ const row = (id: string, content: string, position: number, tagId: string | null
   pinnedUntil: null,
 });
 
-// createdAt がこれ以前のものは今の保持日数では期限切れ
 const EXPIRED_CREATED_AT = new Date("2026-09-01T00:00:00.000Z");
 
-// 新規の id を n1, n2, ... と決まった値で発行する
 const plan = (
   existing: ExistingSection[],
   sections: IncomingSection[],
