@@ -13,10 +13,9 @@ afterEach(() => {
 
 describe("SkipLink", () => {
   it("押すと本文へフォーカスを移し、ページは移らず移る前の確認も出さない", async () => {
-    // 相対の href はメモリ上の履歴ではなく document.baseURI から解決されるので、テストのパスは / にそろえる
+    // テストのパスを / 以外にしないのは、相対の href はメモリ上の履歴ではなく document.baseURI から解決されるため
     const { WithRouter, path } = createTestRouter("/");
     const leaving: string[] = [];
-    // 保存していない変更があるときに移る前の確認を出す板 (use-board-autosave) の代わり
     function LeaveGuard() {
       useBeforeLeave((e) => {
         leaving.push(String(e.to));

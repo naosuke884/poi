@@ -1,15 +1,10 @@
-/*
- * 中央に出すモーダル (Modal.tsx)
- */
 .dialog {
   --modal-close-color: var(--poi-color-close);
   --modal-close-hover: var(--poi-color-close-hover);
   --modal-shadow: var(--poi-shadow-xl);
 
-  /* <dialog> の既定 (枠線・内側の余白・Canvas の色) を消す */
   box-sizing: border-box;
   width: 27.5rem;
-  /* 画面の端との間を上下 5dvh・左右 5vw 空ける */
   max-width: 90vw;
   max-height: 90dvh;
   margin: auto;
@@ -20,21 +15,16 @@
   background: var(--poi-color-bg);
   color: var(--poi-color-text);
   box-shadow: var(--modal-shadow);
-  /* ヘッダーの中に置くので、ヘッダーの文字の指定を受け継がないよう本文の値に戻す */
   font-family: var(--poi-font-family);
   font-size: var(--poi-font-size-md);
   line-height: var(--poi-line-height);
 }
 
-/*
- * 背景を暗くする。配色に関わらず同じ黒の 60%。
- * ::backdrop は要素の変数を受け継がないブラウザ (Safari 17 まで) があるので、変数にせず直に書く
- */
+/* 変数にしないのは、::backdrop が要素の変数を受け継がないブラウザ (Safari 17 まで) があるため */
 .dialog::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
 
-/* 開くときに上から降りてくる。動きを減らす設定では出すだけにする */
 @media (prefers-reduced-motion: no-preference) {
   .dialog {
     transition:
@@ -55,7 +45,6 @@
   }
 }
 
-/* 見出しと ×。中身がスクロールしても見出しは上に残す */
 .header {
   position: sticky;
   top: 0;
@@ -64,13 +53,11 @@
   align-items: center;
   justify-content: space-between;
   min-height: 3.75rem;
-  /* × は右端の余白を 5px 詰める (× の 28px の中に余白があるので、見た目の右端を本文に揃える) */
   padding: var(--poi-space-md) calc(var(--poi-space-md) - 0.3125rem) var(--poi-space-md)
     var(--poi-space-md);
   background: var(--poi-color-bg);
 }
 
-/* 見出しは本文と同じ大きさ・太さで控えめに */
 .title {
   margin: 0;
   font-size: var(--poi-font-size-md);
@@ -100,7 +87,7 @@
   height: 70%;
 }
 
-/* ホバーはマウスのときだけ (タッチではタップ後も色が残る)。タッチでは押している間だけ */
+/* ただの :hover にしないのは、タッチではタップのあとも色が残るため */
 @media (hover: hover) {
   .close:hover {
     background: var(--modal-close-hover);
@@ -112,7 +99,6 @@
   }
 }
 
-/* 押した感触 (1px 沈む) */
 .close:active {
   transform: translateY(1px);
 }
@@ -121,7 +107,6 @@
   padding: 0 var(--poi-space-md) var(--poi-space-md);
 }
 
-/* 見出しが無いときは上にも余白を取る */
 .body:only-child {
   padding-top: var(--poi-space-md);
 }

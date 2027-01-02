@@ -11,44 +11,31 @@ import {
 
 import classes from "./Menu.module.css";
 
-/** 画面の端からこれだけ離して出す */
 const VIEWPORT_PADDING = 5;
 
 const ITEM_SELECTOR = "[data-menu-item]:not(:disabled)";
 
 type MenuContextValue = {
-  /** 項目を選んだあとに閉じ、ボタンにフォーカスを戻す */
   closeAfterSelect: () => void;
 };
 const MenuContext = createContext<MenuContextValue | null>(null);
 
 /**
- * ボタンと、その下に開く項目の一覧 (role="menu")。操作はメニューボタンの作法 (WAI-ARIA APG) に従う:
- * ↑↓ で項目を移り (端で反対側へ回る。使えない項目は飛ばす)、Home / End で最初 / 最後、
- * Esc で閉じてボタンへ戻る。Tab では閉じて、ボタンから次 (Shift+Tab なら前) の要素へ進む
- * (フォーカスを閉じ込めて Tab では何もしない形にしないのは、APG のメニューボタンは閉じて進むため)。
- * 外側を押しても閉じる。
- *
- * body 直下ではなくボタンの隣に描くので、ヘッダー (banner ランドマーク) の中に入る。
- * 位置は CSS でボタンの下の中央に置き、画面からはみ出す分だけ JS で横にずらす。
+ * Tab でフォーカスを閉じ込めて何もしない形にしないのは、APG のメニューボタンは閉じて次の要素へ進むため。
+ * body 直下に描かないのは、ヘッダー (banner ランドマーク) の外に出るため。
  * popover 属性 + アンカー位置指定にしないのは、アンカー位置指定が Safari 26 からで、iPhone の古い Safari で位置が崩れるため
  */
 export function Menu(props: {
-  /** ボタンの名前 (読み上げ用。中身の文字は狭い画面で隠すので aria-label にする) */
+  // 中身の文字をボタンの名前にしないのは、狭い画面で隠すため
   label: string;
-  /** ボタンの中身 (アイコンや名前) */
   trigger: JSX.Element;
-  /** 開くたびに呼ぶ */
   onOpen?: () => void;
   children: JSX.Element;
 }) {
   const [opened, setOpened] = createSignal(false);
-  // ポインターで開いたあいだ true。最初の項目 (アカウントを追加) の強調を消す (Menu.module.css の .flat)。
-  // Safari は子要素のあるボタンをタップすると、その後の focus() を :focus-visible とみなす
-  // (WebKit 241408)。iPhone ではホーム画面から開いた直後のタップがこれに当たり、
-  // 一度テキストを編集すると以降は当たらなくなる。:focus-visible では判定できない (HAY-15)
+  // :focus-visible で判定しないのは、Safari は子要素のあるボタンをタップしたあとの focus() を
+  // :focus-visible とみなすため (WebKit 241408, HAY-15)
   const [pointerOpened, setPointerOpened] = createSignal(false);
-  // 開く click の前に、ポインターかキーかを pointerdown / keydown で覚えておく
   let openedByPointer = false;
   let root!: HTMLDivElement;
   let trigger!: HTMLButtonElement;
@@ -63,13 +50,12 @@ export function Menu(props: {
   };
   const close = (options: { returnFocus: boolean }) => {
     setOpened(false);
-    // 閉じる前に移す: 項目にフォーカスがあるまま消すと、フォーカスが body に落ちる
+    // 一覧を消してから移さないのは、項目にフォーカスがあるまま消すと、フォーカスが body に落ちるため
     if (options.returnFocus) trigger.focus();
   };
 
   return (
     <div ref={root} class={classes.root}>
-      {/* button にしてキーボード (Tab → Enter / Space) でも開けるようにする */}
       <button
         ref={trigger}
         id={triggerId}
@@ -84,7 +70,6 @@ export function Menu(props: {
           openedByPointer = true;
         }}
         onKeyDown={(event) => {
-          // Enter / Space は続けて click が来る。ポインターのあとでも、キーで開いた扱いにする
           if (event.key === "Enter" || event.key === " ") openedByPointer = false;
         }}
         onClick={() => (opened() ? close({ returnFocus: false }) : open())}
@@ -110,30 +95,22 @@ export function Menu(props: {
   );
 }
 
-/** 開いている間だけ描く一覧。描いた直後に最初の項目へフォーカスを移し、はみ出す分だけ横にずらす */
 function Dropdown(props: {
   id: string;
   labelledBy: string;
-  /** 最初の項目の強調を消す (ポインターで開いたとき) */
   flat: boolean;
-  /** メニュー全体 (ボタンを含む)。この外を押したら閉じる */
   root: HTMLDivElement;
-  /** 外側を押したとき (フォーカスは押した先に任せる) */
   onClose: () => void;
-  /** Esc / Tab。閉じてボタンへフォーカスを戻す */
   onEscapeOrTab: () => void;
-  /** 修飾キー以外のキーを押したとき */
   onKeyMove: () => void;
   children: JSX.Element;
 }) {
   let menu!: HTMLDivElement;
 
-  // 開いたら最初の (使える) 項目へフォーカスを移す。最初の矢印キーの前にフォーカスが項目にあるようにする
   onSettled(() => {
     menu.querySelector<HTMLElement>(ITEM_SELECTOR)?.focus();
   });
 
-  // ボタンの中央の下に置いた一覧が画面からはみ出すなら、その分だけ横にずらす
   onSettled(() => {
     const place = () => {
       menu.style.setProperty("--menu-shift", "0px");
@@ -149,8 +126,7 @@ function Dropdown(props: {
     return () => window.removeEventListener("resize", place);
   });
 
-  // 外側を押したら閉じる (フォーカスは押した先に任せる)。ボタンも内側に数える。
-  // 外側に数えると、押した pointerdown で閉じ、続く click でまた開いてしまう
+  // ボタンを外側に数えないのは、押した pointerdown で閉じ、続く click でまた開いてしまうため
   onSettled(() => {
     const onPointerDown = (event: PointerEvent) => {
       if (event.target instanceof Node && props.root.contains(event.target)) return;
@@ -185,16 +161,15 @@ function Dropdown(props: {
         props.onEscapeOrTab();
         return;
       case "Tab":
-        // preventDefault しない: ボタンへ戻したフォーカスから、ブラウザが次 (前) の要素へ進める
+        // preventDefault しないのは、ボタンへ戻したフォーカスから、ブラウザに次 (前) の要素へ進めさせるため
         props.onEscapeOrTab();
         return;
     }
-    // ポインターで開いたあとでも、キーで項目を動かし始めたら強調を戻す (修飾キーだけでは戻さない)
     if (!["Shift", "Control", "Alt", "Meta"].includes(event.key)) props.onKeyMove();
   };
 
   return (
-    // 子は menuitem と見出し・区切りだけにする。menu の子に他の役割の要素があると支援技術が構造を取り違える
+    // menuitem と見出し・区切りのほかの役割の要素を子に置かないのは、支援技術が構造を取り違えるため
     <div
       ref={menu}
       id={props.id}
@@ -211,23 +186,19 @@ function Dropdown(props: {
 }
 
 type ItemOptions = {
-  /** 赤い文字にする (ログアウトやアカウント削除) */
   danger?: boolean;
   onClick?: (event: MouseEvent) => void;
 };
 
-/** 項目に共通の属性。button / a に展開する */
 function useItemProps(options: ItemOptions) {
   const ctx = useContext(MenuContext);
   return {
     role: "menuitem",
-    // 項目は Tab では辿らず、矢印キーで移る
     tabindex: -1,
     "data-menu-item": "",
     get class() {
       return [classes.item, options.danger && classes.danger];
     },
-    // 押してもフォーカスを動かさない (ボタンへ戻すのは閉じるときにまとめて行う)
     onMouseDown: (event: MouseEvent) => event.preventDefault(),
     onClick: (event: MouseEvent) => {
       options.onClick?.(event);
@@ -236,7 +207,6 @@ function useItemProps(options: ItemOptions) {
   } as const;
 }
 
-/** 押すと処理を行う項目 */
 export function MenuItem(
   props: ItemOptions & { disabled?: boolean; leftSection?: JSX.Element; children: JSX.Element },
 ) {
@@ -252,7 +222,6 @@ export function MenuItem(
   );
 }
 
-/** アプリ内のページへの項目 (ルーターが移る) */
 export function MenuLink(props: { href: string; children: JSX.Element }) {
   const item = useItemProps({});
   return (
@@ -262,13 +231,7 @@ export function MenuLink(props: { href: string; children: JSX.Element }) {
   );
 }
 
-/** アプリの外 (mailto: など) への項目 */
-export function MenuAnchor(props: {
-  href: string;
-  /** 新しいタブで開く (外部のサイト) */
-  newTab?: boolean;
-  children: JSX.Element;
-}) {
+export function MenuAnchor(props: { href: string; newTab?: boolean; children: JSX.Element }) {
   const item = useItemProps({});
   return (
     <a
@@ -282,7 +245,6 @@ export function MenuAnchor(props: {
   );
 }
 
-/** 項目の上に出す小さな見出し (操作できない) */
 export function MenuLabel(props: { children: JSX.Element }) {
   return <div class={classes.label}>{props.children}</div>;
 }

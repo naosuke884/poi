@@ -6,7 +6,6 @@ import { act, actSync, mount } from "@/lib/render-test";
 import type { RunningAction } from "../../../-lib/use-account-actions";
 import { RunningStatus } from "./RunningStatus";
 
-// 描いた部品に渡す値。書き換えると同じ部品のまま中身が変わる
 const [action, setAction] = createSignal<RunningAction | null>(null);
 
 let container: HTMLElement;
@@ -30,7 +29,6 @@ describe("RunningStatus", () => {
     expect(region?.textContent).toBe("");
 
     await render("logout");
-    // 同じ要素のまま中身が変わる (挿入と同時の中身は読み上げられないことが多い)
     expect(container.querySelector('[role="status"]')).toBe(region);
     expect(region?.textContent).toBe("ログアウト中…");
 

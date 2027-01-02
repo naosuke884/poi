@@ -4,15 +4,13 @@ import { createSignal } from "solid-js";
 import { authClient, startGoogleLogin } from "@/lib/auth-client";
 import { clearOfflineCaches } from "@/lib/offline-caches";
 
-// listDeviceSessions の戻り (この端末でログイン中のアカウント一覧) のうち使う部分。
-// クライアントの推論が any になるので、表示と setActive に必要な形だけ自前で書く
+// クライアントが推論した型を使わないのは、any になるため
 export type DeviceSessions = {
   session: { token: string };
   user: { id: string; name: string; email: string; image?: string | null };
 }[];
 
-// 実行中の操作。どれか 1 つしか同時に走らない (busy で他の項目を無効にする) ので 1 つの state で持ち、
-// 実行中の読み上げ文言 (RunningStatus) をここから引く
+// 操作ごとに state を分けないのは、実行中はほかの項目を無効にするので、同時に 1 つしか走らないため
 export const RUNNING_LABELS = {
   logout: "ログアウト中…",
   delete: "アカウント削除中…",
@@ -20,28 +18,15 @@ export const RUNNING_LABELS = {
 } as const;
 export type RunningAction = keyof typeof RUNNING_LABELS;
 
-/**
- * 操作の試行の結果。null は成功、文字列は失敗 (その文言を出す)、
- * "leaving" は成功してページを離れる (実行中の表示のまま戻さない)
- */
 // oxlint-disable-next-line typescript/no-redundant-type-constituents -- "leaving" は string に含まれるが、特別な値として型にも書いておく
 type Attempt = string | null | "leaving";
 
-/**
- * ユーザーメニュー (UserMenu) のアカウント操作: 切り替え / 追加 / ログアウト / 削除と、
- * この端末でログイン中の他アカウントの一覧。実行中の操作 (runningAction) と失敗の文言 (actionError) を持つ
- */
 export function useAccountActions() {
   const navigate = useNavigate();
   const [runningAction, setRunningAction] = createSignal<RunningAction | null>(null);
   const [actionError, setActionError] = createSignal<string | null>(null);
-  // この端末でログイン中のアカウント (multiSession)。メニューを開くたびに取り直す
   const [deviceSessions, setDeviceSessions] = createSignal<DeviceSessions>([]);
 
-  /**
-   * 操作の共通の流れ: 前のエラーを消して実行中にし、attempt を試す。
-   * attempt が投げたら (通信できないなど) failMessage を出す。成功したら after (後始末や画面の更新) を続ける
-   */
   const run = async (
     action: RunningAction,
     failMessage: string,
@@ -62,22 +47,18 @@ export function useAccountActions() {
     setRunningAction(null);
   };
 
-  // ログアウト / アカウント削除の後始末: この端末に残るオフライン閲覧用のキャッシュを消し
-  // (userIds を省略すると全ユーザーの分)、表示中のデータ (板) を取り直してランディングへ戻る
   const clearCachesAndGoHome = (userIds?: string[]) => {
     clearOfflineCaches(userIds);
     revalidate();
     navigate("/");
   };
 
-  // メニューを開いたときに他アカウントの一覧を取り直す (切り替え直後・別タブでの追加を拾う)。
-  // 失敗したら前の一覧のまま (切り替えの項目が古いか出ないだけ)
   const loadDeviceSessions = async () => {
     try {
       const { data: sessions } = await authClient.multiSession.listDeviceSessions();
       setDeviceSessions(sessions ?? []);
     } catch {
-      // オフライン等。既存の表示を消すほどではないので何もしない
+      // 一覧を空にしないのは、オフラインなどで取り直せなかっただけで、前の一覧を消すほどではないため
     }
   };
 
@@ -87,51 +68,44 @@ export function useAccountActions() {
       "オフラインのためアカウントを切り替えられません",
       async () => {
         const { error } = await authClient.multiSession.setActive({ sessionToken });
-        // 主な失敗は相手側セッションの期限切れ。もう一度ログインしてもらう
         return error
           ? "切り替えられませんでした。もう一度そのアカウントでログインしてください"
           : null;
       },
-      // useSession は setActive が再取得を発火する。表示中のデータ (板) はここで取り直す
+      // セッションを取り直さないのは、setActive が useSession の再取得を起こすため
       () => revalidate(),
     );
 
-  // もう 1 つの Google アカウントでログインする (今のセッションは cookie に残り、切り替えで戻れる)
-  // ヘッダーのログインと違って規約への同意を取り直さない: 押すのはすでに同意してログインしている利用者本人なので
+  // ヘッダーのログインと違って規約への同意を取り直さないのは、押すのはすでに同意してログインしている本人なため
   const addAccount = () =>
     run(
       "switch",
       "ログインを開始できませんでした。接続を確認してもう一度お試しください",
       async () => {
         await startGoogleLogin();
-        // 成功すると Google へ遷移するので実行中の表示は戻さない
         return "leaving";
       },
     );
 
-  // multiSession の signOut はこの端末の全アカウントを一括で外すので、全ユーザーの板キャッシュを消す
+  // この人のキャッシュだけを消さないのは、multiSession の signOut はこの端末の全アカウントを一括で外すため
   const logout = () =>
     run(
       "logout",
-      // navigator.onLine が true でも実際には届かないことがある (Wi-Fi はあるが接続なし等)
       "オフラインのためログアウトできません",
       async () => {
         const { error } = await authClient.signOut();
-        // サーバ側で失敗したらセッションは有効なまま。キャッシュも消さずログイン状態のままにする
+        // 失敗してもキャッシュを消さないのは、サーバ側で失敗したらセッションは有効なままのため
         return error ? "ログアウトできませんでした。時間をおいてもう一度お試しください" : null;
       },
       () => clearCachesAndGoHome(),
     );
 
-  // 確認は UserMenu の Modal で済ませてから呼ばれる
   const deleteAccount = (userId: string) =>
     run(
       "delete",
       "オフラインのためアカウントを削除できません",
       async () => {
         const { error } = await authClient.deleteUser();
-        // 主な失敗はログインから 1 日以上経ったセッション (Better Auth の鮮度チェック)。
-        // 再ログインすれば新しいセッションになり削除できる
         return error
           ? "アカウントを削除できませんでした。一度ログアウトして再ログインし、もう一度お試しください"
           : null;

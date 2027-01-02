@@ -1,7 +1,5 @@
-/* 手順の番号付きリスト */
 .steps {
   margin: 0;
-  /* 番号の幅。番号は外側に出す */
   padding: 0 0 0 var(--poi-space-lg);
   list-style-position: outside;
   font-size: var(--poi-font-size-sm);

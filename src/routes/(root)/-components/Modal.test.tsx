@@ -21,7 +21,6 @@ afterEach(() => {
   unmount();
 });
 
-/** 開くボタンとモーダル。onClose で閉じる (呼び出し側の state を false にする) */
 function Harness() {
   const [opened, setOpened] = createSignal(false);
   return (
@@ -109,7 +108,6 @@ describe("Modal", () => {
     await openModal();
     const target = dialog();
     if (!target) throw new Error("ダイアログが無い");
-    // jsdom では大きさが 0 なので、(10, 10) はダイアログの外 (背景)
     const at = { bubbles: true, clientX: 10, clientY: 10 };
     await act(async () => {
       target.querySelector("p")?.dispatchEvent(new PointerEvent("pointerdown", at));

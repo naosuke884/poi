@@ -4,16 +4,10 @@ import { Modal } from "../../Modal";
 
 import classes from "./modal-content.module.css";
 
-/**
- * アカウント削除の確認モーダル (UserMenu から開く)。
- *
- * 見出しは付けない (本文だけで足りる)。閉じるのはキャンセル / Esc / 外側クリック / 戻る操作。
- * 見出しが無いと名前の無い「ダイアログ」と読み上げられるので、aria-label で名前を付ける (#123)
- */
+// 見出しを付けずに aria-label も省かないのは、名前の無い「ダイアログ」と読み上げられるため (#123)
 export function DeleteAccountConfirmModal(props: {
   opened: boolean;
   onClose: () => void;
-  /** 「削除する」を押したとき (モーダルは呼ぶ前に閉じる) */
   onConfirm: () => void;
 }) {
   return (
@@ -24,7 +18,7 @@ export function DeleteAccountConfirmModal(props: {
           <br />
           メモした内容はすべて消え、元に戻せません。
         </p>
-        {/* 取り返しがつかない操作なので、キャンセルを主ボタン (塗り + 初期フォーカス) にして強調する */}
+        {/* 「削除する」を主ボタン (塗り + 初期フォーカス) にしないのは、取り返しがつかない操作のため */}
         <div class={classes.actions}>
           <Button
             variant="outline-danger"

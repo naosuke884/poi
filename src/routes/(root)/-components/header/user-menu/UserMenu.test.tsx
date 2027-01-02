@@ -9,7 +9,6 @@ import classes from "./Menu.module.css";
 
 vi.mock("@/lib/auth-client", async () => {
   const { fromExternalStore } = await import("@/lib/external-store");
-  // better-auth の useSession と同じ形 (読める・購読できる値)。ログイン済みのまま変わらない
   const session = {
     data: {
       user: { id: "me", name: "自分", email: "me@example.com", image: null },
@@ -43,7 +42,7 @@ const { UserMenu } = await import("./UserMenu");
 
 let container: HTMLElement;
 let unmount: () => void;
-// 描画に使った方の act。モジュールを読み直したときは、読み直した方の act に揃える
+// import した act のままにしないのは、モジュールを読み直したときは読み直した方の act で待つ必要があるため
 let run = act;
 
 const matchMediaNone = ((query: string) => ({
@@ -241,7 +240,6 @@ describe("ユーザーメニューのキーボード操作", () => {
 
   it("項目を選ぶと閉じてボタンへフォーカスを戻し、閉じたモーダルからもボタンへ戻る", async () => {
     await openWithKeyboard();
-    // モーダルを開く項目 (末尾の「アカウント削除」) へ、先頭から ↑ で回る
     await press("ArrowUp");
     await run(async () => {
       (document.activeElement as HTMLElement).click();
@@ -260,8 +258,7 @@ describe("ユーザーメニューのキーボード操作", () => {
 });
 
 describe("ホーム画面に追加 (HAY-125)", () => {
-  // 追加済みかはモジュールの読み込み時に決まる (install-prompt.ts)。
-  // すでに読み込んだモジュールの状態は戻せないので、ケースごとに読み直す
+  // モジュールを使い回さないのは、追加済みかは読み込み時に決まり (install-prompt.ts)、その状態を戻せないため
   async function renderInstallMenu({ standalone }: { standalone: boolean }) {
     window.matchMedia = ((query: string) => ({
       matches:

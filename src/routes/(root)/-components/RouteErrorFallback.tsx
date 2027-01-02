@@ -8,15 +8,9 @@ import { useDocumentTitle } from "@/lib/use-document-title";
 import classes from "./RouteErrorFallback.module.css";
 import typography from "@/components/typography.module.css";
 
-/**
- * ページのデータの読み込みが失敗したときの表示 (RootLayout の Errored)。
- * オフライン起因 (OfflineError: キャッシュも無くて表示できない) は黄色で区別し、
- * 「再試行」でデータを取り直せるようにする。オンライン復帰時は OfflineBanner が自動で取り直す。
- */
 export function RouteErrorFallback(props: { error: unknown; reset: () => void }) {
   const offline = () => props.error instanceof OfflineError;
   const title = () => (offline() ? "オフラインです" : "エラーが発生しました");
-  // 見出し (h1) は無いので、遷移後のフォーカスは #main に移る
   useDocumentTitle(title);
   return (
     <div class={classes.root}>
@@ -27,7 +21,7 @@ export function RouteErrorFallback(props: { error: unknown; reset: () => void })
         <Button
           variant="default"
           onClick={() => {
-            // 失敗した読み込みは取り直しの対象にしてから描き直す (reset だけだと同じ失敗を描き直すだけ)
+            // reset だけにしないのは、失敗した読み込みを取り直さず、同じ失敗を描き直すだけになるため
             revalidate();
             props.reset();
           }}

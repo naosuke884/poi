@@ -28,26 +28,21 @@ export function UserMenu() {
   const online = useOnline();
   const install = useInstallApp();
   const inAppBrowser = useInAppBrowser();
-  // アカウント操作 (切り替え / 追加 / ログアウト / 削除) と実行中の状態・失敗の文言
   const actions = useAccountActions();
   const [confirmingDelete, setConfirmingDelete] = createSignal(false);
-  // 板につないだ MCP クライアント。1 つも無ければメニューに項目を出さない
   const connections = useConnections();
   const [showingConnections, setShowingConnections] = createSignal(false);
   const data = () => session().data;
   const error = createMemo(() => session().error);
-  // セッション取得が通信エラーで失敗したら (オフライン)、前回ログインしていたユーザーを表示する
   const cachedUser = createMemo(() => (error() ? readCachedUser() : null));
   const user = () => data()?.user ?? cachedUser();
 
-  // オフライン → オンラインに戻った瞬間だけセッションを取り直す (エラーのまま残らないように)。
-  // 取得に失敗するたびに refetch → 失敗 → refetch … と無限に繰り返さないよう、復帰のエッジだけで判定する
+  // 取得に失敗するたびに取り直さないのは、refetch → 失敗 → refetch … と無限に繰り返すため
   useOnBackOnline(() => {
     if (error()) void session().refetch();
   });
 
-  // キャッシュから表示している間、またはオフラインの間はログアウトできない (サーバに届かない)。
-  // 通信エラー時もセッションの data は前回の値が残るため、navigator.onLine も見る
+  // data だけで決めないのは、通信エラー時もセッションの data は前回の値が残るため
   const offline = () => !data() || !online();
   const busy = () => actions.runningAction() !== null;
 
@@ -58,8 +53,8 @@ export function UserMenu() {
       </Match>
       <Match when={!user()}>
         <Show when={inAppBrowser} fallback={<LoginButton />}>
-          {/* アプリ内ブラウザではログインが必ず失敗するので、ボタンの代わりに、開き直す案内のあるランディングへ。
-              ランディング表示中 (=/) は行き先が同じで押しても何も起きないため出さない */}
+          {/* ログインボタンを出さないのは、アプリ内ブラウザではログインが必ず失敗するため。
+              / で出さないのは、行き先が同じで押しても何も起きないため */}
           <Show when={location.pathname !== "/"}>
             <a href="/" class={buttonClass({ size: "compact" })}>
               ログイン
@@ -70,7 +65,6 @@ export function UserMenu() {
       <Match when={user()}>
         {(me) => (
           <div class={classes.root}>
-            {/* 他アカウントと接続中のアプリの一覧はメニューを開くたびに取り直す (オフラインでは取れないので前のまま) */}
             <Menu
               label={me().name}
               onOpen={() => {
@@ -80,17 +74,14 @@ export function UserMenu() {
               }}
               trigger={
                 <>
-                  {/* 狭い画面 (xs 未満) では名前を出す幅が無い (ヘッダーが折り返して 56px からはみ出す) ので
-                      アイコンだけにする (誰でログインしているかはメニューのメール (オフライン中は名前) で分かる) */}
+                  {/* 狭い画面 (xs 未満) で名前を出さないのは、ヘッダーが折り返して 56px からはみ出すため */}
                   <Avatar src={me().image} />
                   <span class={classes.name}>{me().name}</span>
                 </>
               }
             >
-              {/* キャッシュから表示している間はメールアドレスが無い (端末に保存しない。session-cache.ts) ので名前を出す */}
+              {/* キャッシュから表示している間にメールを出さないのは、メールアドレスを端末に保存しないため (session-cache.ts) */}
               <MenuLabel>{data()?.user.email ?? me().name}</MenuLabel>
-              {/* この端末でログイン中の他アカウント (multiSession)。押すとそのまま切り替わる。
-                  今表示しているアカウントは除く (一覧には自分も含まれる) */}
               <For
                 each={actions.deviceSessions().filter((d) => d.user.id !== me().id)}
                 keyed={(d) => d.user.id}
@@ -102,7 +93,6 @@ export function UserMenu() {
                     onClick={() => void actions.switchAccount(d().session.token)}
                   >
                     <span class={classes.sessionName}>{d().user.name}</span>
-                    {/* 同名アカウント (仕事用 / 個人用など) を見分けられるようメールも出す */}
                     <span class={classes.sessionEmail}>{d().user.email}</span>
                   </MenuItem>
                 )}
@@ -122,7 +112,6 @@ export function UserMenu() {
                 </MenuItem>
                 <MenuDivider />
               </Show>
-              {/* スマホでホーム画面にまだ追加していない人だけに出す (InstallGuideModal を参照) */}
               <Show when={install.available()}>
                 <MenuItem onClick={install.start}>ホーム画面に追加</MenuItem>
                 <MenuDivider />
@@ -148,7 +137,7 @@ export function UserMenu() {
                 アカウント削除
               </MenuItem>
             </Menu>
-            {/* メニューの中だと閉じたときに一緒に消えるので、Modal はメニューの外に置く */}
+            {/* Modal をメニューの中に置かないのは、メニューを閉じたときに一緒に消えるため */}
             <ConnectionsModal
               opened={showingConnections()}
               onClose={() => setShowingConnections(false)}
@@ -164,7 +153,7 @@ export function UserMenu() {
               onConfirm={() => void actions.deleteAccount(me().id)}
             />
             <RunningStatus action={actions.runningAction()} />
-            {/* エラーは他の通知と同じく左下に出す (ヘッダー内だと狭くて読みにくい) */}
+            {/* エラーをヘッダーの中に出さないのは、狭くて読みにくいため */}
             <Show when={actions.actionError()}>
               {(message) => (
                 <BottomLeftNotice

@@ -9,15 +9,10 @@ import { Modal } from "../../Modal";
 import classes from "./ConnectionsModal.module.css";
 import contentClasses from "./modal-content.module.css";
 
-/**
- * 接続中のアプリ (板につないだ MCP クライアント) の一覧と解除 (UserMenu から開く)。
- * 最後の 1 つを解除したら閉じる (空の一覧は見せない。メニューの項目も消える)
- */
 export function ConnectionsModal(props: {
   opened: boolean;
   onClose: () => void;
   connections: Connection[];
-  /** 解除している途中のクライアント */
   revoking: string | null;
   error: string | null;
   onRevoke: (clientId: string) => void;

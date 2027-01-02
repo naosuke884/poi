@@ -7,7 +7,6 @@ import { act, mount } from "@/lib/render-test";
 
 import { useFocusOnNavigate } from "./use-focus-on-navigate";
 
-// RootLayout と同じく、#main (tabindex={-1}) の中にページを描画する最小のルーター
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 let navigate: Navigator;
 function Layout(props: { children?: JSX.Element }) {
@@ -39,9 +38,7 @@ const routes = [
       </h1>
     ),
   },
-  // 見出しの無いページ (エラー表示など) は #main へ
   { path: "/plain", component: () => <p>見出しなし</p> },
-  // アプリのページと同じく、チャンクを読んでから描くページ (読み込みに少し時間がかかる)
   {
     path: "/lazy",
     component: lazy(async () => {
@@ -81,7 +78,6 @@ describe("useFocusOnNavigate", () => {
   });
 
   it("ページを移ると、移った先の h1 にフォーカスを移す (issue #121)", async () => {
-    // メニューなど、遷移で消える / 残る場所にフォーカスがあっても移す
     container.querySelector("button")?.focus();
     await go("/terms");
     expect(document.activeElement).toBe(byTestId("terms"));

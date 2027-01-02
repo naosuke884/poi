@@ -1,4 +1,3 @@
-/* ユーザーのアイコン */
 .avatar {
   --avatar-bg: var(--poi-color-avatar-bg);
   --avatar-color: var(--poi-color-icon);

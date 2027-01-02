@@ -2,12 +2,8 @@ import { createSignal, Show } from "solid-js";
 
 import classes from "./Avatar.module.css";
 
-/**
- * ユーザーのアイコン (26px の丸)。画像が無い・読み込めないときは人の形のアイコンを出す。
- * 名前は隣の文字やボタンの aria-label で読むので、画像の代替テキストは空にする (二重に読み上げない)
- */
+// 代替テキストに名前を入れないのは、隣の文字やボタンの aria-label と二重に読み上げるため
 export function Avatar(props: { src: string | null | undefined }) {
-  // 読み込めなかった画像の URL。別の画像に変わったら、もう一度試す
   const [failed, setFailed] = createSignal<string | null>(null);
   return (
     <span class={classes.avatar}>

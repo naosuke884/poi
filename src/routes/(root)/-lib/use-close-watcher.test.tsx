@@ -5,7 +5,6 @@ import { actSync, mount } from "@/lib/render-test";
 
 import { useCloseWatcher } from "./use-close-watcher";
 
-/** ブラウザの CloseWatcher の代わり。作られたものを記録し、戻る操作は requestClose で真似る */
 class FakeCloseWatcher {
   static instances: FakeCloseWatcher[] = [];
   onclose: (() => void) | null = null;
@@ -23,7 +22,6 @@ class FakeCloseWatcher {
   }
 }
 
-// Modal と同じく、開閉と onClose を props で受け取って渡す
 function Probe(props: { opened: boolean; onClose: () => void }) {
   useCloseWatcher(
     () => props.opened,
@@ -32,13 +30,11 @@ function Probe(props: { opened: boolean; onClose: () => void }) {
   return null;
 }
 
-// テストから変える props (モジュールの外から書けるように、部品の外で作る)
 const [opened, setOpened] = createSignal(false);
-// 関数をそのまま渡すと「派生する値」の形になるので、関数を返す関数で包む
+// 関数をそのまま渡さないのは、「派生する値」の形になるため
 const [onCloseProp, setOnCloseProp] = createSignal<() => void>(() => () => {});
 
 let unmount = () => {};
-/** 初めは描き、2 回目からは描いたものの props を変える (同じ部品のまま、新しい props を受け取る) */
 let mounted = false;
 const render = (nextOpened: boolean, onClose: () => void) => {
   actSync(() => {
@@ -79,7 +75,6 @@ describe("useCloseWatcher", () => {
     render(false, onClose);
     expect(FakeCloseWatcher.instances).toHaveLength(1);
     expect(FakeCloseWatcher.instances[0].destroyed).toBe(true);
-    // 開き直すと新しく作る
     render(true, onClose);
     expect(FakeCloseWatcher.instances).toHaveLength(2);
     expect(FakeCloseWatcher.instances[1].destroyed).toBe(false);

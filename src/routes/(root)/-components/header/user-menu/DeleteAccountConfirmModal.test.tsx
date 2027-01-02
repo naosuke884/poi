@@ -32,9 +32,7 @@ describe("DeleteAccountConfirmModal", () => {
   it("見出しが無くてもダイアログに名前がある (issue #123)", () => {
     const dialog = document.querySelector("dialog[open]");
     expect(dialog?.getAttribute("aria-label")).toBe("アカウント削除の確認");
-    // 見た目は見出し無しのまま
     expect(dialog?.querySelector("h2")).toBeNull();
-    // 本文は説明として読み上げられる
     const describedBy = dialog?.getAttribute("aria-describedby");
     expect(describedBy && document.getElementById(describedBy)?.textContent).toMatch(
       /アカウントを削除しますか/,

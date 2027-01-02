@@ -7,32 +7,22 @@ import classes from "./Modal.module.css";
 
 type ModalProps = {
   opened: boolean;
-  /** Esc / 背景のクリック / × / 戻る操作で呼ぶ。何度呼ばれてもよいもの (開閉 state を false にするだけ) にする */
+  // 開閉を切り替える関数を渡さないのは、Esc では <dialog> の close と CloseWatcher の両方から呼ばれることがあるため
   onClose: () => void;
   children: JSX.Element;
 } & (
   | {
-      /** 見出し (ダイアログの名前にもなる)。右に × (閉じる) を出す */
       title: string;
       "aria-label"?: never;
     }
   | {
-      /** 見出しを出さないときの名前 (確認ダイアログなど)。× も出さない */
       "aria-label": string;
       title?: never;
     }
 );
 
-/**
- * 中央に出すモーダル。<dialog> を showModal() で開くので、フォーカスの閉じ込め・Esc・背後の操作の無効化は
- * ブラウザに任せる。開いたときのフォーカスは [data-autofocus] の要素、無ければブラウザの既定 (最初の操作できる要素)。
- * 閉じるとフォーカスは開いたときの要素 (メニューのボタンなど) に戻る (これもブラウザが行う)。
- *
- * 閉じている間は何も描かない (中身の状態を開くたびに作り直す)
- */
 export function Modal(props: ModalProps) {
-  // Android の戻る操作でもモーダルだけを閉じる。<dialog> 自体も Chromium では戻る操作で閉じるが、
-  // 呼び出し側の onClose を確実に通すため (と閉じる手段を 1 か所に揃えるため) 残す。両方から呼ばれても onClose は冪等
+  // Chromium では <dialog> も戻る操作で閉じるが、これを外さないのは、呼び出し側の onClose を確実に通すため
   useCloseWatcher(
     () => props.opened,
     () => props.onClose(),
@@ -59,17 +49,16 @@ function OpenModal(props: {
   let dialog!: HTMLDialogElement;
   const titleId = createUniqueId();
   const bodyId = createUniqueId();
-  // 閉じたのがこちらの close() (opened が false になって消えるとき) なら、close イベントで onClose を呼び直さない
-  // (close イベントは消えた後に届き、要素に直に付けた onClose はそのときも呼ばれる)
+  // close イベントだけで見分けないのは、こちらの close() の分も消えた後に届き、要素に直に付けた onClose が呼ばれるため
   let closingByProp = false;
-  // 背景を押し始めた場所。中身で押してから背景まで引きずった (文字の選択など) ときの click では閉じない
+  // click だけで背景か決めないのは、中身で押してから背景まで引きずった (文字の選択など) ときにも閉じるため
   let pressedBackdrop = false;
 
   onSettled(() => {
     const unlockScroll = lockScroll();
     dialog.showModal();
     dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    // 消える前に閉じる。開いたまま DOM から外すと、開く前の要素にフォーカスが戻らない
+    // 開いたまま DOM から外さないのは、開く前の要素にフォーカスが戻らないため
     return () => {
       closingByProp = true;
       dialog.close();
@@ -79,7 +68,7 @@ function OpenModal(props: {
 
   const isBackdrop = (event: MouseEvent) => {
     if (event.target !== dialog) return false;
-    // 背景 (::backdrop) を押すと target は dialog 自身になる。ダイアログの余白やスクロールバーでも同じなので、位置で分ける
+    // target だけで決めないのは、背景 (::backdrop) だけでなくダイアログの余白やスクロールバーでも dialog 自身になるため
     const r = dialog.getBoundingClientRect();
     return (
       event.clientX < r.left ||
@@ -90,7 +79,7 @@ function OpenModal(props: {
   };
 
   return (
-    // 背景のクリックで閉じるのはポインターだけの近道で、キーボードでは Esc (ブラウザが閉じる) と × が同じ役目を持つ
+    // キーの操作を付けないのは、キーボードでは Esc と × が背景のクリックと同じ役目を持つため
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={dialog}
@@ -98,8 +87,7 @@ function OpenModal(props: {
       aria-labelledby={props.title ? titleId : undefined}
       aria-label={props["aria-label"]}
       aria-describedby={bodyId}
-      // Esc などブラウザが閉じたとき。開閉の state をこちらに合わせる
-      // close イベントは後から (非同期に) 届くので、もう開き直している (open) ときは前の close の分として無視する
+      // open のときも onClose を呼ぶと、後から (非同期に) 届いた前の close の分で、開き直したものを閉じてしまう
       onClose={(event) => {
         if (closingByProp || event.currentTarget.open) return;
         props.onClose();
@@ -114,7 +102,7 @@ function OpenModal(props: {
     >
       <Show when={props.title}>
         {(title) => (
-          // header 要素にしない: ページのヘッダーと並ぶ 2 つ目の banner ランドマークとみなされる
+          // header 要素にしないのは、ページのヘッダーと並ぶ 2 つ目の banner ランドマークとみなされるため
           <div class={classes.header}>
             <h2 id={titleId} class={classes.title}>
               {title()}
@@ -145,10 +133,9 @@ function OpenModal(props: {
 }
 
 /**
- * 開いている間は後ろのページをスクロールさせない。<dialog> は背後を操作できなくするだけで、
- * ホイールやタッチのスクロールは後ろのページに届く。
- * スクロールバーがあったときだけその幅を残す (消すと本文が横にずれる)。CSS の scrollbar-gutter: stable を常に付けないのは、
- * スクロールバーの無い短いページでも幅を空けてしまい、開くたびに本文がずれるため
+ * <dialog> に任せないのは、<dialog> は背後を操作できなくするだけで、ホイールやタッチのスクロールは後ろのページに届くため。
+ * CSS の scrollbar-gutter: stable を常に付けないのは、スクロールバーの無い短いページでも幅を空けてしまい、
+ * 開くたびに本文がずれるため
  */
 function lockScroll() {
   const html = document.documentElement;

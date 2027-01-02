@@ -6,9 +6,7 @@ import { readCachedUser, writeCachedUser } from "@/lib/session-cache";
 
 type Reply = "ok" | "error" | "offline";
 
-// 認証サーバー (Better Auth。プロセスの外にあるので、ここだけ偽物にする)。この端末のセッション
-// (cookie に載っているもの) と今のセッション、残っているユーザーを持つ。endpoint ごとの返し方 (reply) を変えると、
-// サーバが断った・通信できなかった場合を作れる
+// 認証サーバー (Better Auth) を本物にしないのは、プロセスの外にあるため
 const server = vi.hoisted(() => ({
   sessions: [] as { token: string; userId: string }[],
   activeToken: null as string | null,
@@ -34,7 +32,6 @@ vi.mock("@/lib/auth-client", () => {
       multiSession: {
         setActive: ({ sessionToken }: { sessionToken: string }) =>
           respond("setActive", () => {
-            // 期限切れなどで端末に残っていないセッションには切り替えられない
             if (!server.sessions.some((s) => s.token === sessionToken)) return { status: 401 };
             server.activeToken = sessionToken;
             return null;
@@ -95,7 +92,6 @@ afterEach(() => {
   unmount();
 });
 
-// この端末に残るオフライン閲覧用のキャッシュ (ログイン中のユーザーと、2 アカウント分の板) を置く
 function seedOfflineCaches() {
   writeCachedUser({ id: "me", name: "自分" });
   localStorage.setItem(boardCacheKey("me"), JSON.stringify({ sections: [] }));
@@ -169,7 +165,6 @@ describe("useAccountActions", () => {
     expect(server.users).toEqual(["other"]);
     expect(readCachedUser()).toBeNull();
     expect(hasBoardCache("me")).toBe(false);
-    // 同じ端末でログインしている他のアカウントの板は残す
     expect(hasBoardCache("other")).toBe(true);
   });
 });

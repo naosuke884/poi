@@ -11,33 +11,21 @@ import list from "./InstallGuideModal.module.css";
 import classes from "./modal-content.module.css";
 
 /**
- * メニューの「ホーム画面に追加」(PWA のインストール導線)。
- *
- * 出すのはタッチ端末 (= スマホ / タブレット) で、まだホーム画面から開かれていないときだけ。
- * PC はヘッダーが狭くないしブラウザのアドレスバーにインストールボタンが出るので対象外。
- *
- * Chromium 系は beforeinstallprompt を受け取れているのでブラウザのインストールダイアログを出す。
- * iOS の Safari にはその API が無いため、共有メニューからの手順を Modal で案内する。
- *
- * メニューは閉じると中身ごとアンマウントされる (中に置いた Modal も一緒に消える) ので、
- * メニューの項目と Modal は別々に置けるよう、状態はこのフックが持ち、Modal はメニューの外に描く。
+ * PC に出さないのは、ヘッダーが狭くないし、ブラウザのアドレスバーにインストールボタンが出るため。
+ * 状態をメニューの項目に持たせないのは、メニューは閉じると中身ごとアンマウントされ、Modal も一緒に消えるため
  */
 export function useInstallApp() {
-  // ホバーできない粗いポインタ = スマホ / タブレット。メニューを開く前から値が要るので、最初の描画から実際の値を使う
   const touch = useMediaQuery("(hover: none) and (pointer: coarse)");
   const installState = useInstallState();
   const [guideOpened, setGuideOpened] = createSignal(false);
 
   return {
-    /** メニューに項目を出すか */
     available: () => touch() && !installState().installed,
     start: () => {
       void promptInstall().then((prompted) => {
-        // ブラウザのダイアログを出せない (iOS など) ときは手順を案内する
         if (!prompted) setGuideOpened(true);
       });
     },
-    /** InstallGuideModal の opened / onClose に渡す */
     guide: { opened: guideOpened, onClose: () => setGuideOpened(false) },
   };
 }

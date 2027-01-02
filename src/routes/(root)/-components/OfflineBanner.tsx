@@ -8,14 +8,9 @@ import { useOnBackOnline, useOnline } from "../-lib/use-online";
 import classes from "./OfflineBanner.module.css";
 
 /**
- * navigator.onLine が false の間、ヘッダー下に「オフラインです」バナーを出す。
- * オフライン → オンラインに戻ったら revalidate() で表示中のページのデータを取り直し、
- * キャッシュから表示していた板を最新のデータで置き換える (キャッシュもその時点で上書きされる)。
- * 未保存分の再送は Board 側が online イベントで行う。
- *
- * ライブリージョンは中身と同時に挿入されると読み上げられないことが多いので、role="status" の入れ物は
- * 常にマウントしておき、中の Alert だけを出し入れする (#126)。オフラインは急ぎの知らせではないので
- * 割り込む alert にはしない。Alert の既定の role="alert" は入れ物と二重になるので、名前付きの note にする
+ * role="status" の入れ物を Alert と一緒に出し入れしないのは、中身と同時に挿入されたライブリージョンは
+ * 読み上げられないことが多いため (#126)。割り込む alert にしないのは、オフラインは急ぎの知らせではないため。
+ * Alert の既定の role="alert" のままにしないのは、入れ物と二重になるため
  */
 export function OfflineBanner() {
   const online = useOnline();

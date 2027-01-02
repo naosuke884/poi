@@ -1,12 +1,9 @@
-/* ユーザーメニューから開くモーダルの中身の並び */
-
 .stack {
   display: flex;
   flex-direction: column;
   gap: var(--poi-space-md);
 }
 
-/* 本文。<p> の既定の余白は消し、間隔は .stack の gap で決める */
 .text {
   margin: 0;
   font-size: var(--poi-font-size-sm);
@@ -23,7 +20,6 @@
   color: var(--poi-color-danger);
 }
 
-/* ボタンの列。狭い画面では折り返す */
 .actions {
   display: flex;
   flex-wrap: wrap;

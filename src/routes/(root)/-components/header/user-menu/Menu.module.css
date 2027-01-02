@@ -1,8 +1,3 @@
-/*
- * ボタンと項目の一覧 (Menu.tsx)
- */
-
-/* 一覧の位置の基準 (ボタンの下に置く) */
 .root {
   --menu-border: var(--poi-color-menu-border);
   --menu-item-hover: var(--poi-color-menu-hover);
@@ -12,7 +7,6 @@
   display: flex;
 }
 
-/* ボタンの既定の見た目 (枠・面・余白) を消す */
 .trigger {
   display: block;
   padding: 0;
@@ -28,12 +22,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* メニューボタンの中身 (アイコンや名前) にポインターを当てさせない。
-   pointer-events は継承されないので、子孫もまとめて消す。
-   Safari は、子要素のあるボタンをタップしたあと別の要素へ focus() すると
-   :focus-visible を付けてしまう (WebKit 241408)。タップがボタン自身に当たれば、この誤判定は起きない。
-   メニューは開いたとき最初の項目へフォーカスを移すので、誤判定のままだと
-   「アカウントを追加」が選ばれたように見える (HAY-15) */
+/* 中身にポインターを当てさせたままにしないのは、Safari は子要素のあるボタンをタップしたあとの focus() に
+   :focus-visible を付け (WebKit 241408)、開いたメニューの最初の項目が選ばれたように見えるため (HAY-15) */
 .triggerContent,
 .triggerContent * {
   pointer-events: none;
@@ -46,7 +36,6 @@
   gap: var(--poi-space-xs);
 }
 
-/* ボタンの下 8px、ボタンの中央に揃えて置く。はみ出す分は Menu.tsx が --menu-shift で横にずらす */
 .dropdown {
   position: absolute;
   top: calc(100% + 8px);
@@ -60,7 +49,6 @@
   border-radius: var(--poi-radius-md);
   background: var(--poi-color-surface);
   box-shadow: var(--poi-shadow-md);
-  /* ヘッダーの文字の指定を受け継がない */
   font-size: var(--poi-font-size-md);
   line-height: var(--poi-line-height);
 }
@@ -69,7 +57,6 @@
   outline: none;
 }
 
-/* 開くときに薄く出す。動きを減らす設定では出すだけにする */
 @media (prefers-reduced-motion: no-preference) {
   .dropdown {
     transition: opacity 150ms ease;
@@ -94,7 +81,6 @@
   border-top: 1px solid var(--menu-border);
 }
 
-/* 項目。<button> と <a> の既定の見た目を消して揃える */
 .item {
   --item-hover: var(--menu-item-hover);
 
@@ -118,13 +104,13 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 赤の文字はコントラストを確保した --poi-color-danger にする (明るい赤の --poi-color-danger-accent は白地で 3.3 しかない) */
+/* 明るい赤の --poi-color-danger-accent にしないのは、白地でコントラストが 3.3 しかないため */
 .danger {
   --item-hover: var(--menu-danger-hover);
   color: var(--poi-color-danger);
 }
 
-/* ホバーとフォーカスの面。:where で詳細度を下げ、下の .flat で打ち消せるようにする */
+/* :where を外さないのは、詳細度が上がって .flat で打ち消せなくなるため */
 .item:where(:hover, :focus):where(:not(:disabled)) {
   background-color: var(--item-hover);
 }
@@ -142,25 +128,18 @@
   margin-inline-end: var(--poi-space-xs);
 }
 
-/* 名前やメールを省略 (…) できるよう、幅を縮められるようにする */
 .itemLabel {
   flex: 1;
   min-width: 0;
 }
 
-/* 上の回避が効かないとき (ホーム画面から開いた直後の iPhone など) でも、
-   ポインターで開いたあいだは項目の背景と輪郭を出さない。
-   :focus-visible では判定しない。Safari がタップなのに :focus-visible を付けるため。
-   .flat はポインターで開いたあいだだけ付き、キーで項目を動かし始めたら外れる */
+/* :focus-visible で判定しないのは、Safari がタップなのに :focus-visible を付けるため */
 .flat .item:focus:not(:hover) {
   background-color: transparent;
-  /* global.css の :focus-visible の輪郭。上と同じ誤判定で出る */
   outline: none;
 }
 
-/* タッチではタップのあと :hover が残ることがある。マウスが無いときだけ、
-   ポインターで開いた直後の hover 背景も強調と見なして消す。
-   実マウスが項目に乗った hover は (hover: hover) のまま残す */
+/* (hover: none) に限るのは、実マウスが項目に乗った hover まで消さないため */
 @media (hover: none) {
   .flat .item:is(:hover, :focus) {
     background-color: transparent;

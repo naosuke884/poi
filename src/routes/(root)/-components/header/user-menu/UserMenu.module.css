@@ -1,4 +1,4 @@
-/* ボタン・実行中の印を横に並べる (折り返すとヘッダーの 56px からはみ出す) */
+/* 折り返させないのは、ヘッダーの 56px からはみ出すため */
 .root {
   display: flex;
   flex-wrap: nowrap;
@@ -6,13 +6,11 @@
   gap: var(--poi-space-xs);
 }
 
-/* セッションを取得している間の仮の面 (ボタンと同じくらいの大きさ) */
 .skeleton {
   width: 100px;
   height: 2rem;
 }
 
-/* ボタンの中の名前。長い名前は省略 (…) する。狭い画面 (36em 未満) ではアイコンだけにする */
 .name {
   display: block;
   max-width: 10rem;
@@ -29,7 +27,6 @@
   }
 }
 
-/* 他アカウントの名前とメール。メニューの幅に収まらない分は省略 (…) する */
 .sessionName,
 .sessionEmail {
   display: block;

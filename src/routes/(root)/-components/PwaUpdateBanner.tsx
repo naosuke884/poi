@@ -7,13 +7,8 @@ import { Button } from "@/components/Button";
 import classes from "./PwaUpdateBanner.module.css";
 
 /**
- * Service Worker を登録し、新バージョンが待機状態になったら「更新があります」のバナーを出す。
- *
- * vite.config.ts は registerType: "prompt"。新しい SW はユーザーが「リロード」を押すまで待機し、
- * 旧 SW とその precache は残るので、開いたままのページが遅延読み込みするチャンクが消えることはない。
- * (autoUpdate だと新 SW が即時有効化 + 旧キャッシュ削除され、開きっぱなしの旧ページが壊れうる)
- * 「リロード」で updateServiceWorker(true) → 新 SW が skipWaiting → controllerchange でリロードされる。
- * Board の beforeunload により、未保存の変更があればリロード時に確認が出る。
+ * vite.config.ts の registerType を autoUpdate にしないのは、新 SW が即時有効化されて旧キャッシュが消え、
+ * 開きっぱなしの旧ページが遅延読み込みするチャンクを失って壊れうるため
  */
 export function PwaUpdateBanner() {
   const {
@@ -25,7 +20,7 @@ export function PwaUpdateBanner() {
 
   return (
     <Show when={needRefresh()}>
-      {/* 通知は左下に揃える。左下角は板の「削除の取り消し」通知 (Board.tsx) が使うので、その上に出す */}
+      {/* 左下角に出さないのは、板の「削除の取り消し」通知 (Board.tsx) が使うため */}
       <BottomLeftNotice raised title="更新があります" onClose={() => setNeedRefresh(false)}>
         <Button size="xs" class={classes.reload} onClick={() => void updateServiceWorker(true)}>
           リロード

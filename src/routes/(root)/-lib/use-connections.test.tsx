@@ -4,8 +4,7 @@ import { act, mount } from "@/lib/render-test";
 
 type Connection = { clientId: string; name: string | null; scopes: string[]; createdAt: string };
 
-// API の向こうのサーバー (プロセスの外にあるので、ここだけ偽物にする)。ログイン中のユーザーの接続を持つ。
-// offline にすると通信できない場合を作れる
+// API の向こうのサーバーを本物にしないのは、プロセスの外にあるため
 const server = vi.hoisted(() => ({ connections: [] as Connection[], offline: false }));
 
 vi.mock("@/lib/api", () => ({

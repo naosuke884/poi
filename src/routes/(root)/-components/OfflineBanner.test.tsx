@@ -42,16 +42,13 @@ describe("OfflineBanner", () => {
     expect(region?.textContent).toBe("");
 
     await goOnline(false);
-    // 同じ入れ物の中に出る (挿入と同時の中身は読み上げられないことが多い)
     expect(container.querySelector('[role="status"]')).toBe(region);
     expect(region?.textContent).toMatch(/オフラインです/);
-    // 入れ物の中に別のライブリージョン (Alert 既定の role="alert") を作らない
     expect(region?.querySelector('[role="alert"]')).toBeNull();
 
     await goOnline(true);
     expect(container.querySelector('[role="status"]')).toBe(region);
     expect(region?.textContent).toBe("");
-    // オンラインに戻ったら、表示中のページのデータを 1 回取り直す
     expect(router.state.loads).toBe(1);
   });
 });
