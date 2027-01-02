@@ -23,7 +23,6 @@ const section = (key: string, content: string, tagId: string | null = null): Edi
   expiresAt: null,
 });
 
-/** 登録済みのタグ (id) */
 const registered = new Set(["shop", "home"]);
 const shopping: TagFilter = { kind: "tag", tagId: "shop" };
 

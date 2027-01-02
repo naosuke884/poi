@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { dayLeft, pinDay, pinUntil, shelfFirst, tomorrowPinUntil } from "./pin";
 
-// 端末の暦の時刻 (テストを動かす環境のタイムゾーンによらないよう、ローカル時刻で作る)
+// UTC で作らないのは、テストを動かす環境のタイムゾーンによらず端末の暦の時刻にするため
 const at = (hour: number, minute = 0, day = 29) => new Date(2026, 11, day, hour, minute).getTime();
 
 describe("pinUntil", () => {

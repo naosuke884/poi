@@ -6,8 +6,6 @@ import { act, createTestRouter, mount } from "@/lib/render-test";
 type Res = { ok: boolean; status: number; json: () => Promise<unknown> };
 type User = { id: string; name: string; email: string; image: string | null };
 
-// API と Better Auth の向こうのサーバー (プロセスの外にあるので、ここだけ偽物にする)。
-// ログイン中のセッションとその人の板を持つ。onBoardGet は板の GET が届いてから答えるまでに起きたこと
 const server = vi.hoisted(() => ({
   session: null as { user: User } | null,
   onBoardGet: undefined as (() => void) | undefined,
@@ -42,7 +40,6 @@ let router: ReturnType<typeof createTestRouter>;
 let container: HTMLElement;
 let unmount = () => {};
 
-/** /board を開いて板のページを描き、データの取得が済むまで待つ */
 async function open() {
   router = createTestRouter("/board");
   await act(async () => {
@@ -58,7 +55,6 @@ async function open() {
 }
 
 beforeAll(() => {
-  // jsdom に無い API の最小限のスタブ (ログイン済みのときに描く本物の Board と CodeMirror が使う)
   window.matchMedia ??= ((query: string) => ({
     matches: false,
     media: query,
@@ -96,12 +92,10 @@ describe("板のページ (/board)", () => {
     server.session = null;
     await open();
     expect(router.path()).toBe("/");
-    // 残っているとランディングがまた板へ転送してしまう
     expect(readCachedUser()).toBeNull();
   });
 
   it("板の取得中にセッションが切れた (401) ときも、ランディング (/) へ移る", async () => {
-    // ログイン状態を確かめた後、板の GET の間にセッションが切れた
     server.onBoardGet = () => {
       server.session = null;
     };

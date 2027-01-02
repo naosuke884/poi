@@ -4,12 +4,8 @@ import { act, mount } from "@/lib/render-test";
 
 import { useTopLayerPanel } from "./use-top-layer-panel";
 
-// ソフトキーボードは visual viewport の高さを変えて真似る。スクロールは位置の基準 (親) の
-// getBoundingClientRect をずらしてから scroll を飛ばす
-
 const INNER_HEIGHT = 800;
 const CLIENT_WIDTH = 400;
-/** 位置の基準 (親) の左端・幅・高さ */
 const ANCHOR_LEFT = 20;
 const ANCHOR_WIDTH = 300;
 const ANCHOR_HEIGHT = 30;
@@ -17,7 +13,6 @@ const ANCHOR_HEIGHT = 30;
 class FakeVisualViewport extends EventTarget {
   height = INNER_HEIGHT;
   offsetTop = 0;
-  /** 画面下端から hidden px がキーボードで隠れた状態にして resize を飛ばす */
   openKeyboard(hidden: number) {
     this.height = INNER_HEIGHT - hidden;
     this.dispatchEvent(new Event("resize"));
@@ -27,7 +22,6 @@ class FakeVisualViewport extends EventTarget {
 let vv: FakeVisualViewport;
 let container: HTMLElement;
 let unmount = () => {};
-/** 位置の基準 (親) の上端の、画面の上端からの位置 */
 let anchorTop: number;
 
 function Panel() {
@@ -81,10 +75,8 @@ describe("useTopLayerPanel", () => {
   it("下に場所があれば、親の右端にそろえて親の下に開き、画面の下端までの高さを渡す", async () => {
     await render(70);
     expect(panel().dataset.placement).toBe("bottom");
-    // 親の右端 320 から画面の右端 400 まで
     expect(variable("--panel-right")).toBe("80px");
     expect(variable("--panel-width")).toBe("300px");
-    // 親の下端 100 から 4px 空けて開き、画面の下端から 8px 空ける
     expect(variable("--panel-top")).toBe("104px");
     expect(variable("--panel-space")).toBe("688px");
   });
@@ -92,7 +84,6 @@ describe("useTopLayerPanel", () => {
   it("下が狭く、上の方が広ければ上に開く", async () => {
     await render(600);
     expect(panel().dataset.placement).toBe("top");
-    // 親の上端 600 の 4px 上に下端を置き、画面の上端から 8px 空ける
     expect(variable("--panel-bottom")).toBe("204px");
     expect(variable("--panel-space")).toBe("588px");
   });
@@ -117,7 +108,6 @@ describe("useTopLayerPanel", () => {
     await render(300);
     expect(panel().dataset.placement).toBe("bottom");
     await act(async () => vv.openKeyboard(300));
-    // 見えている範囲は 0〜500。親の下は 500 - 330 - 12 = 158px しか無い
     expect(panel().dataset.placement).toBe("top");
     expect(variable("--panel-space")).toBe("288px");
   });

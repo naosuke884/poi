@@ -1,6 +1,3 @@
-/**
- * ボタンの onMouseDown に渡すと、押しても編集中のエディタ (SectionEditor) からフォーカスが外れない。
- * blur するとエディタが Markdown 表示に切り替わってレイアウトが動き、クリックが押したボタンから外れてしまうため、
- * 板と一緒に使うボタン (ヘッダー・カードの上の行・右下の追加ボタンなど) には付けておく
- */
+// 押したボタンにフォーカスを移さないのは、編集中のエディタ (SectionEditor) が blur すると Markdown 表示に切り替わって
+// レイアウトが動き、クリックが押したボタンから外れるため
 export const keepEditorFocus = (e: { preventDefault(): void }) => e.preventDefault();

@@ -64,7 +64,6 @@ When a fix touches a component or route, first ask whether the decision belongs 
 Replace `@/lib/api` / `@/lib/auth-client` at the module the code imports, with an in-memory server that holds data and answers like the real one. The exemplar is `board-loader.test.ts`:
 
 ```ts
-// ログイン中のセッションとその人の板を持つサーバー (プロセスの外にあるので、ここだけ偽物にする)
 const server = vi.hoisted(() => ({
   session: null as { user: User } | null,
   board: { sections: [] as Section[], revision: null as string | null },

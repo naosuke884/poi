@@ -2,18 +2,14 @@ import { type Accessor, createSignal, onSettled } from "solid-js";
 
 import { loadLinkPreview, settledLinkPreview } from "./link-preview";
 
-/**
- * リンクの行き先のページの題名。url が null なら取りに行かない。取れるまでと取れなかったときは null。
- * el が画面に近づいてから取りに行く (開いただけで、板じゅうのリンクを取りに行かないように)。
- * url はリンクを描いた時点のものだけを見る (url を追って取り直さない): 本文が変わるとリンクは作り直されるので、
- * 同じリンクの url が後から変わることはない
- */
+// 描いてすぐではなく el が画面に近づいてから取りに行くのは、開いただけで板じゅうのリンクを取りに行かないため。
+// url を追って取り直さないのは、本文が変わるとリンクは作り直され、同じリンクの url が後から変わることはないため
 export function useLinkTitle(
   url: Accessor<string | null>,
   el: Accessor<HTMLElement | undefined>,
 ): Accessor<string | null> {
-  // 題名そのものは取り終えたプレビュー (settledLinkPreview) から読む (URL ごとに持つので、URL が変わった直後に
-  // 前の URL の題名を出さない)。ここでは取り終えたときに読み直させるだけ
+  // 題名をこのフックのシグナルに持たず settledLinkPreview から読むのは、URL ごとに持つので、URL が変わった直後に
+  // 前の URL の題名を出さないため
   const [version, loaded] = createSignal(0);
   onSettled(() => {
     const u = url();
@@ -24,7 +20,6 @@ export function useLinkTitle(
         if (alive) loaded((n) => n + 1);
       });
     const target = el();
-    // IntersectionObserver の無い環境 (テストの jsdom など) では、すぐ取りに行く
     if (!target || typeof IntersectionObserver === "undefined") {
       load();
       return () => {
@@ -37,7 +32,7 @@ export function useLinkTitle(
         observer.disconnect();
         load();
       },
-      // 画面に入る少し前から取りに行く (スクロールして見えたときには置き換わっているように)
+      // 画面に入ってからにしないのは、スクロールして見えたときには置き換わっているようにするため
       { rootMargin: "200px 0px" },
     );
     observer.observe(target);

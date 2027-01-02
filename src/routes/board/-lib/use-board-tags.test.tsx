@@ -4,16 +4,11 @@ import { act, actSync, createTestRouter, mount as mountUi } from "@/lib/render-t
 
 import type { Tag } from "./data/tags";
 
-// 板の登録済みのタグ (useBoardTags) を、/api/tags の偽物のサーバ (プロセスの外なので、ここだけ偽物にする) に対して確かめる。
-// サーバは登録済みのタグを持ち、本物と同じく、登録はアイコンを選んでから (gate を待ってから) 書き、名前の変更と
-// 削除はすぐ書く。返事は書いた時点の一覧で、gate を渡すとその返事をそこまで遅らせられる
 const server = vi.hoisted(() => ({
   tags: [] as { id: string; name: string; icon: "home" }[],
   seq: 0,
-  /** 次の要求 (の書き込みか返事) を待たせる */
   gate: null as Promise<void> | null,
 }));
-/** 次に届く要求を止めておき、それを進める関数を返す */
 function holdNext(): () => Promise<void> {
   let release!: () => void;
   server.gate = new Promise<void>((resolve) => (release = resolve));
@@ -39,7 +34,6 @@ vi.mock("@/lib/api", () => ({
         return reply(body);
       },
       $post: async ({ json }: { json: { name: string } }) => {
-        // アイコンを選ぶ間待ってから書く (本物と同じ)
         await takeGate();
         if (!server.tags.some((t) => t.name === json.name)) {
           server.tags = [...server.tags, { id: `t${++server.seq}`, name: json.name, icon: "home" }];
@@ -79,9 +73,8 @@ function Probe(props: { initial: Tag[]; userId: string; readOnly: boolean }) {
 }
 
 let unmount = () => {};
-// 開き直しても URL (クエリ) が残るよう、テストの間は同じルーターで描く
+// 開き直すたびにルーターを作らないのは、開き直しても URL (クエリ) が残るようにするため
 let router: ReturnType<typeof createTestRouter>;
-/** userId の板として、initial の一覧から始める (前に描いたものは外す) */
 function open(initial: Tag[], readOnly = false, userId = "u") {
   unmount();
   ({ unmount } = mountUi(() => (
@@ -105,14 +98,12 @@ afterEach(() => {
   unmount = () => {};
 });
 
-/** サーバに names のタグを登録した状態で、その一覧から始める */
 async function mount(names: string[] = [], { readOnly = false } = {}) {
   server.tags = names.map((name) => ({ id: `t${++server.seq}`, name, icon: "home" }));
   await open(server.tags, readOnly);
 }
 const names = () => hook.tags().map((t) => t.name);
 const idOf = (name: string) => server.tags.find((t) => t.name === name)!.id;
-/** 終わるのを待たずに始める (返事を待たせている間に別の操作をするため) */
 const start = <T,>(run: () => Promise<T>) => {
   let done!: Promise<T>;
   actSync(() => {
@@ -155,7 +146,6 @@ describe("useBoardTags", () => {
     await act(() => hook.rename(hook.tags()[0]!, "作業"));
     actSync(() => void hook.setFetched(stale, requestedAt));
     expect(names()).toEqual(["作業"]);
-    // 変えた後に取りに行った一覧は使う (別の端末での登録)
     actSync(
       () =>
         void hook.setFetched(
@@ -168,7 +158,6 @@ describe("useBoardTags", () => {
 
   it("重なった変更の返事は届いた順に使い、全部の返事が届いたら一覧を取り直してサーバと同じにする", async () => {
     await mount(["家"]);
-    // 登録はアイコンを選ぶ間待つ。その間に「家」の登録を消す (先に書かれるが、返事は遅れて届く)
     const commit = holdNext();
     const registering = start(() => hook.register("旅行"));
     const deleteReply = holdNext();
@@ -176,7 +165,6 @@ describe("useBoardTags", () => {
     await commit();
     await registering;
     expect(names()).toEqual(["旅行"]);
-    // 遅れて届いた削除の返事は、登録が書かれる前の一覧 (空)。それも使うが、取り直して戻す
     await deleteReply();
     await deleting;
     await act(async () => {
@@ -191,7 +179,6 @@ describe("useBoardTags", () => {
     expect(router.path()).toBe(`/board?tag=${idOf("家")}`);
     actSync(() => hook.setFilter({ kind: "untagged" }));
     expect(router.path()).toBe("/board?tag=none");
-    // 履歴に積んでいないので、戻っても絞り込みを遡らない
     actSync(() => router.back());
     expect(router.path()).toBe("/board?tag=none");
     actSync(() => hook.setFilter({ kind: "all" }));
@@ -257,12 +244,10 @@ describe("useBoardTags", () => {
 
   it("重なった変更の途中で、絞り込んでいるタグの無い古い一覧が届いても、絞り込みを消さない", async () => {
     await mount(["家"]);
-    // 「旅行」の登録の返事が届いてそれで絞り込んだ後に、その登録より前の一覧 (名前の変更の返事) が遅れて届く
     const renameReply = holdNext();
     const renaming = start(() => hook.rename(hook.tags()[0]!, "住まい"));
     await act(() => hook.register("旅行"));
     actSync(() => hook.setFilter({ kind: "tag", tagId: idOf("旅行") }));
-    // 名前の変更は登録より前に書かれたので、その返事の一覧に「旅行」は無い。それが届いて一覧を取り直している間
     const listed = holdNext();
     await renameReply();
     await renaming;
@@ -277,7 +262,6 @@ describe("useBoardTags", () => {
     const trip = { id: "t-trip", name: "旅行", icon: "home" as const };
     await open([home, trip], false);
     actSync(() => hook.setFilter({ kind: "tag", tagId: "t-trip" }));
-    // キャッシュの一覧は「旅行」を登録する前のもの
     await open([home], true);
     expect(hook.filter()).toEqual({ kind: "all" });
     await open([home, trip], false);
@@ -288,7 +272,6 @@ describe("useBoardTags", () => {
     await mount(["家", "仕事"]);
     const work = idOf("仕事");
     const requestedAt = performance.now();
-    // 取りに行った板の一覧: 「仕事」はその前に別の場所で消された。その後にこの画面で「旅行」を作った
     const snapshot = server.tags.filter((t) => t.id !== work);
     await act(() => hook.register("旅行"));
     expect([...hook.registeredAsOf(snapshot, requestedAt)].sort()).toEqual(
@@ -309,7 +292,7 @@ describe("useBoardTags", () => {
     actSync(() => hook.setFilter({ kind: "untagged" }));
     let shown: boolean | undefined;
     let name: string | undefined;
-    // act の中では描き直さない: 返事を受けた直後 (ブラウザでも描き直す前) の答えを見る
+    // act の外で見ないのは、act の中では描き直さず、返事を受けた直後 (ブラウザでも描き直す前) の答えを見るため
     await act(async () => {
       const list = await hook.register("旅行");
       const id = list.find((t) => t.name === "旅行")!.id;
