@@ -4,16 +4,15 @@ import { expect } from "e2e";
 
 import { boardTest, type SeedSection, WORK } from "./board-api";
 
-// スクロール位置とフォーカスの移り方。ルーターに任せている所 (「戻る」での高さの復元など) も含めて、実際のブラウザで確かめる。
 // 高さを確かめる前には、そのページが本当にスクロールしていることも確かめる (スクロールできない短いページでは、
 // 先頭に戻す処理が無くても高さは 0 のままで、何も確かめずに通ってしまう)
 
-/** テストの browser fixture のうち使う所 (@e2e-dev/web は fixture の型を export しない) */
+/** @e2e-dev/web が fixture の型を export しないので、使う所だけを書く */
 type Page = { evaluate(expression: string): Promise<unknown> };
 
 /**
- * ページの中で式を評価し、数として返す。式は関数ではなく文字列で渡す: テストの tsconfig (tsconfig.node.json) は
- * DOM の型を読まないので、関数で書くと window や document が型検査を通らない
+ * 式を関数でなく文字列で渡すのは、テストの tsconfig (tsconfig.node.json) が DOM の型を読まず、
+ * 関数で書くと window や document が型検査を通らないため
  */
 const measure = async (browser: Page, expression: string) =>
   Number(await browser.evaluate(expression));
@@ -23,7 +22,6 @@ const scrollY = (browser: Page) => measure(browser, "Math.round(window.scrollY)"
 const maxScrollY = (browser: Page) =>
   measure(browser, "document.documentElement.scrollHeight - window.innerHeight");
 
-/** top (px。省くと下端) までスクロールし、その位置を返す */
 async function scrollDown(browser: Page, top = Number.MAX_SAFE_INTEGER): Promise<number> {
   await browser.evaluate(`window.scrollTo({ top: ${top}, behavior: "instant" })`);
   const y = await scrollY(browser);
@@ -40,7 +38,6 @@ function tallBoard(count: number, tagId: (i: number) => string | null = () => nu
 
 const h1 = (screen: Screen, name: string) => screen.getByRole("heading", name, { level: 1 });
 
-/** ヘッダーのユーザーメニューから利用規約へ移る (アプリの中の移動) */
 async function openTermsFromMenu(screen: Screen) {
   await screen.getByRole("button", "E2E Agent").tap();
   await screen.getByRole("menuitem", "利用規約").tap();
@@ -59,8 +56,6 @@ describe("スクロール位置とフォーカス", { session: "user" }, () => {
       await expect(h1(screen, "使い方とよくある質問")).toBeVisible();
       await scrollDown(browser);
 
-      // ロゴでトップへ移ると、ログイン済みなので板へ移る。この移動ではルーターも先頭へ送るので、
-      // BoardView の先頭へ戻す処理が無くても通る (このテストが押さえるのは、どちらかが先頭へ送ること)
       await screen.getByRole("link", "poi").tap();
       await expect(browser).toHaveURL("/board");
       await expect(screen.getByText("メモ 30")).toBeAttached();
@@ -165,7 +160,6 @@ describe("スクロール位置とフォーカス", { session: "user" }, () => {
         browser,
         "Math.round(document.querySelector('a[href=\"#main\"]').getBoundingClientRect().bottom)",
       );
-    // Tab の前は画面の外にある
     expect(await skipLinkBottom()).toBeLessThanOrEqual(0);
 
     await browser.keyboard.press("Tab");

@@ -4,17 +4,15 @@ import { expect } from "e2e";
 
 import { boardTest } from "./board-api";
 
-// 本番ビルドを vp preview (本物の Worker とローカル D1) で動かして見る (e2e.production.config.ts、npm run test:production)。
 // 単体テストは API を偽物にしているので、画面で書いたものが Worker を通って D1 に残るかはここでしか確かめられない。
 // e2e の型にはブラウザの DOM が無いので、ページ内で動かす処理は文字列で渡す
 
-// public/_headers の CSP (HAY-36)。ここが変わったらテストも合わせて直す
 const CSP =
   "script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
 /**
- * ページで起きた CSP 違反を集める。違反した読み込みや実行はブラウザが止めるだけで、画面は黙って壊れるので、
- * 何も描かれないことを見るより違反そのものを見る。ページを開く前に呼ぶ
+ * 違反した読み込みや実行はブラウザが止めるだけで、画面は黙って壊れるので、
+ * 何も描かれないことを見るより違反そのものを見る
  */
 async function collectCspViolations(browser: Browser) {
   await browser.addInitScript(`
@@ -26,7 +24,7 @@ async function collectCspViolations(browser: Browser) {
   return () => browser.evaluate<string[]>("window.__cspViolations");
 }
 
-/** path を開き、その HTML の応答に付いていた CSP を返す (e2e の app.open は応答を返さないので、開く前から待つ) */
+/** e2e の app.open は応答を返さないので、開く前から応答を待つ */
 async function openAndReadCsp(app: App, browser: Browser, path: string) {
   const url = new URL(path, app.baseUrl).href;
   const response = browser.waitForResponse((r) => r.url === url);
@@ -35,7 +33,6 @@ async function openAndReadCsp(app: App, browser: Browser, path: string) {
 }
 
 describe("本番ビルド", { tags: ["production"] }, () => {
-  // ビルド時に HTML にするページ
   for (const path of ["/", "/docs/guide", "/terms", "/privacy", "/no-such-page"]) {
     test(`${path} は CSP を強制した本番ビルドで違反なく表示される`, async ({ app, browser }) => {
       const violations = await collectCspViolations(browser);
@@ -47,8 +44,8 @@ describe("本番ビルド", { tags: ["production"] }, () => {
     });
   }
 
-  // Android の Chrome はホーム画面のアプリの下端のナビゲーションバーをマニフェストの theme_color で塗る。
-  // マニフェストにはダーク用の色を書けないので、色を書くとダークモードでもその色のままになる (vite.config.ts)
+  // マニフェストにはダーク用の色を書けないので、theme_color を書くと、Android の Chrome がホーム画面のアプリの
+  // ナビゲーションバーをダークモードでもその色で塗る
   test("マニフェストは theme_color を持たない (Android のナビゲーションバーを OS の配色に任せる)", async ({
     request,
   }) => {
@@ -78,7 +75,6 @@ describe("本番ビルド", { tags: ["production"] }, () => {
         expect((await saved).status).toBe(200);
         await expect(screen.getByText("保存済み", { exact: true }).first()).toBeAttached();
 
-        // 画面の外からも D1 に入ったことを確かめる
         expect(await api.contents()).toEqual([text]);
 
         // 集めた違反は読み込み直すと消えるので、その前にも見る

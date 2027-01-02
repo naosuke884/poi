@@ -3,13 +3,11 @@ import { expect } from "e2e";
 
 import { boardTest, expectSaved } from "./board-api";
 
-// 目印の文字。本文のどこに入ったかで、クリックした位置にカーソルが来たかを確かめる
 const MARK = "★";
 
 /**
- * クリックして目印を打つ場所: before の直後 (= at の直前)。
- * 続きの文字がある行の途中にする (カーソルが位置を取れなかったときの行き先はセクションの末尾なので、
- * 末尾をクリックする例ではそれと見分けられない)
+ * 行の末尾ではなく、続きの文字がある行の途中をクリックする。カーソルが位置を取れなかったときの行き先は
+ * セクションの末尾なので、末尾をクリックする例ではそれと見分けられない
  */
 const cases: { name: string; source: string; before: string; at: string }[] = [
   {
@@ -46,11 +44,7 @@ const cases: { name: string; source: string; before: string; at: string }[] = [
 
 type CharPointArg = { label: string; before: string; at: string };
 
-/**
- * 名前が label の要素の表示の中で、at が before の直後に現れる位置を探し、at の 1 文字目の左端の少し右の座標を返す
- * (そこを押すと、カーソルは at の直前に来る)。
- * e2e の型にはブラウザの DOM が無いので、ページ内で動かす処理は文字列で渡す (a11y.e2e.ts と同じ)
- */
+/** ページ内で動かす処理を文字列で渡すのは、e2e の型にブラウザの DOM が無いため */
 const CHAR_POINT = `({ label, before, at }) => {
   const root = document.querySelector('[aria-label="' + label + '"]');
   if (!root) throw new Error(label + " が無い");

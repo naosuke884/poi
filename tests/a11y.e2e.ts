@@ -5,10 +5,8 @@ import { expect } from "e2e";
 import { boardTest } from "./board-api";
 import { openCdpSession } from "./web-engine";
 
-// アクセシビリティ検査 (npm run test:a11y)。実際に描画したページを axe-core で調べ、違反があれば落とす。
 // e2e の型にはブラウザの DOM が無いので、ページ内で動かす処理は文字列で渡す
 
-// 検査する基準: WCAG 2.2 AA までと axe のベストプラクティス
 const AXE_TAGS = [
   "wcag2a",
   "wcag2aa",
@@ -39,15 +37,12 @@ const PIXEL_7 = {
     "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/161.0.8219.4 Mobile Safari/537.36",
 };
 
-/**
- * 表示を切り替え、axe を読み込ませる。ページを開く前に呼ぶ。
- * モバイルは、幅だけでなくタッチの端末のふりもする ((hover: none) と (pointer: coarse) で変わる見た目がある)
- */
+/** モバイルを幅だけで見ないのは、(hover: none) と (pointer: coarse) で変わる見た目があるため */
 async function prepare(browser: Browser, display: Display) {
   await browser.addInitScript({ path: "node_modules/axe-core/axe.min.js" });
   await browser.emulateMedia({ colorScheme: display.colorScheme });
   if (!display.mobile) return;
-  // CDP はページが無いとつなげないので、空のページを開いておく。切り替えは、この後に開くページにも残る
+  // CDP はページが無いとつなげないので、空のページを開いておく
   await browser.goto("about:blank");
   const cdp = await openCdpSession();
   const { userAgent, ...metrics } = PIXEL_7;
@@ -66,7 +61,6 @@ type Violation = {
   nodes: string[];
 };
 
-/** 今描画されているページを axe で調べ、違反があれば、ルールと要素の一覧を失敗の表示に出して落とす */
 async function expectNoViolations(browser: Browser, name: string) {
   const violations = await browser.evaluate<Violation[]>(`
     axe.run(document, { runOnly: { type: "tag", values: ${JSON.stringify(AXE_TAGS)} } }).then((result) =>
@@ -80,7 +74,7 @@ async function expectNoViolations(browser: Browser, name: string) {
   expect(violations, `${name} にアクセシビリティ違反があります`).toEqual([]);
 }
 
-/** selector に最初に当たる要素の、計算された CSS の値を読む関数 (e2e に toHaveCSS が無いので、expect.poll で待つのに使う) */
+/** expect.poll で待つための関数にするのは、e2e に toHaveCSS が無いため */
 function cssOf(browser: Browser, selector: string, property: string) {
   return () =>
     browser.evaluate<string | null>(`(() => {
@@ -95,17 +89,15 @@ async function waitForFadeIn(browser: Browser, selector: string) {
 }
 
 /**
- * 出ているツールチップを消す。ツールチップは body 直下 (ランドマークの外) に描かれるので、出たまま調べると違反になる。
- * 出るのは、ポインタがボタンの上に残っているとき (押した後。押した拍子に並びが動いて、別のボタンが下に来ることもある) と、
- * キーボード操作の後にフォーカスがボタンへ戻ったとき (タグを選ぶ欄を閉じた後)。
- * keepFocus は、フォーカスを動かしたくないとき (タグを選ぶ欄は、フォーカスが外へ出ると閉じる)
+ * ツールチップは body 直下 (ランドマークの外) に描かれるので、出たまま調べると違反になる。
+ * keepFocus でフォーカスを動かさないのは、タグを選ぶ欄がフォーカスが外へ出ると閉じるため
  */
 async function hideTooltips(browser: Browser, screen: Screen, { keepFocus = false } = {}) {
   await browser.mouse.move(0, 0);
   if (!keepFocus) {
     await browser.evaluate("document.activeElement?.blur()");
     // 押した拍子に並びが動いた (絞り込み・欄の開け閉め) 後は、ポインタが外れても出たままのことがあるので、
-    // Esc でも消す (ツールチップは Esc で隠れる。Tooltip.tsx)
+    // Esc でも消す
     await browser.keyboard.press("Escape");
   }
   await expect(screen.getByRole("tooltip")).toHaveCount(0);
@@ -189,7 +181,6 @@ for (const display of DISPLAYS) {
         await expect(screen.getByText("Example Domain")).toBeVisible();
         await expectNoViolations(browser, "セクションのある板");
 
-        // 編集中のセクションと、その下の書式のツールバー
         await screen.getByRole("group", /^セクション 3/).tap();
         await expect(screen.getByRole("toolbar", "セクション 3 の書式")).toBeVisible();
         await hideTooltips(browser, screen, { keepFocus: true });
@@ -197,7 +188,6 @@ for (const display of DISPLAYS) {
         await browser.keyboard.press("Escape");
         await expect(screen.getByRole("toolbar")).toBeHidden();
 
-        // タグを選ぶポップオーバー (新しいタグを打ったところ) と、タグの付いた状態
         const tagButton = screen.getByRole("button", /セクション 1 のタグを選ぶ/);
         await tagButton.tap();
         await hideTooltips(browser, screen, { keepFocus: true });
@@ -211,8 +201,6 @@ for (const display of DISPLAYS) {
         await expect(tagButton).toHaveAccessibleName(/^買い物 /);
         await expectNoViolations(browser, "タグの付いたセクション");
 
-        // 登録済みのタグが並んだポップオーバーと、「…」で名前の変更・削除を開いたところ、削除の確認。
-        // 最後に登録を消す
         await tagButton.tap();
         await hideTooltips(browser, screen, { keepFocus: true });
         await expect(picker.getByRole("button", "買い物")).toBeVisible();
@@ -230,13 +218,11 @@ for (const display of DISPLAYS) {
         await expect(tagButton).toBeFocused();
         await hideTooltips(browser, screen);
 
-        // タグで絞り込んだ板 (上の確認で登録を消したので、ここで登録し直して選ぶ)
         await tagButton.tap();
         await search.fill("買い物");
         await search.press("Enter");
         // 登録はサーバへ送るので、付くのを待ってから絞り込む
         await expect(tagButton).toHaveAccessibleName(/^買い物 /);
-        // 付けたタグのタブは、タブを押したときに出る
         const filterBar = screen.getByRole("group", "タグで絞り込む");
         await filterBar.getByRole("button", "すべて").tap();
         await filterBar.getByRole("button", "買い物").tap();
@@ -259,7 +245,6 @@ for (const display of DISPLAYS) {
         await expectNoViolations(browser, "アカウント削除の確認");
       });
 
-      // 最初の項目の強調は、キーボードで開いたときだけ出す (クリックで開いたときに出すと選んだように見える。Menu.tsx。HAY-15)
       boardTest(
         "ユーザーメニューはクリックで開くと項目を強調せず、キーボードで開くと最初の項目を強調する",
         async ({ api, app, browser, screen }) => {

@@ -46,7 +46,6 @@ describe("板: セクションの削除", { session: "user" }, () => {
       await expect(filters.getByRole("button", WORK)).toBeVisible();
       await expectSaved(api, screen, ["仕事のメモ", "買い物のメモ"]);
 
-      // 削除が保存される前に戻すこともあるので、戻した後の保存は開き直して確かめる
       await app.open("/board");
       await expect(screen.getByText("仕事のメモ")).toBeVisible();
       await expect(screen.getByText("買い物のメモ")).toBeVisible();

@@ -1,16 +1,16 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 
-// ランディングの特徴の図の再生し直し。jsdom には getAnimations が無いので、実際のブラウザで動きの状態を見る。
-// 図は aria-hidden の飾りで、role で引けないので、節の中の図を CSS セレクターで引く
+// jsdom で見ないのは getAnimations が無いため。
+// role で引かないのは、図が aria-hidden の飾りだから
 
-/** テストの browser fixture のうち使う所 (@e2e-dev/web は fixture の型を export しない) */
+/** @e2e-dev/web が fixture の型を export しないので、使う所だけを書く */
 type Page = { evaluate(expression: string): Promise<unknown> };
 
 const frame = (id: string) =>
   `document.querySelector('section[aria-labelledby="${id}"] > [aria-hidden="true"]')`;
 
-/** 図の中のアニメーションの playState (式は文字列で渡す: テストの tsconfig は DOM の型を読まない) */
+/** 式を関数でなく文字列で渡すのは、テストの tsconfig が DOM の型を読まないため */
 const playStates = async (browser: Page, id: string) =>
   (await browser.evaluate(
     `${frame(id)}.getAnimations({ subtree: true }).map((a) => a.playState).join(",")`,

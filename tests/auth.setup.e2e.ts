@@ -3,16 +3,11 @@ import { execFileSync } from "node:child_process";
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 
-// Google OAuth を通さずにログインする。ローカル D1 にマイグレーションを当て、
-// verifying-in-app skill の seed-session.mjs で作ったセッションの Cookie を入れる (.dev.vars の BETTER_AUTH_SECRET が必要)。
-// 板をまるごと置き換えるテストが互いの板を消さないよう、テストのまとまりごとにユーザーを分ける。
-// どれも手元の検証で使うユーザーとは別にする
+// 動かすには .dev.vars の BETTER_AUTH_SECRET が要る。
+// ユーザーを 1 人にしないのは、板をまるごと置き換えるテストが互いの板を消さないようにするため
 const USERS = [
-  // agent を使うテストと板のテスト
   { session: "user", email: "e2e-agent@example.com", name: "E2E Agent" },
-  // a11y.e2e.ts。名前はユーザーメニューのボタンの名前になる
   { session: "a11y", email: "a11y-check@example.com", name: "A11y Check" },
-  // production.e2e.ts の、板に書いて保存されるかを見るテスト
   { session: "persistence", email: "e2e-persistence@example.com", name: "E2E Persistence" },
 ] as const;
 

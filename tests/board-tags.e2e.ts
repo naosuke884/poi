@@ -20,7 +20,6 @@ describe("板: タグ", { session: "user" }, () => {
         .toEqual([true, false]);
       await expectSaved(api, screen, ["仕事のメモ", "買い物のメモ"]);
 
-      // 開き直しても、付けたタグで絞り込める (付けたタグが保存されていることを確かめる)
       await app.open("/board");
       const filters = screen.getByRole("group", "タグで絞り込む");
       await expect(filters.getByRole("button", "すべて", { pressed: true })).toBeVisible();
@@ -80,7 +79,6 @@ describe("板: タグ", { session: "user" }, () => {
       await expect(screen.getByText("買い物のメモ")).toBeVisible();
       await expect(screen.getByText("仕事のメモ")).toBeHidden();
 
-      // 選んでいたタグのメモが無くなっていても、そのタブで開く
       await api.replace([{ content: "仕事のメモ", tagId: work }]);
       await browser.reload();
       await expect(filters.getByRole("button", SHOPPING, { pressed: true })).toBeVisible();
