@@ -1,9 +1,3 @@
-// 別のルートのディレクトリの -components / -lib を import させない (route-colocation skill)。
-// 使えるのは自分か祖先のルートのものだけで、複数のルートで使うなら src/components / src/lib へ移す。
-// パスの書き方で判定する (import 先の解決はしない):
-// - ../ だけをさかのぼった先の -components / -lib (祖先のルートのもの) は OK。
-//   さかのぼった後に別のディレクトリ (board/ や (root)/ など) へ入ってから届くものは NG
-// - ./ から子のディレクトリへ入って届くものは NG。ルートを組み立てる src/router.tsx は、この規則の外 (vite.config.ts)
 import { definePlugin, defineRule } from "vite-plus/lint/plugins";
 
 const PARENT_ROUTE_SOURCE = /^(?:\.\.\/)+.*\/-(?:components|lib)(?:\/.*)?$/;
@@ -34,7 +28,6 @@ const noCrossRouteImport = defineRule({
         context.report({ node: source as never, messageId: "crossRoute" });
       }
     };
-    // import ... from / export ... from / import("...") (vi.mock のパスは対象外)
     return {
       ImportDeclaration: (node) => check(node.source),
       ExportNamedDeclaration: (node) => check(node.source),

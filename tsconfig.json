@@ -7,8 +7,7 @@
     { "path": "./tsconfig.node.json" },
     { "path": "./tsconfig.worker-src-test.json" }
   ],
-  // 型チェックは各 references の設定で行う (tsc --build)。ここの paths は、ルートの tsconfig.json しか読まないツール
-  // (drizzle-kit のスキーマ読み込みなど) でも worker/ の @shared/* を解決するため
+  // references があっても paths を置くのは、drizzle-kit がルートの tsconfig.json しか読まないため
   "compilerOptions": {
     "paths": { "@shared/*": ["./shared/*"] }
   }

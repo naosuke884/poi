@@ -1,7 +1,6 @@
 {
-  // worker/board/concurrent-saves.test.ts は、画面側の保存の手順 (src の純粋な関数) を本物のルートに当てるため、
-  // worker から src を import する。worker のプロジェクトに src を混ぜると、src のファイルが app と worker の
-  // 両方のプロジェクトに入るので、このテストと、それが読む src のファイルだけを別のプロジェクトにする。
+  // worker のプロジェクトに src を混ぜると、src のファイルが app と worker の両方のプロジェクトに入るので、
+  // src を import するテストと、それが読む src のファイルだけを別のプロジェクトにする。
   // それらの src のファイルが新しく別のファイルを import したら、include に足す (足さないと TS6307 で止まる)
   "compilerOptions": {
     "target": "ES2022",

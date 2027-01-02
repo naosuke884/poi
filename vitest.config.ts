@@ -1,15 +1,13 @@
 import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vite-plus";
 
-// 単体テスト (npm test)。アプリのビルド設定 (vite.config.ts) の cloudflare / PWA プラグインは要らないので、
-// パスの解決だけ揃えた別設定にする。
+// vite.config.ts を使わないのは、その cloudflare / PWA プラグインが単体テストに要らないため。
 // projects は extends しないとルートの resolve を引き継がないので、それぞれに tsconfigPaths を書く
-// ("@/*" -> "./src/*", "@worker/*" -> "./worker/*", "@shared/*" -> "./shared/*")
 export default defineConfig({
   test: {
     projects: [
       {
-        // src は Solid のコンパイラを通し、すべて jsdom で動かす。環境を node のままにすると、プラグインが
+        // src はすべて jsdom で動かす。環境を node のままにすると、Solid のプラグインが
         // node のテストにも browser の export 条件を足し、DOM 向けの実装 (Markdown の解析が使う
         // decode-named-character-reference など) を document の無いところで読んで落ちる
         plugins: [solid()],

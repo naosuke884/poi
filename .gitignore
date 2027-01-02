@@ -8,16 +8,14 @@ dist
 .DS_Store
 .cloudflare
 .claude/worktrees
-# Claude Code の各自の設定 (*.local では settings.local.json に当たらない)
+# *.local では settings.local.json に当たらない
 .claude/settings.local.json
 
 .vitest/
 
-# Impeccable の critique の記録やライブ用サーバーの一時ファイル (/impeccable critique など)
 .impeccable/
 
-# e2e (npm run test:e2e / test:a11y / test:production) の実行結果・記録・所要時間。agent.act の記録 (.e2e/cache/) もまだ共有しないので、ディレクトリごと各自の手元に置く
+# agent.act の記録 (.e2e/cache/) もまだ共有しないので、ディレクトリごと無視する
 .e2e/
 
-# dev container のマシンごとの値 (dev-container/.env.example 参照)
 dev-container/.env

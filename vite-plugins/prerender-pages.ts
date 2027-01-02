@@ -5,22 +5,16 @@ import { pathToFileURL } from "node:url";
 import solid from "@solidjs/vite-plugin";
 import { build, type Plugin } from "vite";
 
-/** ランディングを HTML にしたファイル。Worker が / で返し (worker/site/pages.ts)、Service Worker も / で返す */
 export const LANDING_HTML = "landing.html";
 
-/** src/prerender.tsx の renderPages が返すページ (型は tsconfig.node の外なので import せず同じ形を書く) */
+/** src/prerender.tsx から import しないのは、型が tsconfig.node の外だから */
 type PrerenderedPage = { file: string; markup: string; source: string };
 
-/** client のビルドのチャンクのうち、ページの CSS を集めるのに要るところ */
 type ChunkInfo = { moduleIds: string[]; imports: string[]; css: string[] };
 
 /**
- * ランディングや使い方などのページ (shared/site.ts の PRERENDERED_PAGES) をビルド時に HTML にし、ビルドした
- * index.html の #root に入れて landing.html・docs/guide.html などとして出す (issue #157)。JS を実行しないクローラーや
- * リンクのプレビューにも本文が見えるようにするため。描画は src/prerender.tsx を Node 向けに別途ビルドして行う。
- * ページのルートのチャンクの CSS も head で読み込ませる (遅延読み込みのチャンクの CSS なので、入れないと JS が動くまで
- * スタイルの無い本文が見える)。client のビルドの writeBundle で出すので、その後 (closeBundle) に動く VitePWA の
- * precache にも入る
+ * ページのルートのチャンクの CSS も head で読み込ませる。遅延読み込みのチャンクの CSS なので、入れないと JS が動くまで
+ * スタイルの無い本文が見える
  */
 export function prerenderPages(): Plugin {
   const chunks = new Map<string, ChunkInfo>();
@@ -69,11 +63,6 @@ export function prerenderPages(): Plugin {
   };
 }
 
-/**
- * ルートのファイルのモジュールを含むチャンクから、静的に読み込むチャンクをたどって CSS を集める。
- * source (src/router.tsx の info.source) が / で終わるもの ("src/routes/(landing)/") はディレクトリ全体、
- * それ以外 ("src/routes/(docs)/docs/guide") は guide.tsx か guide/ の下をそのルートのファイルとみなす
- */
 function routeCss(chunks: Map<string, ChunkInfo>, source: string): string[] {
   const base = `/${source}`;
   const isRouteModule = (id: string) =>
@@ -93,14 +82,9 @@ function routeCss(chunks: Map<string, ChunkInfo>, source: string): string[] {
   return [...css];
 }
 
-/** HTML が読み込む CSS (クライアントの出力先からの相対パス) */
 const linkedCss = (html: string) =>
   [...html.matchAll(/<link rel="stylesheet"[^>]*href="\/([^"]+)"/g)].map(([, file]) => file!);
 
-/**
- * プリレンダーした HTML の CSS Modules のクラス名 (_heroTitle_1qte6_3 の形) が、読み込む CSS にすべてあるか。
- * 無ければ Node 向けのビルドと client のビルドでクラス名が食い違っている (JS が動くまでスタイルが効かない)
- */
 async function assertCssModuleClasses(
   context: { error: (message: string) => never },
   page: PrerenderedPage,
@@ -119,19 +103,15 @@ async function assertCssModuleClasses(
   }
 }
 
-/** src/prerender.tsx を Node 向けにビルドして読み込み、各ページの HTML を得る */
 async function renderPages(root: string): Promise<PrerenderedPage[]> {
-  // 依存パッケージ (node_modules) を読み込めるよう、リポジトリの中に出す
+  // リポジトリの外に出さないのは、依存パッケージ (node_modules) を読み込めるようにするため
   const outDir = path.join(root, "node_modules/.tmp/prerender");
   try {
     await build({
       configFile: false,
       root,
       logLevel: "warn",
-      // CSS Modules のクラス名は、postcss.config.cjs を含め client のビルドと同じ設定で作られる
-      // (食い違っていないかは writeBundle の assertCssModuleClasses で確かめる)
       resolve: { tsconfigPaths: true },
-      // Solid のプラグインは build.ssr のモジュールをハイドレーションしない SSR の形にコンパイルする (ssr オプションは既定の false のまま)
       plugins: [solid(), pwaRegisterStub()],
       build: {
         ssr: "src/prerender.tsx",
@@ -151,10 +131,7 @@ async function renderPages(root: string): Promise<PrerenderedPage[]> {
   }
 }
 
-/**
- * VitePWA の virtual:pwa-register/solid の代わり (Node では Service Worker を登録しない)。
- * 更新の知らせは出ていない状態 = ブラウザの最初の描画と同じ。needRefresh などは本物と同じく [読む関数, 書く関数]
- */
+/** VitePWA の virtual:pwa-register/solid を使わないのは、Node では Service Worker を登録しないため */
 function pwaRegisterStub(): Plugin {
   const id = "virtual:pwa-register/solid";
   return {

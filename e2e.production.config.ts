@@ -2,9 +2,8 @@ import type { E2EConfig } from "e2e";
 
 import { engine } from "./tests/web-engine";
 
-// 本番ビルドを vp preview (本物の Worker とローカル D1) で動かして見るテスト (npm run test:production)。
-// public/_headers の CSP は vp dev では付かず (dev は Solid のプラグインが開発用のスクリプト (virtual:solid-performance-tracks) も
-// 入れるので、付けても本番と同じにはならない)、vp preview なら付く。
+// vp dev で見ないのは、public/_headers の CSP が vp dev では付かないため (dev は Solid のプラグインが開発用のスクリプト
+// (virtual:solid-performance-tracks) も入れるので、付けても本番と同じにはならない)。
 // e2e.config.ts の target に足さないのは、足すとほかのテストもすべて本番ビルドで動き、ビルドを待つことになるため。
 // verifying-in-app skill の手動の preview (:4173) とぶつからないよう、隣のポートにする
 const PORT = 4174;
@@ -18,7 +17,7 @@ export default {
       app: {
         url: `http://localhost:${PORT}`,
         command: {
-          // npm run preview はビルドしてから vp preview を起動する。古いビルドのまま通らないよう、起動のたびにビルドし直す
+          // vp preview を直接起動しないのは、古いビルドのまま通らないよう、起動のたびにビルドし直すため
           executable: "npm",
           args: ["run", "preview", "--", "--port", String(PORT), "--strictPort"],
           startupTimeout: 300_000,

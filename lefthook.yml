@@ -1,4 +1,3 @@
-# git のフック。clone ごとに `lefthook install` で .git/hooks に入れる(AGENTS.md 参照)
 # lefthook の本体が見つからないときに、既定のように素通りさせない
 assert_lefthook_installed: true
 
@@ -6,5 +5,4 @@ pre-push:
   jobs:
     - name: review
       run: scripts/review.sh
-      # push する ref と SHA を git から受け取る
       use_stdin: true

@@ -1,5 +1,5 @@
 {
-  // src (ブラウザ) と worker (Workers) の両方で使うコード。どちらでも動くよう、DOM や Workers の型を入れない
+  // src と worker の両方で動くよう、DOM や Workers の型を入れない
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2023"],

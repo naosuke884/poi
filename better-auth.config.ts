@@ -1,5 +1,4 @@
-// @better-auth/cli (npm run auth:schema) 用の設定。
-// スキーマ生成にはアダプタ種別とプラグイン構成だけが必要なので、ダミーの env を渡す。
+// スキーマの生成はアダプタ種別とプラグイン構成しか見ないので、本物の env ではなくダミーを渡す
 import { createAuth } from "./worker/auth";
 
 export const auth = createAuth(

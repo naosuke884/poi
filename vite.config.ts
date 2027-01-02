@@ -9,7 +9,7 @@ export default defineConfig({
   fmt: {
     printWidth: 100,
     sortImports: {},
-    // Markdown は整形しない (表の桁揃えなどで文書の差分が大きくなるため。Biome のときも対象外だった)
+    // Markdown は整形しない (表の桁揃えなどで文書の差分が大きくなるため)
     ignorePatterns: [
       "**/*.md",
       // worker/site/head.ts が 1 行の <meta> を前提に書き換えるので、属性ごとに折り返させない
@@ -83,14 +83,11 @@ export default defineConfig({
     },
     overrides: [
       {
-        // ルートの表はすべてのページと外枠を集める唯一の場所。
-        // 手で書くファイルなので lint の対象には残し、routes の中を import する規則だけ外す
+        // ignorePatterns に入れず規則だけ外すのは、手で書くファイルなので、ほかの規則では見るため
         files: ["src/router.tsx"],
         rules: { "no-restricted-imports": "off", "poi/no-cross-route-import": "off" },
       },
       {
-        // 画面側の保存の手順 (板のルートの -lib にある純粋な関数) を本物の worker のルートに当てるテスト。
-        // 型は tsconfig.worker-src-test.json で見る
         files: ["worker/board/concurrent-saves.test.ts"],
         rules: { "no-restricted-imports": "off", "poi/no-cross-route-import": "off" },
       },
@@ -115,30 +112,26 @@ export default defineConfig({
     options: { typeAware: true, typeCheck: true },
   },
   server: {
-    // dev container 内で動かすため、コンテナ外 (ホスト) からもアクセスできるよう全インターフェースで待ち受ける
+    // localhost だけで待ち受けないのは、dev container の外 (ホスト) からも開けるようにするため
     host: true,
     // ホスト側は 5173 前提でポートフォワードしている。塞がっていたら別ポートに黙って移らず失敗させる
     port: 5173,
     strictPort: true,
   },
   resolve: {
-    // tsconfig.app.json の "paths" ("@/*" -> "./src/*", "@worker/*" -> "./worker/*", "@shared/*" -> "./shared/*") を Vite でも解決する
     tsconfigPaths: true,
   },
   plugins: lazyPlugins(() => [
     solid(),
     cloudflare(),
-    // ランディングや使い方などを HTML にした landing.html・docs/guide.html などをクライアントの出力先に出す (issue #157)。
-    // VitePWA の precache に入るよう前に置く
+    // 出す HTML が VitePWA の precache に入るよう、VitePWA より前に置く
     prerenderPages(),
-    // PWA: manifest.webmanifest と Service Worker (sw.js) をクライアントの出力先に生成する。
     // cloudflare() がクライアントを出力した後 (closeBundle) に動くので、この順で置く
     VitePWA({
-      // 新しい SW はユーザーが「リロード」を押すまで待機させる (prompt)。
-      // autoUpdate (skipWaiting + clientsClaim) だと旧 precache が即座に消え、開いたままの旧ページの
-      // 遅延チャンク読み込みが失敗しうるため。PwaUpdateBanner が needRefresh を見てバナーを出す
+      // autoUpdate (skipWaiting + clientsClaim) にしないのは、旧 precache が即座に消え、開いたままの旧ページの
+      // 遅延チャンク読み込みが失敗しうるため
       registerType: "prompt",
-      // SW の登録は src/routes/(root)/-components/PwaUpdateBanner.tsx の useRegisterSW で行うので、登録スクリプトは注入しない
+      // 登録スクリプトを注入しないのは、SW の登録は src/routes/(root)/-components/PwaUpdateBanner.tsx の useRegisterSW で行うため
       injectRegister: null,
       manifest: {
         name: "poi",
@@ -146,16 +139,12 @@ export default defineConfig({
         description: "溜まらないメモ帳",
         lang: "ja",
         display: "standalone",
-        // 板から開く。この変更前にホーム画面に追加した人は / から開くが、ランディングが板へ転送する (issue #156)
         start_url: "/board",
         scope: "/",
-        // theme_color は出さない (undefined で VitePWA の既定値 #42b883 を消す。ビルド時に「インストールできない」と
-        // 警告が出るが、Chrome のインストール条件に theme_color は無い)。Android の Chrome はホーム画面のアプリの
-        // 下端のナビゲーションバーをマニフェストの theme_color で塗り、マニフェストにはダーク用の色を書けないので、
-        // 白を書くとダークモードで下端だけ白くなる。書かなければ OS の配色に従う。上のバーの色は index.html の
-        // <meta name="theme-color"> が配色ごとに決める
+        // theme_color は出さない (undefined で VitePWA の既定値 #42b883 を消す)。マニフェストにはダーク用の色を書けず、
+        // 書くと Android の Chrome がホーム画面のアプリの下端のナビゲーションバーをダークモードでもその色で塗る。
+        // ビルド時に「インストールできない」と警告が出るが、Chrome のインストール条件に theme_color は無い
         theme_color: undefined,
-        // 起動時のスプラッシュの色。ページ背景 (light の白) に合わせる
         background_color: "#ffffff",
         icons: [
           { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
@@ -169,21 +158,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // 静的アセット (/assets/* など) は precache
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-        // og.png は SNS のクローラー向け (index.html の og:image)。アプリでは使わないので precache しない
+        // og.png を precache しないのは、SNS のクローラー向けで、アプリでは使わないため
         globIgnores: ["og.png"],
-        // ナビゲーションは index.html にフォールバック (SPA)。
-        // /api/* (認証付き) は SW を介さずネットワークへ。
-        // 拡張子付きのパス (/og.png をブラウザで直接開いたときなど) もフォールバックせずネットワークへ
         navigateFallback: "/index.html",
-        // / (末尾が / の URL) は precache の landing.html で返す (ランディングを描いた HTML。issue #157)。
-        // precache の照合は navigateFallback より先なので、/ だけがこちらになる。
-        // /docs/guide は Workbox の cleanURLs (既定で有効) が .html を補って precache の docs/guide.html で返す
         directoryIndex: LANDING_HTML,
         navigateFallbackDenylist: [/^\/api\//, /\.[a-z0-9]+$/i],
-        // runtimeCaching は定義しない: precache 対象外 (= /api/* を含む) は SW がキャッシュせず
-        // そのままネットワークに流れる (NetworkOnly 相当)。認証付きレスポンスをキャッシュ事故させないため
+        // runtimeCaching を定義しないのは、認証付きのレスポンス (/api/*) を SW にキャッシュさせないため
       },
     }),
   ]),

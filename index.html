@@ -3,15 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <!-- Safari が電話番号を勝手にリンクにするのを止める。電話番号のリンクは板の表示 (markdown-phone-links.ts) が決める
-         (Safari に任せると、日付や番号の一部までリンクになり、押すと編集に切り替わらずに電話の確認が出る) -->
+    <!-- 電話番号のリンクを Safari に任せないのは、日付や番号の一部までリンクになり、押すと編集に切り替わらずに電話の確認が出るため -->
     <meta name="format-detection" content="telephone=no" />
-    <!-- タイトルと説明文は shared/site.ts と同じ文言 (worker/index.test.ts で検査) -->
     <title>poi - 溜まらないメモ帳</title>
     <meta name="description" content="後で片付けるつもりのメモを、とりあえず置いておく場所です。片付けたメモは簡単に消せて、消し忘れたメモも 30 日で自動で消えます。Markdown とタグに対応し、スマホのホーム画面に追加しても使えます。" />
-    <!-- /terms などは Worker (worker/site/head.ts) が title・description・og:*・canonical をページのものに書き換える -->
     <link rel="canonical" href="https://poinote.app/" />
-    <!-- OGP / Twitter Card: X や Slack などでリンクを貼ったときのカード。og:image は絶対 URL 必須 -->
+    <!-- og:image を相対 URL にしないのは、絶対 URL が必須だから -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="poi" />
     <meta property="og:title" content="poi - 溜まらないメモ帳" />
@@ -22,9 +19,7 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:locale" content="ja_JP" />
     <meta name="twitter:card" content="summary_large_image" />
-    <!-- 構造化データ: 検索エンジンにサイト名 (WebSite。Google の検索結果のサイト名はこれで決まる。issue #154) と
-         サービスの種類 (無料の Web アプリ) を伝える。データなので CSP の script-src は効かない。
-         alternateName はドメイン名と同じ綴り: 「poi」は短い一般的な語なので、Google が使わなかったときの次の候補 -->
+    <!-- boot.js のように外のファイルに出さないのは、データなので CSP の script-src が効かないため -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -49,13 +44,10 @@
         ]
       }
     </script>
-    <!-- PWA: ブラウザ UI の色はページ背景 (src/tokens.css の --poi-color-bg: light #ffffff / dark #242424) に合わせる。
-         manifest.webmanifest には theme_color を書かない (理由は vite.config.ts) -->
+    <!-- マニフェストの theme_color ではなくここで色を決めるのは、配色ごとに分けられるため (vite.config.ts) -->
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#242424" media="(prefers-color-scheme: dark)" />
-    <!-- フォームの部品やスクロールバーを OS の配色に合わせる。ページの背景は src/global.css (CSS は描画の前に読み込む) -->
     <meta name="color-scheme" content="light dark" />
-    <!-- ログイン済みの人の板への転送を最初の描画より前に済ませる (トップは初期 HTML に本文があるため。issue #157) -->
     <script src="/boot.js"></script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -63,8 +55,7 @@
     <meta name="apple-mobile-web-app-title" content="poi" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <!-- 欧文フォント (fonts.css の @font-face と同じファイル) を CSS の読み込みを待たずに取りに行く。
-         Vite が href をビルド成果物のパスに書き換える (fonts.css の url() と同じハッシュ名になる) -->
+    <!-- href が node_modules のままでよいのは、Vite がビルド成果物のパス (fonts.css の url() と同じハッシュ名) に書き換えるため -->
     <link
       rel="preload"
       href="/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"
