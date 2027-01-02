@@ -10,7 +10,6 @@ afterEach(() => {
   window.matchMedia = original;
 });
 
-/** フックの今の値を返す。値が変わるたびに更新される */
 function renderQuery(query: string, serverValue?: boolean) {
   let matches: () => boolean = () => {
     throw new Error("まだ描いていない");
@@ -27,7 +26,6 @@ function renderQuery(query: string, serverValue?: boolean) {
   };
 }
 
-/** matches を外から切り替えられる matchMedia */
 function fakeMatchMedia(initial: boolean) {
   let matches = initial;
   const listeners = new Set<() => void>();

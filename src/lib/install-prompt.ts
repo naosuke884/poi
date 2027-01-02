@@ -1,46 +1,27 @@
-// ホーム画面への追加 (PWA インストール) の状態を持つモジュール。
-//
-// Chromium 系は「インストールできる」と判断した時点で beforeinstallprompt を 1 度だけ投げてくる。
-// これは画面の描画より先に飛んでくることがあるので、受け取りはコンポーネントではなく
-// モジュール読み込み時 (main.tsx から import) に済ませておく。
-// 既定のミニ情報バーは preventDefault() で抑え、メニューから押されたときに prompt() する。
-// 状態の移り変わりは nextInstallState。ここでは window のイベントと、prompt() を使ったことを渡すだけ。
-//
-// iOS の Safari はこのイベントを実装していない (インストールの API も無い) ので、
-// その場合はメニューから手順を案内するだけになる。
-
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-/** ホーム画面から (スタンドアロンで) 開かれているか = すでに追加済み */
 export function isStandalone(): boolean {
   try {
     if (window.matchMedia("(display-mode: standalone)").matches) return true;
-  } catch {
-    // matchMedia が無い / 古い環境
-  }
-  // iOS Safari は display-mode を返さないので独自プロパティを見る
+  } catch {}
+  // display-mode だけを見ないのは、iOS の Safari が返さないため
   return (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
 export type InstallState = {
-  /** ブラウザのインストールダイアログを出せる (Chromium 系で beforeinstallprompt を受け取り済み) */
   canPrompt: boolean;
-  /** すでにホーム画面から開かれている */
   installed: boolean;
 };
 
-/** 状態を進めるきっかけ。window への購読や prompt() の呼び出しはモジュール側が行う */
 export type InstallEvent = "beforeinstallprompt" | "prompt" | "appinstalled";
 
 /**
- * 今の状態と起きたことから、次の状態を返す。
- *
- * prompt で canPrompt を true のまま残さない。prompt() は 1 回しか使えず、同じイベントでは二度出せない。
- * appinstalled で display-mode を読み直さない。追加されたあともこのタブはブラウザのままなので、
- * 読み直すと installed が false のままになり、メニューの導線が消えない。
+ * prompt で canPrompt を true のまま残さないのは、prompt() は 1 回しか使えず、同じイベントでは二度出せないため。
+ * appinstalled で display-mode を読み直さないのは、追加されたあともこのタブはブラウザのままなので、
+ * installed が false のままになり、メニューの導線が消えないため
  */
 export function nextInstallState(state: InstallState, event: InstallEvent): InstallState {
   switch (event) {
@@ -54,7 +35,7 @@ export function nextInstallState(state: InstallState, event: InstallEvent): Inst
 }
 
 let deferred: BeforeInstallPromptEvent | null = null;
-// 変わっていないのに作り直すと、購読する側 (useInstallState) が同じ内容で描き直すので、変化したときだけ作り直して知らせる
+// 変わっていないときに作り直さないのは、購読する側 (useInstallState) が同じ内容で描き直すため
 let snapshot: InstallState = { canPrompt: false, installed: false };
 const listeners = new Set<() => void>();
 
@@ -77,7 +58,6 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** 状態が変わったら onChange を呼ぶ。返す関数で購読をやめる */
 export function subscribeInstallState(onChange: () => void) {
   listeners.add(onChange);
   return () => {
@@ -85,14 +65,8 @@ export function subscribeInstallState(onChange: () => void) {
   };
 }
 
-/** 今の状態。変わっていなければ前と同じ参照 */
 export const getInstallState = () => snapshot;
 
-/**
- * ブラウザのインストールダイアログを出す。出せた場合だけ true
- * (beforeinstallprompt を受け取っていない = iOS などでは false。呼び出し側は手順の案内に切り替える)。
- * prompt() は 1 回しか使えないので、閉じられたら破棄してメニューからは手順の案内に切り替わる。
- */
 export async function promptInstall(): Promise<boolean> {
   const event = deferred;
   if (!event) return false;
@@ -101,7 +75,6 @@ export async function promptInstall(): Promise<boolean> {
   try {
     await event.prompt();
   } catch {
-    // ユーザー操作から離れて呼ばれた場合など。案内にフォールバックできるよう false を返す
     return false;
   }
   return true;

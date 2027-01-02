@@ -7,7 +7,6 @@ describe("ホーム画面への追加の状態 (HAY-125)", () => {
     const beforeMount: InstallState = { canPrompt: false, installed: false };
     const received = nextInstallState(beforeMount, "beforeinstallprompt");
     expect(received).toEqual({ canPrompt: true, installed: false });
-    // 2 回目が来ても、出せるダイアログは 1 回分のまま
     expect(nextInstallState(received, "beforeinstallprompt")).toEqual(received);
   });
 
@@ -17,7 +16,6 @@ describe("ホーム画面への追加の状態 (HAY-125)", () => {
   });
 
   it("appinstalled のあとタブはブラウザのままなので、display-mode を読み直さず追加済みにする", () => {
-    // installed: false は、display-mode を今読むとブラウザのまま、という意味
     const stillInBrowser: InstallState = { canPrompt: true, installed: false };
     expect(nextInstallState(stillInBrowser, "appinstalled")).toEqual({
       canPrompt: false,

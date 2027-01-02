@@ -1,10 +1,8 @@
 /*
- * 色・余白・文字のトークン。部品の CSS はここの変数だけを使い、色を直書きしない (ダークで崩れる)。
- * 配色は OS の設定に従うだけで切り替えの UI は無いので、属性ではなく prefers-color-scheme で切り替える。
+ * 属性で切り替えないのは、配色は OS の設定に従うだけで切り替えの UI が無いため。
  * light-dark() にしないのは、メディアクエリより対応ブラウザが新しい (2024 年〜) わりに得るものが少ないため
  */
 :root {
-  /* 欧文は Inter、日本語などそれ以外の文字は各環境のシステムフォントに任せる (fonts.css) */
   --poi-font-family: "Inter Variable", system-ui, sans-serif;
   --poi-font-family-monospace:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
@@ -21,11 +19,8 @@
   --poi-space-lg: 1.25rem;
   --poi-space-xl: 2rem;
 
-  /* 上部固定のヘッダーの高さと、本文のまわりの余白。本文の上の余白やセクションへのスクロール位置もこれで決める */
   --poi-header-height: 3.5rem;
   --poi-page-padding: var(--poi-space-md);
-  /* 本文の左右に足す余白 (本文の列自身の左右 16px の外側)。既定はページの余白と同じ。
-     板では 0 にして、カードの端をヘッダーの中身 (ロゴやメニュー) の端に揃える (Board.module.css) */
   --poi-page-padding-inline: var(--poi-page-padding);
 
   --poi-radius-sm: 0.25rem;
@@ -36,78 +31,56 @@
     0 0.625rem 0.625rem -0.3125rem rgb(0 0 0 / 0.04);
 
   --poi-color-bg: #fff;
-  /*
-   * ページの地 (body・ヘッダー・絞り込みの行が塗る色)。ふだんは背景と同じ白で、板を開いているときだけ
-   * 一段暗い「机」(--poi-color-desk) に差し替える (Board.module.css)。カードやモーダルは --poi-color-bg のままにして、
-   * 机の上に白い紙が載って見えるようにする。説明ページなどは白のまま (文章を読む面を暗くしない)
-   */
   --poi-color-page: var(--poi-color-bg);
-  /* 板の地。控えめな文字 (--poi-color-text-muted) がこの上で 4.54 なので、これより暗くすると AA に届かない */
+  /* これより暗くしないのは、控えめな文字 (--poi-color-text-muted) がこの上で 4.54 で、AA に届かなくなるため */
   --poi-color-desk: #f1f2f4;
   --poi-color-text: #000;
-  /* 見出しのカードなど、本文より一段強い文字 */
   --poi-color-text-strong: #000;
   --poi-color-border: #ced4da;
   /*
-   * 控えめな文字。灰色の 6 番 (#868e96) は白地でコントラストが 3.3 しかなく、小さな文字の AA (4.5) に届かない。
-   * 4.5 を超えつつ薄く見える色がパレットに無いので、6 番と 7 番の中間色にする (白地で 5.2。e2e/a11y.spec.ts の axe で確認)
+   * 灰色の 6 番 (#868e96) にしないのは、白地でコントラストが 3.3 しかなく、小さな文字の AA (4.5) に届かないため。
+   * パレットの色にしないのは、4.5 を超えつつ薄く見える色が無いため (6 番と 7 番の中間色は白地で 5.2)
    */
   --poi-color-text-muted: color-mix(in srgb, #868e96, #495057);
   --poi-color-placeholder: var(--poi-color-text-muted);
 
-  /*
-   * 主要色は藍 (6 番 = #3a5a9b。アイコン public/icon.svg などと同じ色。issue #96)。
-   * よくある明るい青 (#228be6 など) は白い文字とのコントラストが AA (4.5) に届かない (藍の 6 番は 6.7)
-   */
+  /* よくある明るい青 (#228be6 など) にしないのは、白い文字とのコントラストが AA (4.5) に届かないため (藍の 6 番は 6.7。issue #96) */
   --poi-color-primary: #3a5a9b;
-  /* 藍の薄い面 (控えめなボタンや箇条書きの帯) */
   --poi-color-primary-subtle: #dde4f4;
-  /* 背景に対してはっきり見える藍 (ライトは濃く、ダークは明るい) */
   --poi-color-primary-strong: #203255;
   --poi-color-link: #3a5a9b;
-  /* 塗りのボタンのホバー (1 段濃い藍) と、薄い面のホバー */
   --poi-color-primary-hover: #314b82;
   --poi-color-primary-subtle-hover: #bccae7;
-  /* ヘッダーのロゴのマークと文字。マークを primary にしないのは、ダークの primary (#314b82) が暗い背景に沈むため */
+  /* ロゴのマークを primary にしないのは、ダークの primary (#314b82) が暗い背景に沈むため */
   --poi-color-logo-mark: #3a5a9b;
   --poi-color-logo-text: #17233d;
-  /* 板の先頭の棚 (今日やるメモ) の面。机 (--poi-color-desk) と白いカードの両方から見分けられる藍の薄い色。
-     primary-subtle と別にするのは、ダークの primary-subtle (#10192b) が机 (#1b1b1b) より暗く、棚が沈むため
-     (primary-subtle は帯やボタンにも使っているので変えない) */
+  /* primary-subtle を使わないのは、ダークの primary-subtle (#10192b) が机 (#1b1b1b) より暗く、棚が沈むため
+     (primary-subtle のほうを変えないのは、帯やボタンにも使っているため) */
   --poi-color-shelf: #dde4f4;
-  /* 明日の棚の面。今日の棚の色違いで、藍を抜いた灰色寄りにして印象を薄くする */
   --poi-color-shelf-tomorrow: #e4e7ee;
 
-  /* 目立たせないボタン (variant="default") の面とホバー。文字は --poi-color-text-strong */
   --poi-color-surface: #fff;
   --poi-color-surface-hover: #f8f9fa;
-  /* 使えないボタン */
   --poi-color-disabled: #e9ecef;
   --poi-color-disabled-text: #adb5bd;
-  /* インラインのコードや <pre> の面と、区切りの線 (<hr>) */
   --poi-color-code-bg: #f8f9fa;
   --poi-color-pre-bg: #f8f9fa;
   --poi-color-rule: #dee2e6;
-  /* ヘッダーの下や通知の枠の区切り線。ライトは <hr> と同じ、ダークは枠線と同じ色 */
   --poi-color-divider: #dee2e6;
 
-  /* 赤の文字。赤の 6 番 (#fa5252) は白地で 3.3 しかないので 9 番 (5.5) にする */
+  /* 赤の 6 番 (#fa5252) にしないのは、白地で 3.3 しかないため (9 番は 5.5) */
   --poi-color-danger: #c92a2a;
   --poi-color-danger-outline: #c92a2a;
   --poi-color-danger-subtle: #ffe3e3;
   --poi-color-danger-strong: #c92a2a;
 
-  /* 注意 (オフラインの案内など) の黄色の面と文字。期限の橙 (warning) とは別の意味 */
+  /* 期限の橙 (warning) を使わないのは、期限が近いこととは別の意味のため */
   --poi-color-attention-subtle: #fff3bf;
   --poi-color-attention-strong: #e67700;
 
-  /* 期限が近いことを示す橙 */
   --poi-color-warning-text: #fd7e14;
 
-  /*
-   * 箇条書きの深さの色 (SectionEditor.module.css)。記号の色と、字下げに敷く薄い帯 (band) の組。
-   * 1 段目は藍、2 → 緑、3 → 紫、4 → 橙。4 段目は warning と同じ値でも参照しない (意味が違い、片方だけ変えることがある)
-   */
+  /* 4 段目が warning と同じ値でも参照しないのは、意味が違い、片方だけ変えることがあるため */
   --poi-color-list-1: var(--poi-color-primary);
   --poi-color-list-1-band: var(--poi-color-primary-subtle);
   --poi-color-list-2: #12b886;
@@ -117,7 +90,6 @@
   --poi-color-list-4: #fd7e14;
   --poi-color-list-4-band: #ffe8cc;
 
-  /* 部品の色 */
   --poi-color-on-primary: #fff;
   --poi-color-success: #12b886;
   --poi-color-icon: #212529;
@@ -138,7 +110,6 @@
   --poi-color-notice-text: #868e96;
   --poi-color-notice-close-hover: #f8f9fa;
 
-  /* 浮かせる要素の影。lg は左下の通知、xl はモーダル */
   --poi-shadow-lg:
     0 0.0625rem 0.1875rem rgb(0 0 0 / 0.05), 0 1.75rem 1.4375rem -0.4375rem rgb(0 0 0 / 0.05),
     0 0.75rem 0.75rem -0.4375rem rgb(0 0 0 / 0.04);
@@ -146,24 +117,21 @@
     0 0.0625rem 0.1875rem rgb(0 0 0 / 0.05), 0 2.25rem 1.75rem -0.4375rem rgb(0 0 0 / 0.05),
     0 1.0625rem 1.0625rem -0.4375rem rgb(0 0 0 / 0.04);
 
-  /* タグの札 (ポップオーバーの札、選んでいる絞り込み) の面と文字。タグごとに色は分けない (どのタグも同じ灰色) */
   --poi-tag-bg: #e3e2e0;
   --poi-tag-text: #32302c;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* 背景は index.html の theme-color (#242424) に揃える */
     --poi-color-bg: #242424;
-    /* カードの面 (#242424) より一段暗い机。暗くするぶんには文字のコントラストは上がる */
     --poi-color-desk: #1b1b1b;
     --poi-color-text: #c9c9c9;
     --poi-color-text-strong: #fff;
     --poi-color-border: #424242;
-    /* #b8b8b8 と #828282 の中間色。#828282 だけだと #242424 地で 4.0 で AA に届かない (中間色は 6.0、メニューの #2e2e2e 地で 5.3) */
+    /* #828282 だけにしないのは、#242424 地で 4.0 で AA に届かないため (中間色は 6.0、メニューの #2e2e2e 地で 5.3) */
     --poi-color-text-muted: color-mix(in srgb, #b8b8b8, #828282);
 
-    /* 塗りの色は 7 番にする (8 番だと暗い背景 #242424 に沈む)。橙・緑・紫も同じ段 */
+    /* 塗りの色を 8 番にしないのは、暗い背景 #242424 に沈むため (橙・緑・紫も 7 番) */
     --poi-color-primary: #314b82;
     --poi-color-primary-subtle: #10192b;
     --poi-color-primary-strong: #eff3fa;

@@ -1,10 +1,7 @@
 /*
- * 欧文フォント: Inter (可変フォント、@fontsource-variable/inter を同梱)。
- * latin サブセットだけ読み込む (unicode-range 外の文字 = 日本語などは font-family の後続、つまり各環境の
- * システムフォントで描画される)。同梱の index.css は cyrillic / greek / vietnamese も含むので使わない。
- * woff2 はビルド成果物に含まれ、Service Worker が precache する (オフラインでも同じ見た目)。
- * 一般句読点のうち U+2010-2027 / U+2030-205E (「…」“” ‘’ — • など) は範囲から外し、和文フォントの字形にする。
- * Inter の字形は幅が狭くベースライン寄りで、和文の中で浮く (issue #132)
+ * @fontsource-variable/inter の index.css を使わないのは、cyrillic / greek / vietnamese も含むため。
+ * 一般句読点のうち U+2010-2027 / U+2030-205E (「…」“” ‘’ — • など) を範囲に入れないのは、
+ * Inter の字形は幅が狭くベースライン寄りで、和文の中で浮くため (issue #132)
  */
 @font-face {
   font-family: "Inter Variable";

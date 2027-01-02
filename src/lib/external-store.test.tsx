@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { fromExternalStore } from "./external-store";
 import { actSync, mount } from "./render-test";
 
-/** 外から値を書き換えて知らせられる、購読できる値 */
 function createStore(initial: number) {
   let value = initial;
   const listeners = new Set<() => void>();
@@ -43,7 +42,6 @@ describe("fromExternalStore", () => {
     let container: HTMLElement;
     ({ container, unmount } = mount(() => {
       const value = fromExternalStore(store.subscribe, store.get, 0);
-      // 購読はまだ始まっていない (描き終わってから始める)
       store.set(5);
       return <p>{value()}</p>;
     }));

@@ -8,7 +8,6 @@ describe("session-cache (issue #116)", () => {
   beforeEach(() => localStorage.clear());
 
   it("メールアドレスは端末に保存しない", () => {
-    // getSession の user (メールアドレスを含む) をそのまま渡す
     const user = { id: "me", name: "Me", email: "me@example.com", image: null };
     writeCachedUser(user);
 
