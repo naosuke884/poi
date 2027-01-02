@@ -4,7 +4,6 @@ import { addSourcePositions } from "./markdown-source-offset";
 import { setTaskChecked, taskItemStart } from "./markdown-task-toggle";
 import { markdownDom } from "./markdown-test";
 
-/** source を表示と同じ設定で描画し、n 番目 (0 始まり) のチェックボックスを checked にした元テキスト */
 function check(source: string, n: number, checked: boolean): string | null {
   const root = markdownDom(source, [addSourcePositions]);
   const box = root.querySelectorAll('input[type="checkbox"]')[n];

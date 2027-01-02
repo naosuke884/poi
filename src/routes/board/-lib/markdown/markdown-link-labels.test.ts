@@ -3,10 +3,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { shortenLinkLabels } from "./markdown-link-labels";
 import { markdownHtml } from "./markdown-test";
 
-/** MarkdownView と同じ設定で描画した HTML (改行は比べやすいように除く) */
 const render = (source: string) => markdownHtml(source, [shortenLinkLabels]).replaceAll("\n", "");
 
-/** 1 つ目のリンクの [ドメイン, 残り] の表示 (縮めていなければリンクの文字だけ) */
 const label = (source: string) => {
   const html = render(source);
   const host = /<span data-link-host="">(.*?)<\/span>/.exec(html)?.[1];

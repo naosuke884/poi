@@ -5,7 +5,6 @@ import { markdownHtml } from "./markdown-test";
 
 const render = (source: string) => markdownHtml(source, [linkPhoneNumbers]);
 
-/** 電話番号のリンクの [表示の文字, href] */
 const phoneLinks = (source: string) =>
   [...render(source).matchAll(/<a href="(tel:[^"]*)">(.*?)<\/a>/g)].map((m) => [m[2], m[1]]);
 

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { HEADING_RE, LIST_ITEM_RE } from "./markdown-syntax";
 import { markdownHtml } from "./markdown-test";
 
-/** MarkdownView と同じ設定で 1 行を描画した HTML */
 const render = (line: string) => markdownHtml(line);
 
 describe("見出しの判定は表示と一致する", () => {
@@ -42,7 +41,6 @@ describe("LIST_ITEM_RE", () => {
   });
 });
 
-/** MarkdownView と同じ設定で複数行を描画した HTML (改行は比べやすいように除く) */
 const renderBlock = (source: string) => render(source).replaceAll("\n", "");
 
 describe("使える記法", () => {

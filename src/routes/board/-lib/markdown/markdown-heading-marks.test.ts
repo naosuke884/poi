@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { addHeadingMarks } from "./markdown-heading-marks";
 import { markdownHtml } from "./markdown-test";
 
-/** MarkdownView と同じ設定で描画した HTML (改行は比べやすいように除く) */
 const render = (source: string) => markdownHtml(source, [addHeadingMarks]).replaceAll("\n", "");
 
 describe("addHeadingMarks (見出しの 1 行目の折り返し幅をエディタの記号のぶん狭める)", () => {

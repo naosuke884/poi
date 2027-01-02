@@ -4,7 +4,6 @@ import { markdownHtml } from "./markdown-test";
 import type { MdElement, MdNode } from "./markdown-tree";
 import { boardMarkdownTree } from "./pipeline";
 
-/** source の 1 つ目のリンク */
 function linkOf(source: string): MdElement {
   const find = (nodes: MdNode[]): MdElement | undefined => {
     for (const node of nodes) {
@@ -21,7 +20,6 @@ function linkOf(source: string): MdElement {
 }
 const hrefOf = (source: string) => linkOf(source).attrs.href;
 
-/** 木に処理を通さずに描画した HTML */
 const render = (source: string) => markdownHtml(source);
 
 describe("リンク先の安全のための既定", () => {
@@ -39,7 +37,6 @@ describe("リンク先の安全のための既定", () => {
     expect(hrefOf("[a](mailto:a@example.com)")).toBe("mailto:a@example.com");
     expect(hrefOf("<https://example.com>")).toBe("https://example.com");
     expect(hrefOf("[a](/board)")).toBe("/board");
-    // : が ? # / より後ろなら、それはプロトコルではない
     expect(hrefOf("[a](a/b:c)")).toBe("a/b:c");
     expect(hrefOf("[a](?q=a:b)")).toBe("?q=a:b");
     expect(hrefOf("[a](#x:y)")).toBe("#x:y");
@@ -94,14 +91,12 @@ describe("Markdown の書き方と表示", () => {
     expect(render("- a\n- b")).toBe("<ul><li>a</li><li>b</li></ul>");
     expect(render("- a\n\n- b")).toBe("<ul><li><p>a</p></li><li><p>b</p></li></ul>");
     expect(render("- a\n\n  b\n- c")).toBe("<ul><li><p>a</p><p>b</p></li><li><p>c</p></li></ul>");
-    // 入れ子の箇条書きの中の空行は、外の箇条書きを段落にしない
     expect(render("- a\n  - b\n\n  - c")).toBe(
       "<ul><li>a<ul><li><p>b</p></li><li><p>c</p></li></ul></li></ul>",
     );
   });
 
   it("箇条書きを Tab で字下げした形 (行頭がタブ) も、行ごとの項目にする", () => {
-    // 項目ごとに別のリストになるが、余白は空行の数だけで番号も続くので、見た目は 1 つの箇条書きと同じ
     expect(render("\t- a\n\t- b")).toBe("<ul><li>a</li></ul><ul><li>b</li></ul>");
     expect(render("\t1. a\n\t2. b")).toBe('<ol><li>a</li></ol><ol start="2"><li>b</li></ol>');
     expect(render("a\n\t- b\n\t# c")).toBe("<p>a</p><ul><li>b</li></ul><h1>c</h1>");
@@ -145,7 +140,6 @@ describe("Markdown の書き方と表示", () => {
       '<ul><li><pre><code class="language-js">a\n</code></pre></li></ul>',
     );
     expect(render("```\n```")).toBe("<pre><code></code></pre>");
-    // 空の行も 1 行ずつ (エディタと同じ行の数にする)
     expect(render("```\n\n```")).toBe("<pre><code>\n</code></pre>");
     expect(render("```\n\n\n```")).toBe("<pre><code>\n\n</code></pre>");
     expect(render("```\na\n\n```")).toBe("<pre><code>a\n\n</code></pre>");

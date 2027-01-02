@@ -10,12 +10,10 @@ import {
 } from "./markdown-source-offset";
 import { markdownDom } from "./markdown-test";
 
-/** source を MarkdownView と同じ処理で描画し、DOM にして返す (改行は br で別のテキストに分かれる) */
 function render(source: string): HTMLElement {
   return markdownDom(source, [addSourcePositions, addBlankLines, shortenLinkLabels]);
 }
 
-/** 表示上の文字列 text の中の offset 文字目 (を含むテキストノード) から元テキストの位置を引く */
 function offsetOf(root: HTMLElement, text: string, offset: number, source: string): number | null {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
@@ -146,7 +144,6 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
       for (const glyph of ["P", "q", "R", "s"]) {
         expect(sourceOffsetAt(node, node.data.indexOf(glyph), source)).toBe(source.indexOf(glyph));
       }
-      // 1 行目の改行は、2 行目の行頭より前
       expect(sourceOffsetAt(node, node.data.indexOf("\n"), source)).toBe(source.indexOf("q") + 1);
     });
   }
@@ -187,7 +184,6 @@ describe("箇条書きや引用の続きの行 (HAY-238)", () => {
     try {
       expect(clientTopAtSourceOffset(root, source, source.indexOf("P"))).toBe(1000);
       expect(clientTopAtSourceOffset(root, source, source.indexOf("R"))).toBe(1020);
-      // 2 行目のインデント (表示には無い) も、その行の高さ
       expect(clientTopAtSourceOffset(root, source, source.indexOf("R") - 1)).toBe(1020);
     } finally {
       restore();
@@ -251,7 +247,6 @@ describe("タブでインデントしたコードの行 (HAY-245)", () => {
   });
 });
 
-/** needle を含むテキストノード */
 function textContaining(root: ParentNode, needle: string): Text {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let t = walker.nextNode() as Text | null; t; t = walker.nextNode() as Text | null) {
@@ -260,7 +255,6 @@ function textContaining(root: ParentNode, needle: string): Text {
   throw new Error(`text not found: ${needle}`);
 }
 
-/** テキストノード内の改行の数で行の上端を決める (jsdom にはレイアウトが無い) */
 function stubLineTops(): () => void {
   const orig = Range.prototype.getBoundingClientRect;
   Range.prototype.getBoundingClientRect = function () {
@@ -287,7 +281,6 @@ function stubLineTops(): () => void {
 }
 
 describe("末尾の空行 (addBlankLines が最後に足す空き)", () => {
-  // jsdom にはレイアウトが無いので、空きの位置と高さ (1 行 20px が 3 行) を与える
   const source = "上\n\n\n";
   function setup() {
     const root = render(source);
