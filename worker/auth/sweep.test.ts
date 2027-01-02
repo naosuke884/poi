@@ -5,8 +5,6 @@ import { test } from "../d1-test";
 import { createDb } from "../db";
 import { deleteExpiredAuthRecords, UNUSED_OAUTH_CLIENT_DAYS } from "./sweep";
 
-// 期限切れのセッション / 検証用の値 / MCP クライアントのトークンの物理削除をテストごとに立てる空のローカル D1 に対して実行する
-
 const NOW = Date.UTC(2026, 9, 17, 0, 0, 0);
 
 const it = test.extend("auth", async ({ db }) => {
@@ -31,7 +29,6 @@ const it = test.extend("auth", async ({ db }) => {
         .bind(id, `state-${id}`, expiresAt)
         .run();
     },
-    /** 動的登録された MCP クライアント (持ち主のユーザーは無い) */
     async insertClient(clientId: string, createdAt: number) {
       await db
         .prepare(

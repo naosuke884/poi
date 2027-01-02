@@ -17,20 +17,16 @@ import type { AppEnv } from "./types";
 
 const app = new Hono<AppEnv>();
 
-/**
- * MCP クライアントのサーバーが呼ぶ、トークンの発行 (取り直しを含む) と取り消し。claude.ai などは 1 つのサーバーから
- * すべての利用者の分を送るので、ログインの入口と同じ IP ごとの上限では、利用者が増えると取り直しが断られる
- */
+// ログインの入口と同じ IP ごとの上限で数えないのは、claude.ai などは 1 つのサーバーからすべての利用者の分を送るので、
+// 利用者が増えると取り直しが断られるため
 const OAUTH_TOKEN_PATHS = ["/api/auth/oauth2/token", "/api/auth/oauth2/revoke"];
 
-// /api/* のレスポンスにセキュリティ関連のヘッダーを付ける (401 や 404 も含め、authMiddleware より前に置く)。
-// 静的アセット側は public/_headers で付ける。iframe 埋め込みの禁止はそちらと値を揃えている。
-// HSTS は付けない: Cloudflare のゾーン設定 (Edge Certificates) が全レスポンスに付けて上書きするため。
-// JSON を返すだけなので CSP・Permissions-Policy は付けない
+// authMiddleware より後に置かないのは、401 にも付けるため。
+// HSTS を付けないのは、Cloudflare のゾーン設定 (Edge Certificates) が全レスポンスに付けて上書きするため。
+// CSP・Permissions-Policy を付けないのは、JSON を返すだけだから
 app.use("/api/*", secureHeaders({ strictTransportSecurity: false, xFrameOptions: "DENY" }));
-// 本文の大きさの上限。文字数の上限 (BOARD_MAX_LENGTH) は JSON を全部読んでから zod で確かめるので、それより前に止める。
-// 一番大きい正しい PUT /api/board (2 万文字がすべて \u0001 のような 6 バイトにエスケープされる文字で、1,000 セクションに
-// id と createdAt が付く) でも 200KB ほどなので、余裕を持たせて 1MiB にする。セッションを引く (D1 を読む) 前に置く
+// 文字数の上限 (BOARD_MAX_LENGTH) の zod だけに任せないのは、JSON を全部読んでから確かめることになるため。
+// authMiddleware より後に置かないのは、セッションを引く (D1 を読む) 前に止めるため
 app.use(
   "/api/*",
   bodyLimit({
@@ -38,11 +34,9 @@ app.use(
     onError: (c) => c.json({ error: "PayloadTooLarge" }, 413),
   }),
 );
-// 認証の入口 (ログインの開始・OAuth のコールバック・ログアウトなど、D1 に書くもの) は未ログインでも来るので
-// IP アドレスで数える。Better Auth のインスタンスを作るより前に止める。cf-connecting-ip が無い (テスト) ときは数えない。
-// セッションの確認などの読み込み (GET) は数えない: ページを開くたび・タブに戻るたびに get-session が飛ぶので、
-// 数えると普通に使っているだけで上限に当たり、ログアウトしたように見える (CI の a11y で 1 分に 30 回を超えた)
-// MCP クライアントのトークンの発行と取り消しは、OAUTH_TOKEN_RATE_LIMITER で別に数える (下)
+// ユーザーごとに数えないのは、未ログインでも来るため。
+// GET を数えないのは、ページを開くたび・タブに戻るたびに get-session が飛ぶので、数えると普通に使っているだけで
+// 上限に当たり、ログアウトしたように見えるため (CI の a11y で 1 分に 30 回を超えた)
 app.use(
   "/api/auth/*",
   rateLimit(
@@ -63,7 +57,7 @@ app.on(
   ),
 );
 app.use("/api/*", authMiddleware);
-// 書き込みはユーザーごとに数える (セッションを引いた後に置く)。読み込み (GET) は D1 の書き込みも無いので数えない
+// GET を数えないのは、D1 に書かないため
 app.on(
   "PUT",
   "/api/board",
@@ -72,7 +66,6 @@ app.on(
     (c) => c.get("user")?.id,
   ),
 );
-// タグの登録・名前の変更・削除もユーザーごとに数える
 app.on(
   ["POST", "PATCH", "DELETE"],
   "/api/tags",
@@ -81,7 +74,6 @@ app.on(
     (c) => c.get("user")?.id,
   ),
 );
-// リンクのプレビューは、サーバから他のサイトを取りに行くので、ユーザーごとに数える
 app.on(
   "POST",
   "/api/link-preview",
@@ -91,12 +83,11 @@ app.on(
   ),
 );
 
-// Better Auth のエンドポイント (/api/auth/sign-in/social, /api/auth/get-session ...)。
-// ログアウト / アカウント削除で cookie を消すのは Better Auth の Set-Cookie と、端末のキャッシュは clearOfflineCaches に任せる。
-// Clear-Site-Data は重ねない: Safari は解さず、Set-Cookie で足りるため
+// ログアウト / アカウント削除で Clear-Site-Data を重ねないのは、Safari は解さず、Better Auth の Set-Cookie と
+// clearOfflineCaches で足りるため
 app.all("/api/auth/*", (c) => c.get("auth").handler(c.req.raw));
 
-// RPC クライアント (src/lib/api.ts) に型を渡すため、ルートはメソッドチェーンで定義する
+// メソッドチェーンで定義しないと、RPC クライアント (src/lib/api.ts) に型を渡せない
 const api = new Hono<AppEnv>()
   .route("/board", boardRoutes)
   .route("/tags", tagRoutes)
@@ -105,12 +96,9 @@ const api = new Hono<AppEnv>()
 
 app.route("/api", api);
 
-// MCP クライアント向けの入口 (/mcp) と、認可の場所を知らせるメタデータ (/.well-known/*)。
-// アクセストークンで呼ばれ、セッションの cookie は見ないので、authMiddleware の外に置く
+// /api の下に置かないのは、アクセストークンで呼ばれ、セッションの cookie (authMiddleware) を見ないため
 app.route("/", mcpRoutes);
 
-// 未定義の /api/* は 404 JSON。それ以外 (静的アセットに無いパス = /terms などのページと存在しないパス) は
-// SPA の index.html を、知らないパスなら 404 で返す (site/pages.ts)
 app.notFound((c) => {
   if (c.req.path.startsWith("/api/")) {
     return c.json({ error: "Not Found" }, 404);
@@ -118,8 +106,7 @@ app.notFound((c) => {
   return servePage(c.req.raw, c.env.ASSETS);
 });
 
-// 想定外の例外。既定 (Hono) の text/plain の 500 だと、/api/* だけ { error } の形が崩れ、ログにも何も残らない。
-// HTTPException (ミドルウェアが意図して投げるもの) はそのレスポンスを返す
+// 既定 (Hono) の text/plain の 500 にしないのは、/api/* だけ { error } の形が崩れ、ログにも何も残らないため
 app.onError((error, c) => {
   if (error instanceof HTTPException) return error.getResponse();
   console.error(`[error] ${c.req.method} ${c.req.path}`, error);
@@ -131,15 +118,12 @@ app.onError((error, c) => {
 
 export type ApiType = typeof api;
 
-// Cron Trigger (cloudflare.config.ts の triggers) から呼ばれ、期限切れのセクションと、期限切れのセッション / 検証用の値 / MCP クライアントのトークンを物理削除する。
-// 削除件数 (メモは中身を消した件数も) は console.log に出す (observability が有効なので Workers Logs で確認できる)。
 // ローカルでは `npm run dev` の間に次で呼べる (dev server のログに [memo sweep] ... が出る):
 //   curl -X POST "http://localhost:5173/cdn-cgi/local/explorer/api/local/scheduled?worker=poi" \
 //     -H "Content-Type: application/json" -d '{"cron":"0 * * * *"}'
 // 期限切れの行は `npx cf d1 raw <DB の id> --local --sql "..."` で expires_at を過去にして用意する。
-// 削除はジョブごとに分け、1 つが失敗しても残りは走らせる (セッションの削除が落ちたせいでメモが消えない、を避ける)。
-// 失敗は console.error (Workers Logs で level が error になり、アラートで拾える) に出し、最後に投げ直す。
-// 握りつぶすと Cron の実行が成功扱いになり、ダッシュボードの Cron Events でも失敗に気づけない
+// ジョブを 1 つにまとめないのは、1 つの失敗で残りが走らなくなる (セッションの削除が落ちたせいでメモが消えない) ため。
+// 失敗を握りつぶさないのは、Cron の実行が成功扱いになり、ダッシュボードの Cron Events でも失敗に気づけないため
 const scheduled: ExportedHandlerScheduledHandler<Env> = async (controller, env) => {
   const now = new Date(controller.scheduledTime);
   const context = `cron: ${controller.cron}, scheduledTime: ${now.toISOString()}`;

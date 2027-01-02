@@ -7,16 +7,12 @@ import type { AppEnv } from "../types";
 import { requireAuth } from "./middleware";
 import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken } from "./schema";
 
-/**
- * 同意に保存された許可の範囲のうち、板に何ができるか (MCP_SCOPES) だけを並べる。
- * Better Auth が配列を JSON の文字列にしてから書くので、Drizzle の json の列から読むと文字列が返る
- */
+// Drizzle の json の列として読んだ値をそのまま配列と見ないのは、Better Auth が配列を JSON の文字列にしてから書くため
 function connectionScopes(stored: unknown) {
   const scopes: unknown = typeof stored === "string" ? JSON.parse(stored) : stored;
   return mcpScopesIn(Array.isArray(scopes) ? scopes.join(" ") : null);
 }
 
-/** ユーザーがクライアントとの接続を許可していて、解除していないか */
 export async function hasConnection(db: Db, userId: string, clientId: string): Promise<boolean> {
   const consent = await db
     .select({ id: oauthConsent.id })
@@ -26,8 +22,7 @@ export async function hasConnection(db: Db, userId: string, clientId: string): P
   return consent !== undefined;
 }
 
-// MCP クライアントとの接続 (ログイン中のユーザーが許可したクライアント) の一覧と解除。
-// 接続は同意 (oauth_consent) 1 行で、クライアント (oauth_client) は動的登録で誰でも作れるので、ユーザーのものとして扱うのは同意だけ
+// クライアント (oauth_client) ではなく同意 (oauth_consent) をユーザーのものとして扱うのは、クライアントは動的登録で誰でも作れるため
 export const connectionRoutes = new Hono<AppEnv>()
   .use(requireAuth)
   .get("/", async (c) => {
@@ -52,8 +47,7 @@ export const connectionRoutes = new Hono<AppEnv>()
       })),
     );
   })
-  // 解除。同意と一緒に、そのクライアントに渡したリフレッシュトークンも消し、取り直せなくする。
-  // 発行済みのアクセストークン (JWT) は期限まで署名が通るが、/mcp が呼び出しごとに同意を確かめて断る
+  // 同意だけを消さないのは、リフレッシュトークンが残るとアクセストークンを取り直せるため
   .delete("/:clientId", async (c) => {
     const db = createDb(c.env.DB);
     const userId = c.get("user").id;

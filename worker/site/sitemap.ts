@@ -1,10 +1,7 @@
 const escapeXml = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-/**
- * 公開ページの一覧から sitemap.xml を作る (issue #149)。手書きのファイルだとページを増やしたときに
- * 書き足しを忘れるので、Worker が PAGE_PATHS (shared/site.ts) から毎回組み立てる
- */
+// 手書きの sitemap.xml にしないのは、ページを増やしたときに書き足しを忘れるため (issue #149)
 export function buildSitemap(origin: string, paths: readonly string[]): string {
   const urls = paths.map((p) => `  <url><loc>${escapeXml(`${origin}${p}`)}</loc></url>`);
   return [

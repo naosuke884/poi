@@ -16,19 +16,12 @@ import { describe, expect, vi } from "vite-plus/test";
 import { test } from "./d1-test";
 import worker from "./index";
 
-// Worker 全体 (authMiddleware → Better Auth のハンドラ → レスポンスの加工) をテストごとに立てる空のローカル D1 に対して通す。
-// ログインは Google を通さず、session 行を入れて Better Auth と同じ署名の cookie を作って済ませる
-// (.claude/skills/verifying-in-app/scripts/seed-session.mjs と同じ方法)
-
 const ORIGIN = "http://localhost";
-/** テスト用の静的アセットが、ビルド時に描いた HTML の #root に入れる目印 */
 const prerenderedMarker = (assetPath: string) => `<h1>${assetPath}</h1>`;
 const USER_ID = "u1";
-/** ログに出てはいけないメモの本文 */
 const SECRET = "人に見られたくないメモ";
 const SECRET_TAG = "見られたくないタグ";
 
-/** Workers Rate Limiting の binding の代わり。key ごとに数え、limit 回を超えたら断る */
 function fakeRateLimiter(limit = Number.POSITIVE_INFINITY) {
   const counts = new Map<string, number>();
   return {
@@ -40,11 +33,10 @@ function fakeRateLimiter(limit = Number.POSITIVE_INFINITY) {
   } as RateLimit;
 }
 
-/** テスト用の環境。シークレットは .dev.vars に頼らず (CI には無い) テスト用の値を渡す */
+// シークレットを .dev.vars から読まないのは、CI には無いため
 function testEnv(db: D1Database) {
   return {
     DB: db,
-    // レート制限を確かめるテスト以外では断らない
     BOARD_RATE_LIMITER: fakeRateLimiter(),
     TAGS_RATE_LIMITER: fakeRateLimiter(),
     LINK_PREVIEW_RATE_LIMITER: fakeRateLimiter(),
@@ -54,8 +46,6 @@ function testEnv(db: D1Database) {
     BETTER_AUTH_SECRET: "test-secret-0123456789abcdef0123456789",
     GOOGLE_CLIENT_ID: "test-client-id",
     GOOGLE_CLIENT_SECRET: "test-client-secret",
-    // 静的アセットの代わり。ビルド時に本文まで描く HTML (/landing.html など) はファイル名の目印の入った HTML を、
-    // それ以外はどのパスを聞かれても index.html を返す。どちらにも public/_headers と同じく noindex を付ける
     ASSETS: {
       fetch: async (input: Request | string | URL) => {
         const { pathname } = new URL(input instanceof Request ? input.url : input);
@@ -88,7 +78,6 @@ const it = test
       .run();
     return testEnv(db);
   })
-  /** Worker 全体にリクエストを通す */
   .extend(
     "request",
     ({ env }) =>
@@ -105,7 +94,6 @@ const it = test
           {} as ExecutionContext,
         ),
   )
-  /** ログイン直後のセッションを作り、その Cookie ヘッダーの値を返す */
   .extend("signIn", ({ env }) => async () => {
     const token = randomUUID().replaceAll("-", "");
     const now = Date.now();
@@ -167,7 +155,7 @@ describe.concurrent("セキュリティ関連のレスポンスヘッダー (iss
     expect(res.headers.get("Referrer-Policy")).toBe("no-referrer");
   });
 
-  // 静的アセットのヘッダー (public/_headers) は Worker を通らないので、ファイルの中身で確かめる
+  // リクエストで確かめないのは、静的アセットのヘッダー (public/_headers) は Worker を通らないため
   const headersFile = readFileSync("public/_headers", "utf8");
   const staticHeader = (name: string) =>
     headersFile.match(new RegExp(`^\\s+${name}: (.*)$`, "m"))?.[1];
@@ -196,7 +184,7 @@ describe.concurrent("セキュリティ関連のレスポンスヘッダー (iss
   it("index.html にインラインスクリプトが無い (CSP の script-src 'self' に引っかかるため)", () => {
     expect(staticHeader("Content-Security-Policy")).toContain("script-src 'self';");
     const html = readFileSync("index.html", "utf8");
-    // 構造化データ (application/ld+json) は実行されないので CSP の対象外
+    // 構造化データ (application/ld+json) を数えないのは、実行されず CSP の対象外だから
     const inlineScripts = [...html.matchAll(/<script\b([^>]*)>/gi)].filter(
       ([, attrs]) =>
         !/\bsrc=/i.test(attrs ?? "") && !/type="application\/ld\+json"/i.test(attrs ?? ""),
@@ -253,7 +241,6 @@ describe.concurrent("ページのリクエスト (静的アセットに無いパ
     expect(terms).toContain('<link rel="canonical" href="https://poinote.app/terms" />');
     const privacy = await (await request("/privacy")).text();
     expect(privacy).toContain("<title>プライバシーポリシー | poi</title>");
-    // 知らないパスはトップの head のまま
     const notFound = await (await request("/nope")).text();
     expect(notFound).toContain(`<title>${TOP_TITLE}</title>`);
   });
@@ -278,7 +265,6 @@ describe.concurrent("ページのリクエスト (静的アセットに無いパ
     for (const path of INDEXED_PAGE_PATHS) {
       expect(xml).toContain(`<loc>${SITE_ORIGIN}${path}</loc>`);
     }
-    // 板はログインして使う画面なので載せない (issue #156)
     expect(xml).not.toContain("/board");
   });
 
@@ -302,7 +288,6 @@ describe.concurrent("ページのリクエスト (静的アセットに無いパ
     expect(await res.text()).toContain(
       `<div id="root">${prerenderedMarker("/landing.html")}</div>`,
     );
-    // 本文を描いていないページは空の index.html
     expect(await (await request("/terms")).text()).toContain('<div id="root"></div>');
   });
 
@@ -344,7 +329,6 @@ describe.concurrent("ページのリクエスト (静的アセットに無いパ
     expect(res.status).toBe(200);
     expect(res.headers.get("X-Robots-Tag")).toBe("noindex");
     expect(await res.text()).toContain('<link rel="canonical" href="https://poinote.app/board" />');
-    // 公開ページには付けない
     expect((await request("/terms")).headers.get("X-Robots-Tag")).toBeNull();
   });
 
@@ -443,7 +427,6 @@ describe.concurrent("想定外のエラー", () => {
     signIn,
   }) => {
     const cookie = await signIn();
-    // 板の版の表が無い D1 (読み込みが SQL エラーになる)
     await env.DB.prepare("drop table board").run();
     const res = await request("/api/board", { headers: { Cookie: cookie } });
     expect(res.status).toBe(500);
@@ -472,7 +455,6 @@ describe.concurrent("想定外のエラー", () => {
       }),
     );
     try {
-      // 行を作れない・書き換えられない D1 (読み込みは通り、本文や名前をバインドした書き込みだけが SQL エラーになる)
       for (const trigger of [
         "create trigger refuse_memo before insert on memo begin select raise(abort, 'refused'); end",
         "create trigger refuse_tag_insert before insert on tag begin select raise(abort, 'refused'); end",
@@ -505,18 +487,15 @@ describe.concurrent("想定外のエラー", () => {
     } finally {
       for (const spy of spies) spy.mockRestore();
     }
-    // 本文とタグの名前は、どのログにも出ない (同時に流れる別のテストのログも混ざるが、それらはこの文字列を持たない)
     expect(logged.join("\n")).not.toContain(SECRET);
     expect(logged.join("\n")).not.toContain(SECRET_TAG);
-    // このテストのトリガーが出したエラーだけを見る (同時に流れる別のテストのエラーも console に出る)
+    // logged をそのまま比べないのは、同時に流れる別のテストのエラーも console に出るため
     const errors = logged.filter((line) => line.includes("refused"));
     expect(errors.map((line) => /\[error\] (\w+ \/api\/[\w-]+)/.exec(line)?.[1])).toEqual([
       "PUT /api/board",
       "POST /api/tags",
       "PATCH /api/tags",
     ]);
-    // 本文やタグの名前は db.batch でしかバインドしない。drizzle は batch 以外の失敗を、バインドした値入りのメッセージ
-    // (DrizzleQueryError) にして投げるので、batch の外でバインドするとここで落ちる
   });
 });
 
@@ -540,8 +519,7 @@ describe("リンクのプレビュー", () => {
         logged.push(inspect(args, { depth: null }));
       }),
     );
-    // 外のサイトの代わり: secret-memo.invalid には届かない (本物の DNS や通信に左右されないように)。
-    // ほかの URL (ローカルの D1 とのやり取りなど) は本物の fetch に渡す
+    // secret-memo.invalid を本物の DNS で引かせないのは、通信に左右されないため
     const realFetch = globalThis.fetch;
     let attempted = 0;
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -565,7 +543,6 @@ describe("リンクのプレビュー", () => {
       for (const spy of spies) spy.mockRestore();
       vi.unstubAllGlobals();
     }
-    // 取りに行って失敗した経路も通った (取りに行く前に断られていない)
     expect(attempted).toBeGreaterThan(0);
     expect(logged.join("\n")).not.toContain("secret");
   });
@@ -702,13 +679,12 @@ describe.concurrent("レート制限", () => {
 const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const GOOGLE_USER = { sub: "google-sub-1", email: "google@example.com", name: "Google User" };
 
-/** 署名の無い JWT。Better Auth はコールバックで Google の id_token を検証せずに中身を読むだけなので、これで足りる */
+// 署名しないのは、Better Auth はコールバックで Google の id_token を検証せずに中身を読むだけだから
 function unsignedJwt(claims: Record<string, unknown>) {
   const encode = (part: object) => Buffer.from(JSON.stringify(part)).toString("base64url");
   return `${encode({ alg: "none", typ: "JWT" })}.${encode(claims)}.`;
 }
 
-/** Set-Cookie を、ブラウザが次のリクエストで送る Cookie ヘッダーの値にする */
 function cookieHeader(res: Response) {
   return res.headers
     .getSetCookie()
@@ -717,10 +693,7 @@ function cookieHeader(res: Response) {
 }
 
 const oauthIt = it
-  /**
-   * Google のトークンエンドポイントの代わり (プロセスの外にあるので、ここだけ偽物にする)。
-   * 受けた認可コードを記録し、GOOGLE_USER の id_token を返す。ほかの URL は本物の fetch に渡す
-   */
+  // Google のトークンエンドポイントだけを偽物にするのは、プロセスの外にあるため
   // oxlint-disable-next-line no-empty-pattern -- Vitest はフィクスチャの依存を第 1 引数の分割代入から読むので、依存が無くても {} が要る
   .extend("google", async ({}, { onCleanup }) => {
     const realFetch = globalThis.fetch;
@@ -741,7 +714,6 @@ const oauthIt = it
     });
     return { exchangedCodes };
   })
-  /** ランディングのログインボタンと同じく Google ログインを始め、Google に渡す state と、そのブラウザの cookie を返す */
   .extend("startGoogleSignIn", ({ request }) => async () => {
     const res = await request("/api/auth/sign-in/social", {
       method: "POST",
@@ -784,7 +756,6 @@ describe("OAuth のコールバックで state cookie を照合する (HAY-42)",
   oauthIt(
     "state cookie の無いブラウザからのコールバックは state_mismatch で断り、Google にコードを渡さない (login CSRF)",
     async ({ env, request, google, startGoogleSignIn }) => {
-      // 攻撃者が自分のブラウザでログインを始め、得た state のコールバック URL を被害者に踏ませる
       const { state } = await startGoogleSignIn();
       const res = await request(`/api/auth/callback/google?state=${state}&code=attacker-code`);
       expect(res.status).toBe(302);

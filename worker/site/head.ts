@@ -9,10 +9,8 @@ import {
 
 export type PageHead = { title: string; description: string; url: string };
 
-/** トップ以外のページの head の中身。トップと知らないパスは index.html のまま (undefined) */
 export function subPageHead(pathname: string): PageHead | undefined {
-  // 板は説明文はトップのままで、canonical (URL) は自分にする
-  // (トップを指したままだと noindex と食い違う。issue #156)
+  // 板の canonical をトップのままにしないのは、noindex と食い違うため (issue #156)
   if ((APP_PATHS as readonly string[]).includes(pathname)) {
     return { title: BOARD_TITLE, description: TOP_DESCRIPTION, url: `${SITE_ORIGIN}${pathname}` };
   }
@@ -32,11 +30,7 @@ const escapeAttr = (s: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
 
-/**
- * index.html の <title>・description・og:title / og:description / og:url・canonical を、そのページのものに置き換える
- * (issue #144)。index.html は小さく形も決まっているので、HTMLRewriter を使わず文字列で置き換える
- * (Vitest の node 環境でもそのまま試せる)。置き換え先が見つからないものは何もしない (head.test.ts が index.html で検査する)
- */
+// HTMLRewriter を使わないのは、index.html は小さく形も決まっていて、文字列で置き換えれば Vitest の node 環境でもそのまま試せるため
 export function applyPageHead(html: string, head: PageHead): string {
   const title = escapeAttr(head.title);
   const description = escapeAttr(head.description);

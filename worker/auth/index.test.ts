@@ -22,7 +22,6 @@ const it = test.extend("auth", async ({ db }) => {
   return createAuth(env, "http://localhost");
 });
 
-/** account 行のトークンの列 */
 async function tokensOf(db: D1Database) {
   return db
     .prepare("select access_token, refresh_token, id_token from account where user_id = ?")

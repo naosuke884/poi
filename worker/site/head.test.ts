@@ -44,7 +44,6 @@ describe("applyPageHead", () => {
     expect(html).toContain('<meta property="og:description" content="説明" />');
     expect(html).toContain('<meta property="og:url" content="https://poinote.app/terms" />');
     expect(html).toContain('<link rel="canonical" href="https://poinote.app/terms" />');
-    // 構造化データ (トップのサービスの説明) は置き換えない
     expect(html).toContain('"url": "https://poinote.app/"');
   });
 

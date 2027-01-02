@@ -5,7 +5,6 @@ import { test as base } from "vite-plus/test";
 
 import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS } from "../cloudflare.config";
 
-/** drizzle/ の migration をファイル名の順にすべて流す */
 async function applyMigrations(db: D1Database) {
   for (const file of readdirSync("drizzle")
     .filter((f) => f.endsWith(".sql"))
@@ -15,17 +14,12 @@ async function applyMigrations(db: D1Database) {
   }
 }
 
-/**
- * `db` を使うテストごとに、migration だけ流した空のローカル D1 (Miniflare。workerd の SQLite で、
- * 1 文あたりのバインド数 100 などの上限も本番と同じくかかる) を立て、テストが終わったら捨てる。
- * ファイルで 1 つを共有して beforeEach で消す形だと、消し忘れた表の行が次のテストに残り、テストの順で結果が変わる。
- * 立てて migration を流すのは 1 回 0.3 秒ほど
- */
+// ファイルで 1 つを共有して beforeEach で消す形にしないのは、消し忘れた表の行が次のテストに残り、
+// テストの順で結果が変わるため
 // oxlint-disable-next-line no-empty-pattern -- Vitest はフィクスチャの依存を第 1 引数の分割代入から読むので、依存が無くても {} が要る
 export const test = base.extend("db", async ({}, { onCleanup }) => {
-  // cloudflare.config.ts を読む @cloudflare/vitest-pool-workers は使わない。テストを workerd の中で動かすので、
-  // node で動かしている他のテスト (src の純粋な関数を読むものなど) と同じ project に置けない。
-  // テストが要るのは D1 だけなので、D1 だけを持つ空の Worker を立てる
+  // @cloudflare/vitest-pool-workers を使わないのは、テストを workerd の中で動かすので、
+  // node で動かしている他のテスト (src の純粋な関数を読むものなど) と同じ project に置けないため
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       compatibilityDate: COMPATIBILITY_DATE,
@@ -41,13 +35,9 @@ export const test = base.extend("db", async ({}, { onCleanup }) => {
   return db;
 });
 
-/**
- * D1 は beforeEach で立て、その時間切れ (30 秒) で待つ。テストは beforeEach が立てた同じ D1 を受け取る。
- * フィクスチャはテスト本体と同じ時間切れ (5 秒) の中で準備されるが、Vitest にはフィクスチャだけに別の時間切れを
- * 付ける手段が無い。CI では並列のワーカーが同時に workerd を立てて準備が 5 秒を超え、本体は一瞬で終わるテストが
- * 落ちていた (HAY-251)。testTimeout を延ばすと本体の遅さまで見逃し、並列数を絞るとテスト全体が遅くなるので、どちらも取らない。
- * 代わりに、このファイルの test を読むファイルでは、db を受け取らないテストにも D1 を立てる
- */
+// フィクスチャの準備はテスト本体と同じ時間切れ (5 秒) に含まれ、Vitest にはフィクスチャだけに別の時間切れを付ける
+// 手段が無い。CI では準備が 5 秒を超えていた (HAY-251)。testTimeout を延ばさないのは本体の遅さまで見逃すため、
+// 並列数を絞らないのはテスト全体が遅くなるため
 test.beforeEach(({ db }) => {
   void db;
 }, 30_000);

@@ -61,9 +61,7 @@ describe("resolvePage", () => {
   });
 
   it("src/routes のルートは、どれもページか転送先として登録してある", () => {
-    // ルートを足したのに PAGE_PATHS に足し忘れると、そのページが 404 で返ってしまう
-    // ルートの表 (src/router.tsx) は JSX と lazy() を含み、このテスト (node) からは import できないので文字として読む。
-    // "*404" は見つからないときの受け皿で、ページではない
+    // ルートの表 (src/router.tsx) を import しないのは、JSX と lazy() を含み、このテスト (node) からは読めないため
     const routerSource = readFileSync("src/router.tsx", "utf8");
     const routePaths = [...routerSource.matchAll(/\bpath: "([^"]+)"/g)]
       .map(([, p]) => p!)
