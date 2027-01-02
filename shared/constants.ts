@@ -1,31 +1,17 @@
-// セクションの保持期間 (日数)。全員同じで、変える設定は無い。「1 ヶ月」は 30 日固定とし、暦月は扱わない。
-// UI 側 (src/) からもこのファイルを参照して日数を表示する。
 export const MEMO_TTL_DAYS = 30;
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
-// 板全体の文字数 (boardLength) で、セクションの間に数えるもの (改行 3 つ = 空行 2 つ)。
-// 以前は板を 1 つのテキストとしてこれで区切り、入力にこれが入るとセクションを分けていた。その仕組みは無くした
-// (セクションの中に空行をいくつ続けてもよい) が、ここで数えるのはやめない: やめると BOARD_MAX_LENGTH の意味が変わり、
-// 上限近くまで書いた板が保存できるかどうかがクライアントの版によって食い違う
+// これで板を区切る仕組みは無くしたが、セクションの間に数えるのをやめないのは、やめると BOARD_MAX_LENGTH の意味が変わり、
+// 上限近くまで書いた板が保存できるかどうかがクライアントの版によって食い違うため
 export const SECTION_SEPARATOR = "\n\n\n";
 
-// バリデーション上限。API (worker/board/routes.ts) と UI (文字数カウンタ / 保存前チェック) で共有する
-// 板全体の文字数 (セクションを区切りで連結したときの長さ)
 export const BOARD_MAX_LENGTH = 20_000;
-// 板のセクション数
 export const BOARD_MAX_SECTIONS = 1_000;
 
-// タグ。登録しておいたものから、セクションごとに 1 つ選んで付ける。
-// API (worker/board/routes.ts) と UI (タグを選ぶ欄) で共有する
-// 登録できるタグの数
 export const TAG_MAX_REGISTERED = 30;
-// タグ 1 つの文字数
 export const TAG_MAX_LENGTH = 20;
 
-// タグのアイコン。登録したとき (と名前を変えたとき) に、名前に合うものをサーバが選ぶ (worker/board/tag-icon.ts)。
-// 値はモデルに選ばせる候補の説明 (この文を読んで選ぶので、どんな名前のタグに合うかを書く)。
-// 形は src/components/TagIcon.tsx に置く
 export const TAG_ICONS = {
   home: "家、住まい、家のこと、引っ越し",
   cleaning: "家事、掃除、洗濯",
@@ -210,12 +196,10 @@ export const TAG_ICONS = {
   recycle: "リサイクル、再利用",
   other: "上のどれにも当てはまらない",
 } as const;
-// 名前 (worker/board/tag-icon.ts の tagIconKey) がキーと完全に一致したタグに付けるブランドのロゴ。
-// TAG_ICONS に入れて Jev に選ばせないのは、「デザイン」のように関係がありそうなだけの名前にもロゴが付きうるため
-// 別名も同じ表に並べる。ほかの意味でも使う短い名前 (drive・wiki・solid) やカタカナの名前 (「フィグマ」) を入れないのは、
+// TAG_ICONS に入れて Jev に選ばせないのは、「デザイン」のように関係がありそうなだけの名前にもロゴが付きうるため。
+// ほかの意味でも使う短い名前 (drive・wiki・solid) やカタカナの名前 (「フィグマ」) を入れないのは、
 // ロゴが付いてほしくないタグにも付くため
 export const TAG_BRAND_ICONS = {
-  // 開発
   github: "brand-github",
   gh: "brand-github",
   gitlab: "brand-gitlab",
@@ -244,7 +228,6 @@ export const TAG_BRAND_ICONS = {
   sentry: "brand-sentry",
   stackoverflow: "brand-stackoverflow",
   "stack overflow": "brand-stackoverflow",
-  // 仕事・連絡
   figma: "brand-figma",
   notion: "brand-notion",
   slack: "brand-slack",
@@ -261,7 +244,6 @@ export const TAG_BRAND_ICONS = {
   dropbox: "brand-dropbox",
   zapier: "brand-zapier",
   loom: "brand-loom",
-  // AI
   openai: "brand-openai",
   chatgpt: "brand-openai",
   claude: "brand-claude",
@@ -269,7 +251,6 @@ export const TAG_BRAND_ICONS = {
   anthropic: "brand-anthropic",
   gemini: "brand-google-gemini",
   "google gemini": "brand-google-gemini",
-  // SNS・メディア・その他
   x: "brand-x",
   twitter: "brand-x",
   youtube: "brand-youtube",
@@ -293,14 +274,9 @@ export const TAG_BRAND_ICONS = {
 export type TagIcon =
   | keyof typeof TAG_ICONS
   | (typeof TAG_BRAND_ICONS)[keyof typeof TAG_BRAND_ICONS];
-/** アイコンを選べなかったとき (選ぶ仕組みが無い・失敗した・どれにも当てはまらない) のアイコン */
 export const TAG_ICON_FALLBACK: TagIcon = "other";
 
-/**
- * 入力されたタグを登録する形にする: 前後の空白と先頭の # を落とし、途中の空白の並びは半角スペース 1 つにする。
- * タグにできない (空になる / 長すぎる) ときは null。
- * # を落とすのは、「#買い物」と打つ人と「買い物」と打つ人で別のタグにならないようにするため
- */
+// 先頭の # を残さないのは、「#買い物」と打つ人と「買い物」と打つ人で別のタグになるため
 export function normalizeTag(input: string): string | null {
   // # と空白は先頭から続くぶんをまとめて落とす (# を 1 かたまりだけ落とすと「# #a」が「#a」になり、
   // サーバの「normalizeTag を通した形か」の確かめ (worker/board/routes.ts) で断られる)
@@ -311,7 +287,6 @@ export function normalizeTag(input: string): string | null {
   return tag === "" || tag.length > TAG_MAX_LENGTH ? null : tag;
 }
 
-/** 板全体の文字数 (セクションを区切りで連結したときの長さ)。BOARD_MAX_LENGTH と比べる */
 export function boardLength(sections: { content: string }[]): number {
   return (
     sections.reduce((n, s) => n + s.content.length, 0) +
@@ -319,7 +294,6 @@ export function boardLength(sections: { content: string }[]): number {
   );
 }
 
-/** 作成日時から有効期限を計算する */
 export function memoExpiresAt(createdAt: Date = new Date()): Date {
   return new Date(createdAt.getTime() + MEMO_TTL_DAYS * DAY_MS);
 }
