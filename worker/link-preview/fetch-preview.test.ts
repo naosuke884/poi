@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { fetchPreview } from "./fetch-preview";
 
-// 外のサイトの代わり: URL ごとに返すレスポンスを決め、届いたリクエストを控える
 function fakeSites(sites: Record<string, () => Response>) {
   const requests: { url: string; init?: RequestInit }[] = [];
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -80,7 +79,6 @@ describe("fetchPreview", () => {
   });
 
   it("Shift_JIS のページも読める", async () => {
-    // 「日本語」の Shift_JIS
     const sjis = new Uint8Array([0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea]);
     const body = new Uint8Array([
       ...new TextEncoder().encode("<title>"),
@@ -98,7 +96,6 @@ describe("fetchPreview", () => {
   });
 
   it("先頭のバイト順マーク (BOM) で文字コードを決める (charset の指定より先に)", async () => {
-    // UTF-16LE: BOM (FF FE) の後に、各 UTF-16 の単位を下位バイト・上位バイトの順に並べる
     const text = "<title>題名</title>";
     const units = Array.from({ length: text.length }, (_, k) => text.charCodeAt(k));
     const utf16le = new Uint8Array([0xff, 0xfe, ...units.flatMap((u) => [u & 0xff, u >> 8])]);

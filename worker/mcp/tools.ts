@@ -5,8 +5,7 @@ import { z } from "zod";
 import { deleteMemo, readMemos } from "../board/memos";
 import type { Db } from "../db";
 
-// MCP クライアント (AI エージェント) に出すツール。板のメモを読むのと、片付いたメモを 1 つ消すのだけ。
-// 書き足しと編集は出さない: 開いたままの画面での編集と食い違ったときに、どちらを残すかを利用者に聞けないため
+// 書き足しと編集のツールを出さないのは、開いたままの画面での編集と食い違ったときに、どちらを残すかを利用者に聞けないため
 
 const memoSchema = z.object({
   id: z.string(),
@@ -18,12 +17,12 @@ const memoSchema = z.object({
   contentHash: z.string(),
 });
 
-/** ツールの失敗 (エージェントに読ませる)。JSON-RPC のエラーにしないのは、エージェントが読んで次の手を選べるようにするため */
+// JSON-RPC のエラーにしないのは、エージェントが読んで次の手を選べるようにするため
 function toolError(text: string) {
   return { content: [{ type: "text" as const, text }], isError: true };
 }
 
-/** userId の板を扱う MCP サーバー。Workers では前のリクエストの状態を持ち越さないので、リクエストごとに作る */
+// 使い回さずリクエストごとに作るのは、Workers では前のリクエストの状態を持ち越さないため
 export function createMcpServer(db: Db, userId: string) {
   const server = new McpServer({ name: SITE_NAME, version: "1.0.0" });
 

@@ -6,11 +6,9 @@ import type { AppEnv } from "../types";
 import { validate } from "../validate";
 import { fetchPreview } from "./fetch-preview";
 
-// リンクのプレビュー (題名とサイト名)。板に書いた URL のページを、ブラウザの代わりにサーバが取りに行く
-// (ブラウザから他のサイトの HTML は読めない: CORS)。
-// URL は本文 (POST の JSON) で受ける: クエリに入れると、アクセスのログにメモの中身 (URL) が残る (HAY-223)。
-// 何も保存しない (取ってきた題名も)。取れなかったときも 200 で { preview: null } を返す (理由は区別しない。
-// 失敗をエラーにすると、エラーのログに URL が出る)
+// ブラウザで取りに行かないのは、他のサイトの HTML を CORS で読めないため。
+// URL をクエリで受けないのは、アクセスのログにメモの中身 (URL) が残るため (HAY-223)。
+// 取れなかったときもエラーにせず { preview: null } を返すのは、エラーのログに URL が出るため
 const previewSchema = z.object({ url: z.string().min(1).max(2048) });
 
 export const linkPreviewRoutes = new Hono<AppEnv>()

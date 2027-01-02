@@ -35,10 +35,8 @@ describe("allowedPreviewUrl", () => {
       "http://intranet/",
       "https://poi.example/api/board",
       "https://POI.example/",
-      // 10 進や 16 進で書いた IP アドレス (URL が 127.0.0.1 に読み替える)
       "http://2130706433/",
       "http://0x7f.1/",
-      // 末尾にドットを付けた完全修飾の書き方も、同じ場所を指す
       "http://localhost./",
       "http://printer.local./",
       "http://db.internal../",

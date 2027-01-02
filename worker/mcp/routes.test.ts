@@ -5,17 +5,12 @@ import { describe, expect } from "vite-plus/test";
 import { test } from "../d1-test";
 import worker from "../index";
 
-// MCP クライアントの接続 (動的登録 → ログインと同意 → トークン → /mcp) を、Worker 全体に通して確かめる。
-// ログインは Google を通さず、session 行を入れて Better Auth と同じ署名の cookie を作って済ませる (index.test.ts と同じ)
-
 const USER_ID = "u1";
 const OTHER_USER_ID = "u2";
 const REDIRECT_URI = "http://127.0.0.1:33418/callback";
 
-/**
- * テストごとに別のオリジンにする。Better Auth の oauth_resource (/mcp の登録) は、プロセスの中で
- * 同じ URL について一度しか入れない (resourceSeedScope: "process") ので、同じオリジンだと 2 つ目のテストの空の D1 に入らない
- */
+// テストごとにオリジンを変えないと、Better Auth の oauth_resource (/mcp の登録) はプロセスの中で同じ URL について
+// 一度しか入れない (resourceSeedScope: "process") ので、2 つ目のテストの空の D1 に入らない
 let nextPort = 20_000;
 
 function fakeRateLimiter() {
@@ -40,7 +35,6 @@ function testEnv(db: D1Database) {
 
 const base64url = (buffer: Buffer) => buffer.toString("base64url");
 
-/** MCP の最初の呼び出し (initialize) */
 const INITIALIZE = JSON.stringify({
   jsonrpc: "2.0",
   id: 1,
@@ -66,14 +60,13 @@ const it = test
     }
     return testEnv(db);
   })
-  /** Worker 全体にリクエストを通す。ヘッダーは呼ぶ側が決める (MCP クライアントのサーバーは Origin を付けない) */
+  // Origin を付けないのは、MCP クライアントのサーバーが付けないため
   .extend(
     "request",
     ({ env, origin }) =>
       (path: string, init: RequestInit = {}) =>
         worker.fetch(new Request(`${origin}${path}`, init), env, {} as ExecutionContext),
   )
-  /** ログイン直後のセッションを作り、その Cookie ヘッダーの値を返す */
   .extend("signIn", ({ env }) => async (userId: string = USER_ID) => {
     const token = randomUUID().replaceAll("-", "");
     const now = Date.now();
@@ -85,7 +78,6 @@ const it = test
     const sig = createHmac("sha256", env.BETTER_AUTH_SECRET).update(token).digest("base64");
     return `better-auth.session_token=${encodeURIComponent(`${token}.${sig}`)}`;
   })
-  /** MCP クライアントの動的登録 (Claude Code と同じく、公開クライアントとして 127.0.0.1 へ戻す) */
   .extend("register", ({ request }) => async () => {
     const res = await request("/api/auth/oauth2/register", {
       method: "POST",
@@ -102,7 +94,6 @@ const it = test
     const { client_id } = (await res.json()) as { client_id: string };
     return client_id;
   })
-  /** 認可のリクエストを送り、ログイン / 同意の画面へ転送された先を返す */
   .extend(
     "authorize",
     ({ request, origin }) =>
@@ -132,7 +123,6 @@ const it = test
         return { location: new URL(res.headers.get("Location")!, origin), verifier };
       },
   )
-  /** 登録から同意、トークンの発行までを通し、クライアントとトークンを返す */
   .extend(
     "connect",
     ({ request, origin, register, authorize }) =>
@@ -164,7 +154,6 @@ const it = test
         return { clientId, accessToken: tokens.access_token, refreshToken: tokens.refresh_token };
       },
   )
-  /** /mcp に initialize を送る */
   .extend(
     "callMcp",
     ({ request }) =>
@@ -179,7 +168,6 @@ const it = test
           body: INITIALIZE,
         }),
   )
-  /** /mcp に JSON-RPC のリクエストを 1 つ送り、応答 (ステータスと、本文があれば JSON-RPC の応答) を返す */
   .extend(
     "rpc",
     ({ request }) =>
@@ -195,7 +183,6 @@ const it = test
           body: JSON.stringify({ jsonrpc: "2.0", id: 2, method, params }),
         });
         const text = await res.text();
-        // SSE で返ってきたら data の行が応答
         const json = text.startsWith("{") ? text : text.match(/^data: (.*)$/m)?.[1];
         return {
           res,
@@ -203,7 +190,6 @@ const it = test
         };
       },
   )
-  /** ツールを呼び、その結果を返す */
   .extend(
     "callTool",
     ({ rpc }) =>
@@ -221,7 +207,6 @@ type ToolResult = {
   tools?: { name: string; annotations?: Record<string, boolean>; description: string }[];
 };
 
-/** 板にメモを入れ、版の行も作る (画面で保存したときと同じ) */
 async function seedBoard(db: D1Database, userId: string, contents: string[]) {
   const now = Date.now();
   await db.batch([

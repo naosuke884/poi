@@ -123,7 +123,6 @@ describe("parsePreview: 行儀の悪い HTML", () => {
   });
 
   it("文字数 (書記素) が上限に収まっても、長すぎて途中で切った題名には … を付ける", () => {
-    // 1 文字が 25 単位 (a と結合文字 24 個) の 150 文字
     const title = parsePreview(`<title>${`a${"\u0301".repeat(24)}`.repeat(150)}</title>`)!.title;
     expect(title.endsWith("…")).toBe(true);
   });
@@ -191,7 +190,6 @@ describe("parsePreview: 行儀の悪い HTML", () => {
 
   it("全角の空白は詰めない (HTML が詰めるのは半角の空白だけ)", () => {
     expect(parsePreview("<title>ポイ　メモ</title>")!.title).toBe("ポイ　メモ");
-    // 引用符の無い値も、全角の空白では終わらない
     expect(parsePreview("<meta property=og:title content=記事　題名>")!.title).toBe("記事　題名");
   });
 
@@ -218,7 +216,6 @@ describe("parsePreview: 行儀の悪い HTML", () => {
       const started = performance.now();
       parsePreview(html);
       charsetOf(null, html.slice(0, 1024));
-      // 線形なら数 ms。ゆとりを大きく取る (2 乗で増える書き方だと 1 秒を超える)
       expect(performance.now() - started).toBeLessThan(500);
     }
     const started = performance.now();
@@ -237,7 +234,6 @@ describe("charsetOf", () => {
     ).toBe("euc-jp");
     expect(charsetOf(null, '<meta charset="utf-16">')).toBe("utf-8");
     expect(charsetOf(null, '<meta charset="x-user-defined">')).toBe("windows-1252");
-    // ラベルは文字コードの名前に直してから比べ、知らないラベルは見なかったことにする
     expect(charsetOf(null, '<meta charset="unicode">')).toBe("utf-8");
     expect(charsetOf("text/html; charset=bogus", '<meta charset="shift_jis">')).toBe("shift_jis");
     expect(charsetOf(null, '<meta charset="bogus"><meta charset="euc-jp">')).toBe("euc-jp");

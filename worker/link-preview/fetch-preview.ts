@@ -2,19 +2,12 @@ import { charsetOf, type LinkPreview, parsePreview } from "./parse-preview";
 import { allowedPreviewUrl } from "./url-guard";
 import { parseXOembed, xPostOembedUrl } from "./x-post";
 
-/** 待つ時間の上限 (遅いサイトで板の表示を待たせない。プレビューは無くても困らない) */
 const TIMEOUT_MS = 5000;
-/** 読む量の上限 (題名は <head> にあるので、先頭だけで足りる) */
+// 全部は読まない。題名は <head> にあるので、先頭だけで足りる
 const MAX_BYTES = 128 * 1024;
-/** たどるリダイレクトの数の上限 */
 const MAX_REDIRECTS = 3;
 
-/**
- * url のページを取ってきて、題名とサイト名を返す。取れない・HTML でない・題名が無いときは null (理由は区別しない)。
- * X の投稿は、ページの代わりに oEmbed を問い合わせる (ページの題名はどれも「X」)。
- * 例外は投げない: 投げるとエラーのログにメモの中身 (URL) が出てしまう (HAY-223)。
- * cookie や転送元の情報は送らない (fetch に渡すのは URL と最小のヘッダーだけ)
- */
+// 例外を投げないのは、投げるとエラーのログにメモの中身 (URL) が出てしまうため (HAY-223)
 export async function fetchPreview(
   input: string,
   selfHost: string,
@@ -26,7 +19,7 @@ export async function fetchPreview(
     const signal = AbortSignal.timeout(TIMEOUT_MS);
     const oembed = xPostOembedUrl(url);
     if (oembed !== null) {
-      // 取れなかった投稿 (削除済み・非公開) は、ページに取りに行かない (行っても題名は「X」)
+      // 取れなかった投稿 (削除済み・非公開) でもページに取りに行かないのは、行っても題名は「X」だけのため
       const res = await follow(oembed, selfHost, "application/json", signal, fetcher);
       if (res === null || !/^\s*application\/json\b/i.test(res.headers.get("content-type") ?? "")) {
         await res?.body?.cancel();
@@ -60,10 +53,7 @@ export async function fetchPreview(
   }
 }
 
-/**
- * url を取りに行き、成功 (2xx) のレスポンスを返す。失敗・リダイレクトが続きすぎたら null。
- * リダイレクトは自分でたどり、行き先ごとに取りに行ってよいかを確かめ直す (許した URL から、許さない場所へ飛ばされないように)
- */
+// リダイレクトを fetch に任せないのは、許した URL から許さない場所へ飛ばされないように、行き先ごとに確かめ直すため
 async function follow(
   start: string,
   selfHost: string,
@@ -96,7 +86,6 @@ async function follow(
   return null;
 }
 
-/** 本文の先頭 limit バイトだけを読む (残りは読まずに切る) */
 async function readHead(res: Response, limit: number): Promise<Uint8Array> {
   const reader = res.body?.getReader();
   if (!reader) return new Uint8Array();
@@ -120,7 +109,6 @@ async function readHead(res: Response, limit: number): Promise<Uint8Array> {
   return out;
 }
 
-/** 先頭のバイト順マーク (BOM) が示す文字コード。HTML の仕様どおり、Content-Type や <meta> の指定より先に見る */
 function bomCharset(bytes: Uint8Array): string | null {
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return "utf-8";
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return "utf-16be";
@@ -128,10 +116,6 @@ function bomCharset(bytes: Uint8Array): string | null {
   return null;
 }
 
-/**
- * 文字コードで読む (日本語のサイトに多い Shift_JIS / EUC-JP も TextDecoder が読める)。charset は bomCharset か
- * charsetOf が返した、TextDecoder の知っている名前
- */
 function decode(bytes: Uint8Array, charset: string): string {
   return new TextDecoder(charset).decode(bytes);
 }
